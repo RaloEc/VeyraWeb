@@ -1571,6 +1571,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     toolbarItems.push({
       id: 'export-pdf',
       group: 'ai',
+      isActive: false,
       render: (inOverflow) =>
         toolBtn(
           false,
