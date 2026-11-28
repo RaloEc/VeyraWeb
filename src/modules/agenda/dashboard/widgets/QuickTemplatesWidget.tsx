@@ -96,7 +96,7 @@ export const QuickTemplatesWidget: React.FC<QuickTemplatesWidgetProps> = ({
                   disabled={Boolean(creatingId)}
                   onClick={() => handleUseTemplate(tpl)}
                   title={tpl.description}
-                  className="group text-left flex items-center justify-between gap-3 py-3 xl:py-3.5 px-4 rounded-xl bg-veyra-card/55 hover:bg-veyra-card transition-colors cursor-pointer disabled:opacity-50"
+                  className="group text-left flex items-center justify-between gap-3 py-3 xl:py-3.5 px-4 rounded-xl bg-veyra-card dark:bg-veyra-card/55 border border-black/[0.08] hover:border-black/[0.15] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-[0_2px_6px_rgba(0,0,0,0.06)] dark:border-transparent dark:shadow-none dark:hover:bg-veyra-card transition-all cursor-pointer disabled:opacity-50"
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     {isBusy ? (

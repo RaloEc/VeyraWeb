@@ -98,7 +98,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
         key={note.id}
         type="button"
         onClick={() => onSelectNote(note.id)}
-        className="group text-left flex flex-col justify-between p-4 xl:p-5 rounded-2xl bg-veyra-card/65 hover:bg-veyra-card transition-colors cursor-pointer min-h-[120px] xl:min-h-[136px] min-w-0 gap-2.5"
+        className="group text-left flex flex-col justify-between p-4 xl:p-5 rounded-2xl bg-veyra-card dark:bg-veyra-card/65 border border-black/[0.08] hover:border-black/[0.15] shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.07)] dark:border-transparent dark:shadow-none dark:hover:bg-veyra-card transition-all cursor-pointer min-h-[120px] xl:min-h-[136px] min-w-0 gap-2.5"
       >
         {/* Top: Icon + Title (max 2 lines) */}
         <div className="flex items-start gap-2.5 min-w-0">
@@ -116,7 +116,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
         {/* Footer: Subtle folder/tag on left + relative time on right */}
         <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-veyra-muted min-w-0">
           {footerLabel ? (
-            <span className="px-2 py-0.5 rounded-md bg-veyra-elevated/60 text-veyra-subtle truncate max-w-[120px]">
+            <span className="px-2 py-0.5 rounded-md bg-black/[0.05] text-veyra-muted dark:bg-veyra-elevated/60 dark:text-veyra-subtle truncate max-w-[120px]">
               {footerLabel}
             </span>
           ) : (
@@ -135,7 +135,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
       iconClassName="text-veyra-muted"
       headerRight={
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-veyra-card/60 text-[11px]">
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-black/[0.05] border border-black/[0.06] dark:border-transparent dark:bg-veyra-card/60 text-[11px]">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -144,9 +144,9 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap',
+                    'px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer whitespace-nowrap',
                     isActive
-                      ? 'bg-veyra-elevated text-accent font-semibold'
+                      ? 'bg-white shadow-sm text-accent font-semibold dark:bg-veyra-elevated dark:shadow-none'
                       : 'text-veyra-muted hover:text-veyra-text'
                   )}
                 >
@@ -160,7 +160,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
             type="button"
             onClick={onCreateNote}
             title="Nueva nota"
-            className="p-1.5 rounded-lg text-veyra-muted hover:text-veyra-text hover:bg-veyra-card/70 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-veyra-muted hover:text-veyra-text hover:bg-black/[0.06] dark:hover:bg-veyra-card/70 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -169,7 +169,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
     >
       {activeTab === 'recent' && (
         recentNotes.length === 0 ? (
-          <div className="py-8 rounded-2xl bg-veyra-card/40 flex flex-col items-center justify-center text-center">
+          <div className="py-8 rounded-2xl bg-veyra-card/85 dark:bg-veyra-card/40 border border-dashed border-black/[0.1] dark:border-transparent flex flex-col items-center justify-center text-center">
             <FileText className="w-5 h-5 text-veyra-subtle mb-2 opacity-70" />
             <p className="text-xs font-medium text-veyra-text">Aún no tienes notas</p>
             <button
@@ -189,7 +189,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
 
       {activeTab === 'favorites' && (
         favoriteNotes.length === 0 ? (
-          <div className="py-8 rounded-2xl bg-veyra-card/40 flex flex-col items-center justify-center text-center">
+          <div className="py-8 rounded-2xl bg-veyra-card/85 dark:bg-veyra-card/40 border border-dashed border-black/[0.1] dark:border-transparent flex flex-col items-center justify-center text-center">
             <Pin className="w-5 h-5 text-veyra-subtle mb-2 opacity-70" />
             <p className="text-xs font-medium text-veyra-text">Sin notas favoritas</p>
             <p className="text-[11px] text-veyra-muted mt-0.5">
@@ -205,7 +205,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
 
       {activeTab === 'shared' && (
         displayedShared.length === 0 ? (
-          <div className="py-8 rounded-2xl bg-veyra-card/40 flex flex-col items-center justify-center text-center">
+          <div className="py-8 rounded-2xl bg-veyra-card/85 dark:bg-veyra-card/40 border border-dashed border-black/[0.1] dark:border-transparent flex flex-col items-center justify-center text-center">
             <Users className="w-5 h-5 text-veyra-subtle mb-2 opacity-70" />
             <p className="text-xs font-medium text-veyra-text">Sin notas compartidas</p>
             <p className="text-[11px] text-veyra-muted mt-0.5">

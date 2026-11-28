@@ -27,7 +27,7 @@ export interface GlobalUserSettings {
   accentTheme: AccentTheme;
   themeMode: 'dark' | 'light' | 'system';
   amoledEnabled: boolean;
-  notePaperMode: 'auto' | 'light';
+  notePaperMode: 'auto' | 'light' | 'dark';
   editorFontFamily: EditorFontFamily;
 
   // Notas
@@ -103,7 +103,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       // Respaldo de claves históricas de localStorage si aún no existía la caché unificada
       const legacyNoteFormat = localStorage.getItem('veyra_note_page_format') as NotePageFormat | null;
       const legacySort = localStorage.getItem('veyra_explorer_sort_mode') as ExplorerSortMode | null;
-      const legacyPaper = localStorage.getItem('veyra_note_paper_mode') as 'auto' | 'light' | null;
+      const legacyPaper = localStorage.getItem('veyra_note_paper_mode') as 'auto' | 'light' | 'dark' | null;
       const webThemeMode = localStorage.getItem('veyra_web_theme_mode') as 'dark' | 'light' | 'system' | null;
 
       return {
@@ -188,8 +188,10 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
         setSettings((prev) => {
           const resolvedAmoled = typeof remoteSettings.amoledEnabled === 'boolean' ? remoteSettings.amoledEnabled : prev.amoledEnabled;
-          const resolvedNotePaperMode: 'auto' | 'light' =
-            remoteSettings.notePaperMode === 'light' || remoteSettings.notePaperMode === 'auto'
+          const resolvedNotePaperMode: 'auto' | 'light' | 'dark' =
+            remoteSettings.notePaperMode === 'light' ||
+            remoteSettings.notePaperMode === 'dark' ||
+            remoteSettings.notePaperMode === 'auto'
               ? remoteSettings.notePaperMode
               : prev.notePaperMode;
           const merged: GlobalUserSettings = {
@@ -221,7 +223,9 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
               setSettings((s) => ({
                 ...s,
                 ...otherRemoteSettings,
-                ...(payload.settings.notePaperMode === 'light' || payload.settings.notePaperMode === 'auto'
+                ...(payload.settings.notePaperMode === 'light' ||
+                payload.settings.notePaperMode === 'dark' ||
+                payload.settings.notePaperMode === 'auto'
                   ? { notePaperMode: payload.settings.notePaperMode }
                   : {}),
                 ...(payload.settings.defaultControlLevel
@@ -369,13 +373,13 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (key === 'accentTheme') {
         setAccentTheme(value as AccentTheme);
       } else if (key === 'themeMode') {
-        setMode(value as 'dark' | 'light' | 'system');
+        setMode(value as 'dark' | 'light' | 'system', { animate: true });
         // El tema claro/oscuro es local a la Web y no se sincroniza con Android
         return;
       } else if (key === 'amoledEnabled') {
         setAmoledEnabled(Boolean(value));
       } else if (key === 'notePaperMode') {
-        setNotePaperMode(value as 'auto' | 'light');
+        setNotePaperMode(value as 'auto' | 'light' | 'dark');
       }
 
       await saveSettingsToCloud(next);

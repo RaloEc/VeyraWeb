@@ -485,7 +485,7 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setMode(opt.id)}
+                      onClick={() => setMode(opt.id, { animate: true })}
                       className={cn(
                         'py-2.5 px-2 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 cursor-pointer',
                         active
@@ -662,22 +662,22 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
 
             <div className="p-4 rounded-2xl bg-veyra-card border border-veyra-border space-y-3">
               <p className="text-xs font-bold uppercase tracking-wider text-veyra-subtle">
-                Fondo de hoja en modo oscuro
+                Fondo de hoja
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                {(['auto', 'light'] as const).map((pm) => (
+              <div className="grid grid-cols-3 gap-2">
+                {(['auto', 'light', 'dark'] as const).map((pm) => (
                   <button
                     key={pm}
                     type="button"
                     onClick={() => setNotePaperMode(pm)}
                     className={cn(
-                      'py-2.5 px-3 rounded-xl border text-xs font-semibold cursor-pointer',
+                      'py-2.5 px-2 rounded-xl border text-xs font-semibold cursor-pointer',
                       notePaperMode === pm
                         ? 'bg-accent/15 border-accent text-accent'
                         : 'bg-veyra-elevated/60 border-veyra-border text-veyra-muted'
                     )}
                   >
-                    {pm === 'auto' ? 'Oscuro (Tema)' : 'Papel Blanco'}
+                    {pm === 'auto' ? 'Auto' : pm === 'light' ? 'Blanco' : 'Oscuro'}
                   </button>
                 ))}
               </div>

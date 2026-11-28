@@ -126,7 +126,7 @@ export const QuickScratchpadWidget: React.FC<QuickScratchpadWidgetProps> = ({
             disabled={isConverting}
             onClick={handleConvertToNote}
             title="Convertir este apunte en una nota en Veyra"
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-veyra-card/80 hover:bg-veyra-card text-veyra-text text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-veyra-card dark:bg-veyra-card/80 border border-black/[0.08] hover:border-black/[0.15] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-transparent dark:shadow-none dark:hover:bg-veyra-card text-veyra-text text-xs font-medium transition-all disabled:opacity-40 cursor-pointer shrink-0"
           >
             {isConverting ? (
               <Sparkles className="w-3.5 h-3.5 animate-spin text-accent" />
@@ -138,7 +138,7 @@ export const QuickScratchpadWidget: React.FC<QuickScratchpadWidgetProps> = ({
         ) : null
       }
     >
-      <div className="flex flex-col rounded-2xl bg-veyra-card/65 focus-within:bg-veyra-card transition-colors overflow-hidden">
+      <div className="flex flex-col rounded-2xl bg-veyra-card dark:bg-veyra-card/65 border border-black/[0.08] focus-within:border-black/[0.18] shadow-[0_1px_3px_rgba(0,0,0,0.04)] focus-within:shadow-[0_2px_8px_rgba(0,0,0,0.07)] dark:border-transparent dark:shadow-none dark:focus-within:bg-veyra-card transition-all overflow-hidden">
         <textarea
           ref={textareaRef}
           rows={3}
@@ -146,7 +146,7 @@ export const QuickScratchpadWidget: React.FC<QuickScratchpadWidgetProps> = ({
           onChange={(e) => setContent(e.target.value)}
           placeholder="Escribe ideas rápidas, pendientes o fragmentos aquí... Se guardan automáticamente."
           style={{ backgroundColor: 'transparent', color: 'var(--text-main)' }}
-          className="w-full min-h-[120px] xl:min-h-[150px] 2xl:min-h-[175px] appearance-none bg-transparent border-0 p-4 xl:p-5 text-[13.5px] leading-relaxed text-veyra-text placeholder:text-veyra-muted/60 focus:outline-none resize-none custom-scrollbar"
+          className="w-full min-h-[120px] xl:min-h-[150px] 2xl:min-h-[175px] appearance-none bg-transparent border-0 p-4 xl:p-5 text-[13.5px] leading-relaxed text-veyra-text placeholder:text-veyra-muted/80 dark:placeholder:text-veyra-muted/60 focus:outline-none resize-none custom-scrollbar"
         />
 
         {trimmedContent && (

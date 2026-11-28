@@ -85,7 +85,7 @@ import { cn } from '../../lib/utils';
 import type { Note, CollabUser, Folder, NoteContentPaginated, NotePage } from '../../types/notes';
 import type { CalendarEvent } from '../../hooks/useEvents';
 import { getEventCategoryTag } from './NotesSidebar';
-import { PanelLeft, ArrowLeft, Search, X, Layers, GraduationCap, Folder as FolderIcon, Calendar, FileDown, FileText, ScrollText, Share2, Eye, MoreHorizontal, Check, ChevronDown, Loader2 } from 'lucide-react';
+import { PanelLeft, ArrowLeft, Search, X, Layers, GraduationCap, Folder as FolderIcon, Calendar, FileDown, FileText, ScrollText, Share2, Eye, MoreHorizontal, Check, ChevronDown, Loader2, Minus, Plus } from 'lucide-react';
 import { PomodoroHeaderPill } from '../../components/common/PomodoroHeaderPill';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PagesSidebar, type PageMeta, type PageBlock } from './PagesSidebar';
@@ -288,9 +288,36 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   }, []);
   const pageFormatRef = useRef<'infinite' | 'a4'>(pageFormat);
   const docSheetRef = useRef<HTMLDivElement>(null);
+  const zoomWrapperRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [a4Scale, setA4Scale] = useState(1);
   const [a4SheetHeight, setA4SheetHeight] = useState(1123);
+  const a4SheetHeightRef = useRef(1123);
+  a4SheetHeightRef.current = a4SheetHeight;
+  const a4BaseScaleRef = useRef(1);
+  const [docZoom, setDocZoom] = useState(1);
+  const docZoomRef = useRef(1);
+  docZoomRef.current = docZoom;
+  const [isZoomAnimating, setIsZoomAnimating] = useState(false);
+  const isZoomAnimatingRef = useRef(false);
+  const zoomTargetRef = useRef(1);
+  const zoomCurrentRef = useRef(1);
+  const zoomRafRef = useRef<number | null>(null);
+  const zoomGestureRef = useRef<{
+    sheetTopInScroll: number;
+    anchorYInSheet: number;
+    targetViewportOffset: number;
+    centerOffsetBase: number;
+  } | null>(null);
+  const [infiniteBaseWidth, setInfiniteBaseWidth] = useState(760);
+  const infiniteBaseWidthRef = useRef(760);
+  infiniteBaseWidthRef.current = infiniteBaseWidth;
+  const [docSheetHeight, setDocSheetHeight] = useState(800);
+  const docSheetHeightRef = useRef(800);
+  docSheetHeightRef.current = docSheetHeight;
+  const [canvasAvailableWidth, setCanvasAvailableWidth] = useState(1000);
+  const [mosaicSnapshotHtml, setMosaicSnapshotHtml] = useState('');
+  const isMosaicModeRef = useRef(false);
   const [isNarrowSheetViewport, setIsNarrowSheetViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 860 : false
   );
@@ -419,15 +446,25 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const updateScaleAndHeight = () => {
       const horizontalPad = window.innerWidth < 640 ? 16 : 64;
       const availableW = Math.max(240, container.clientWidth - horizontalPad);
+      setCanvasAvailableWidth((prev) => (Math.abs(prev - availableW) < 2 ? prev : availableW));
       const narrow = availableW < 794;
       setIsNarrowSheetViewport((prev) => (prev === narrow ? prev : narrow));
 
       if (pageFormat !== 'a4') {
+        a4BaseScaleRef.current = 1;
         setA4Scale((prev) => (prev === 1 ? prev : 1));
+        const nextInfWidth = Math.min(760, availableW);
+        setInfiniteBaseWidth((prev) => (prev === nextInfWidth ? prev : nextInfWidth));
+        if (sheet) {
+          const h = Math.max(200, sheet.offsetHeight);
+          setDocSheetHeight((prev) => (prev === h ? prev : h));
+        }
         return;
       }
 
-      const nextScale = narrow ? Math.max(0.25, availableW / 794) : 1;
+      const baseScale = narrow ? Math.max(0.25, availableW / 794) : 1;
+      a4BaseScaleRef.current = baseScale;
+      const nextScale = Number((baseScale * docZoom).toFixed(4));
       setA4Scale((prev) => (Math.abs(prev - nextScale) < 0.002 ? prev : nextScale));
       if (sheet) {
         const h = Math.max(1123, sheet.offsetHeight);
@@ -448,7 +485,279 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       ro?.disconnect();
       window.removeEventListener('resize', updateScaleAndHeight);
     };
-  }, [pageFormat]);
+  }, [pageFormat, docZoom]);
+
+  const applyVisualZoomFrame = useCallback((visualZoom: number) => {
+    if (isMosaicModeRef.current) return;
+    const container = scrollContainerRef.current;
+    const wrapper = zoomWrapperRef.current;
+    const sheet = docSheetRef.current;
+    if (!container || !wrapper || !sheet) return;
+
+    const baseScale = pageFormatRef.current === 'a4' ? a4BaseScaleRef.current : 1;
+    const nextScale = baseScale * visualZoom;
+
+    // Aplicar dimensiones y escala
+    if (pageFormatRef.current === 'a4') {
+      wrapper.style.width = `${794 * nextScale}px`;
+      wrapper.style.height = `${a4SheetHeightRef.current * nextScale}px`;
+      sheet.style.transform = `scale(${nextScale})`;
+      sheet.style.transformOrigin = 'top left';
+    } else {
+      wrapper.style.width = `${infiniteBaseWidthRef.current * visualZoom}px`;
+      wrapper.style.height = `${docSheetHeightRef.current * visualZoom}px`;
+      sheet.style.width = `${infiniteBaseWidthRef.current}px`;
+      sheet.style.transform = `scale(${visualZoom})`;
+      sheet.style.transformOrigin = 'top left';
+    }
+
+    const gesture = zoomGestureRef.current;
+    if (gesture) {
+      const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      const targetScrollTop =
+        gesture.sheetTopInScroll +
+        gesture.anchorYInSheet * nextScale -
+        gesture.targetViewportOffset;
+      container.scrollTop = Math.min(maxScrollTop, Math.max(0, targetScrollTop));
+
+      const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+      const targetScrollLeft = maxScrollLeft / 2 + gesture.centerOffsetBase * visualZoom;
+      container.scrollLeft = Math.min(maxScrollLeft, Math.max(0, targetScrollLeft));
+    }
+  }, []);
+
+  const captureZoomAnchor = useCallback((clientY?: number) => {
+    const container = scrollContainerRef.current;
+    const sheet = docSheetRef.current;
+    if (!container || !sheet || isMosaicModeRef.current) {
+      zoomGestureRef.current = null;
+      return;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    const sheetRect = sheet.getBoundingClientRect();
+    const prevVisual = zoomCurrentRef.current || 1;
+    const baseScale = pageFormatRef.current === 'a4' ? a4BaseScaleRef.current : 1;
+    const prevScale = baseScale * prevVisual;
+    const sheetTopInScroll = sheetRect.top - containerRect.top + container.scrollTop;
+
+    const prevCenterOffset =
+      container.scrollWidth > container.clientWidth
+        ? container.scrollLeft + container.clientWidth / 2 - container.scrollWidth / 2
+        : 0;
+    const centerOffsetBase = prevCenterOffset / prevVisual;
+
+    let anchorYInSheet: number | null = null;
+    let targetViewportOffset = 0;
+
+    const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+    const hasNonEmptySelectionInSheet = Boolean(
+      sel &&
+        sel.rangeCount > 0 &&
+        !sel.isCollapsed &&
+        sel.anchorNode &&
+        sheet.contains(sel.anchorNode)
+    );
+    const hasVisibleCaretForButtons = Boolean(
+      clientY === undefined &&
+        sel &&
+        sel.rangeCount > 0 &&
+        sel.anchorNode &&
+        sheet.contains(sel.anchorNode) &&
+        sheet.contains(document.activeElement)
+    );
+
+    if ((hasNonEmptySelectionInSheet || hasVisibleCaretForButtons) && sel) {
+      const range = sel.getRangeAt(0);
+      let rect = range.getBoundingClientRect();
+      if (rect.height === 0 && rect.width === 0) {
+        const clientRects = range.getClientRects();
+        if (clientRects.length > 0) {
+          rect = clientRects[0];
+        } else if (editorRef.current && !editorRef.current.isDestroyed && editorRef.current.view) {
+          try {
+            const { from } = editorRef.current.state.selection;
+            const coords = editorRef.current.view.coordsAtPos(from);
+            rect = new DOMRect(coords.left, coords.top, 1, Math.max(16, coords.bottom - coords.top));
+          } catch {
+            // ignorar
+          }
+        }
+      }
+      const isRectReasonable = rect.height > 0 && rect.height < container.clientHeight * 0.8;
+      const isRectVisible =
+        rect.bottom >= containerRect.top && rect.top <= containerRect.bottom;
+      if (isRectReasonable && isRectVisible) {
+        const selCenterY = rect.top + rect.height / 2;
+        anchorYInSheet = (selCenterY - sheetRect.top) / prevScale;
+        targetViewportOffset = container.clientHeight / 2;
+      }
+    }
+
+    if (anchorYInSheet === null) {
+      const anchorClientY = clientY ?? containerRect.top + container.clientHeight / 2;
+      anchorYInSheet = (anchorClientY - sheetRect.top) / prevScale;
+      targetViewportOffset = anchorClientY - containerRect.top;
+    }
+
+    zoomGestureRef.current = {
+      sheetTopInScroll,
+      anchorYInSheet,
+      targetViewportOffset,
+      centerOffsetBase,
+    };
+  }, []);
+
+  const applyDocZoom = useCallback(
+    (
+      updater: number | ((prev: number) => number),
+      options?: { clientY?: number }
+    ) => {
+      const prevTarget = zoomTargetRef.current;
+      const rawNext = typeof updater === 'function' ? updater(prevTarget) : updater;
+      const minZoom = pageFormatRef.current === 'a4' ? 0.25 : 0.5;
+      const nextZoom = Math.min(2, Math.max(minZoom, Math.round(rawNext * 100) / 100));
+      if (nextZoom === prevTarget) return;
+
+      captureZoomAnchor(options?.clientY);
+      zoomTargetRef.current = nextZoom;
+      setDocZoom(nextZoom);
+
+      if (isMosaicModeRef.current) {
+        zoomCurrentRef.current = nextZoom;
+        return;
+      }
+
+      if (!isZoomAnimatingRef.current) {
+        isZoomAnimatingRef.current = true;
+        setIsZoomAnimating(true);
+      }
+
+      if (zoomRafRef.current !== null) return;
+
+      let lastTime = performance.now();
+      const step = (now: number) => {
+        if (isMosaicModeRef.current) {
+          zoomCurrentRef.current = zoomTargetRef.current;
+          isZoomAnimatingRef.current = false;
+          zoomRafRef.current = null;
+          zoomGestureRef.current = null;
+          setIsZoomAnimating(false);
+          return;
+        }
+
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        const target = zoomTargetRef.current;
+        const current = zoomCurrentRef.current;
+        const diff = target - current;
+
+        if (Math.abs(diff) < 0.0015) {
+          applyVisualZoomFrame(target);
+          zoomCurrentRef.current = target;
+          isZoomAnimatingRef.current = false;
+          zoomRafRef.current = null;
+          zoomGestureRef.current = null;
+          setIsZoomAnimating(false);
+          return;
+        }
+
+        const factor = 1 - Math.exp(-16 * dt);
+        const next = current + diff * factor;
+        applyVisualZoomFrame(next);
+        zoomCurrentRef.current = next;
+        zoomRafRef.current = requestAnimationFrame(step);
+      };
+
+      zoomRafRef.current = requestAnimationFrame(step);
+    },
+    [applyVisualZoomFrame, captureZoomAnchor]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (zoomRafRef.current !== null) {
+        cancelAnimationFrame(zoomRafRef.current);
+      }
+    };
+  }, []);
+
+  // Zoom exclusivo del documento con Ctrl + rueda del mouse (sin afectar al resto de la página)
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const delta =
+        Math.abs(e.deltaY) >= 40
+          ? e.deltaY < 0
+            ? 0.1
+            : -0.1
+          : -e.deltaY * 0.005;
+      applyDocZoom((prev) => prev + delta, { clientY: e.clientY });
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === '0' && docZoomRef.current !== 1) {
+        e.preventDefault();
+        applyDocZoom(1);
+      }
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [applyDocZoom]);
+
+  // Vista en mosaico estilo Word cuando en formato A4 se reduce el zoom y caben 2+ hojas en fila
+  const MOSAIC_GAP = 20;
+  const totalA4Sheets = a4PageBreaks.length + 1;
+  const maxMosaicColsByWidth = Math.max(
+    1,
+    Math.floor((canvasAvailableWidth + MOSAIC_GAP) / (794 * a4Scale + MOSAIC_GAP))
+  );
+  const mosaicCols =
+    pageFormat === 'a4' && docZoom < 0.98 && totalA4Sheets >= 2 && maxMosaicColsByWidth >= 2
+      ? Math.min(totalA4Sheets, maxMosaicColsByWidth)
+      : 1;
+  const isMosaicMode = mosaicCols >= 2;
+  isMosaicModeRef.current = isMosaicMode;
+
+  useLayoutEffect(() => {
+    if (!isMosaicMode) return;
+    const sheet = docSheetRef.current;
+    if (!sheet) return;
+    setMosaicSnapshotHtml(sheet.innerHTML);
+  }, [isMosaicMode, a4PageBreaks, a4HeaderFooterConfig, title, docZoom]);
+
+  const handleExitMosaicToSheet = useCallback(
+    (sheetIdx: number) => {
+      if (zoomRafRef.current !== null) {
+        cancelAnimationFrame(zoomRafRef.current);
+        zoomRafRef.current = null;
+      }
+      isZoomAnimatingRef.current = false;
+      zoomGestureRef.current = null;
+      zoomCurrentRef.current = 1;
+      zoomTargetRef.current = 1;
+      setIsZoomAnimating(false);
+      setDocZoom(1);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          handleSelectA4Sheet(sheetIdx);
+        });
+      });
+    },
+    [handleSelectA4Sheet]
+  );
 
   useEffect(() => {
     if (pageFormat !== 'a4') return;
@@ -506,7 +815,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const triggerAutoSaveRef = useRef<() => void>(() => { });
 
   const displayName = userName || userEmail.split('@')[0] || 'Usuario';
-  const { palette, isPaperLight, isDark, isAmoled } = useTheme();
+  const { palette, isPaperLight, isPaperDark, isDark, isAmoled } = useTheme();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [userRole, setUserRole] = useState<ResourceUserRole>(() =>
     note.user_id && currentUserId && note.user_id !== currentUserId ? 'editor' : 'owner'
@@ -540,7 +849,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const isTightHeader = pageFormat === 'a4' ? headerWidth < 540 : headerWidth < 460;
   const showParentBreadcrumb = pageFormat === 'a4' ? headerWidth >= 720 : headerWidth >= 520;
   const showCompactBreadcrumbIconOnly = pageFormat === 'a4' && headerWidth < 480;
-  const showHeaderMenu = isHeaderMenuOpen;
+  const showHeaderMenu = isTightHeader && isHeaderMenuOpen;
 
   const updateHeaderMenuPosition = useCallback(() => {
     if (!headerMenuBtnRef.current) return;
@@ -2914,29 +3223,31 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               </button>
             )}
 
-            <button
-              ref={headerMenuBtnRef}
-              type="button"
-              onClick={() => {
-                if (!showHeaderMenu) {
-                  updateHeaderMenuPosition();
-                  setIsHeaderMenuOpen(true);
-                } else {
-                  setIsHeaderMenuOpen(false);
-                }
-              }}
-              title="Más opciones de la nota"
-              aria-label="Más opciones"
-              aria-expanded={showHeaderMenu}
-              className={cn(
-                'h-7 w-7 rounded-md transition-colors cursor-pointer flex items-center justify-center shrink-0',
-                showHeaderMenu
-                  ? 'bg-accent/15 text-accent'
-                  : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
-              )}
-            >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            </button>
+            {isTightHeader && (
+              <button
+                ref={headerMenuBtnRef}
+                type="button"
+                onClick={() => {
+                  if (!showHeaderMenu) {
+                    updateHeaderMenuPosition();
+                    setIsHeaderMenuOpen(true);
+                  } else {
+                    setIsHeaderMenuOpen(false);
+                  }
+                }}
+                title="Más opciones de la nota"
+                aria-label="Más opciones"
+                aria-expanded={showHeaderMenu}
+                className={cn(
+                  'h-7 w-7 rounded-md transition-colors cursor-pointer flex items-center justify-center shrink-0',
+                  showHeaderMenu
+                    ? 'bg-accent/15 text-accent'
+                    : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+                )}
+              >
+                <MoreHorizontal className="w-3.5 h-3.5" />
+              </button>
+            )}
 
             {onCloseNote && (
               <button
@@ -2944,7 +3255,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                 onClick={handleClose}
                 title="Cerrar nota"
                 aria-label="Cerrar nota"
-                className="h-7 w-7 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                className="h-7 w-7 rounded-md text-red-500/80 dark:text-red-400/80 bg-red-500/8 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-500/18 transition-colors cursor-pointer flex items-center justify-center shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -3112,6 +3423,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
             onOpenInNoteSearch={() => setIsFindReplaceOpen((prev) => !prev)}
             isInNoteSearchOpen={isFindReplaceOpen}
+            onExportPdf={handleOpenExportPdf}
           />
         )}
       </div>
@@ -3197,7 +3509,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         <div
           ref={scrollContainerRef}
           className={cn(
-            'flex-1 overflow-y-auto overflow-x-hidden [overflow-anchor:none] transition-[background-color,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            'flex-1 overflow-y-auto overflow-x-auto [overflow-anchor:none] transition-[background-color,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
             pageFormat === 'a4' ? 'px-2 sm:px-8 py-3 sm:py-8' : 'px-4 sm:px-8 py-6 sm:py-8',
             isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
           )}
@@ -3207,36 +3519,124 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             }
           }}
         >
-          {/* Scaled wrapper so A4 sheet (794px) fits proportionally on mobile screens */}
+          {/* Vista Mosaico A4 estilo Word (2+ columnas de hojas al alejar el zoom) */}
+          {isMosaicMode && (
+            <div
+              className="w-full flex flex-wrap justify-center items-start gap-5 pb-12"
+              style={{
+                maxWidth: `${mosaicCols * (794 * a4Scale) + (mosaicCols - 1) * 20}px`,
+                margin: '0 auto',
+              }}
+            >
+              {Array.from({ length: totalA4Sheets }).map((_, sheetIdx) => {
+                const cardW = 794 * a4Scale;
+                const cardH = 1123 * a4Scale;
+                const isActive = activeA4SheetIndex === sheetIdx;
+                return (
+                  <button
+                    key={sheetIdx}
+                    type="button"
+                    onClick={() => handleExitMosaicToSheet(sheetIdx)}
+                    title={`Ir a la hoja ${sheetIdx + 1}`}
+                    style={{ width: `${cardW}px`, height: `${cardH}px` }}
+                    className={cn(
+                      'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150',
+                      isPaperLight
+                        ? 'bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)]'
+                        : isPaperDark
+                          ? 'bg-[#161619] border border-white/12 shadow-[0_8px_24px_rgb(0,0,0,0.5)]'
+                          : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/12 shadow-[0_6px_20px_rgb(0,0,0,0.14)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.65)]',
+                      isActive
+                        ? 'ring-2 ring-accent ring-offset-2 ring-offset-[#e4e7ec] dark:ring-offset-[#0B0B0C]'
+                        : 'hover:ring-2 hover:ring-accent/60'
+                    )}
+                  >
+                    <div
+                      style={{
+                        width: '794px',
+                        height: '1123px',
+                        transform: `scale(${a4Scale})`,
+                        transformOrigin: 'top left',
+                      }}
+                      className="overflow-hidden pointer-events-none select-none"
+                    >
+                      <div
+                        style={{ marginTop: `${-sheetIdx * (1123 + 36)}px` }}
+                        className={cn(
+                          'a4-page-mode w-[794px] min-h-[1123px] px-[30mm] pt-[25mm] pb-[25mm] flex flex-col relative',
+                          isPaperLight && 'sheet-light-mode',
+                          isPaperDark && 'sheet-dark-mode'
+                        )}
+                        dangerouslySetInnerHTML={{ __html: mosaicSnapshotHtml }}
+                      />
+                    </div>
+                    <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
+                      {sheetIdx + 1}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Scaled wrapper so A4 sheet or zoomed document fits proportionally */}
+          {(() => {
+            const renderedZoom = isZoomAnimating ? zoomCurrentRef.current : docZoom;
+            const renderedA4Scale = isZoomAnimating
+              ? a4BaseScaleRef.current * zoomCurrentRef.current
+              : a4Scale;
+            const isA4Scaled = !isMosaicMode && pageFormat === 'a4' && (a4Scale !== 1 || isZoomAnimating);
+            const isInfiniteScaled = pageFormat !== 'a4' && (docZoom !== 1 || isZoomAnimating);
+            const isSheetScaled = isA4Scaled || isInfiniteScaled;
+            return (
           <div
+            ref={zoomWrapperRef}
             data-format-switch={formatSwitchSeq}
             className={cn(
-              pageFormat === 'a4' && a4Scale < 1 ? 'mx-auto relative shrink-0' : 'w-full',
+              isMosaicMode
+                ? 'h-0 overflow-hidden opacity-0 pointer-events-none relative'
+                : isSheetScaled
+                  ? 'mx-auto relative shrink-0'
+                  : 'w-full',
               isFormatSwitching && isNarrowSheetViewport && 'veyra-note-format-switch-mobile'
             )}
             style={
-              pageFormat === 'a4' && a4Scale < 1
-                ? {
-                    width: `${794 * a4Scale}px`,
-                    height: `${a4SheetHeight * a4Scale}px`,
-                  }
-                : undefined
+              isMosaicMode
+                ? undefined
+                : isA4Scaled
+                  ? {
+                      width: `${794 * renderedA4Scale}px`,
+                      height: `${a4SheetHeight * renderedA4Scale}px`,
+                    }
+                  : isInfiniteScaled
+                    ? {
+                        width: `${infiniteBaseWidth * renderedZoom}px`,
+                        height: `${docSheetHeight * renderedZoom}px`,
+                      }
+                    : undefined
             }
           >
           {/* Note Document Sheet (Documento central: gris carbón oscuro y sobrio / negro AMOLED si activo / Hoja A4) */}
           <div
             ref={docSheetRef}
-            data-sheet-theme={isPaperLight ? 'light' : undefined}
+            data-sheet-theme={isPaperLight ? 'light' : isPaperDark ? 'dark' : undefined}
             style={
-              pageFormat === 'a4' && a4Scale < 1
+              isA4Scaled
                 ? {
-                    transform: `scale(${a4Scale})`,
+                    transform: `scale(${renderedA4Scale})`,
                     transformOrigin: 'top left',
                   }
-                : undefined
+                : isInfiniteScaled
+                  ? {
+                      width: `${infiniteBaseWidth}px`,
+                      transform: `scale(${renderedZoom})`,
+                      transformOrigin: 'top left',
+                    }
+                  : undefined
             }
             className={cn(
-              'mx-auto w-full flex flex-col transition-[max-width,min-height,padding,border-radius,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] relative',
+              isSheetScaled ? 'mx-0' : 'mx-auto',
+              'w-full flex flex-col transition-[min-height,padding,border-radius,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] relative',
               animPhase === 'closing'
                 ? 'veyra-note-sheet-closing'
                 : entryMode === 'open'
@@ -3248,21 +3648,27 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                   : undefined,
               isNarrowSheetViewport && isFormatSwitching && 'veyra-note-sheet-scaled',
               isPaperLight && 'sheet-light-mode',
+              isPaperDark && 'sheet-dark-mode',
               pageFormat === 'a4'
                 ? cn(
                   'a4-page-mode min-h-[1123px] rounded-sm px-[30mm] pt-[25mm] pb-[25mm] mb-4',
-                  a4Scale < 1 ? '!w-[794px] max-w-none' : 'max-w-[794px]',
+                  isA4Scaled ? '!w-[794px] max-w-none' : isMosaicMode ? '!w-[794px] max-w-none' : 'max-w-[794px]',
                   isPaperLight
                     ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
-                    : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
+                    : isPaperDark
+                      ? 'bg-[#161619] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
+                      : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
                 )
                 : cn(
-                  'max-w-[760px] rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
+                  'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
+                  isInfiniteScaled ? 'max-w-none' : 'max-w-[760px]',
                   isPaperLight
                     ? 'bg-white border border-slate-300/80 shadow-2xl'
-                    : isDark && isAmoled
-                      ? 'bg-black border border-white/12 shadow-2xl'
-                      : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
+                    : isPaperDark
+                      ? 'bg-[#161619] border border-white/8 shadow-2xl'
+                      : isDark && isAmoled
+                        ? 'bg-black border border-white/12 shadow-2xl'
+                        : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
                 )
             )}
           >
@@ -3314,7 +3720,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       'w-full h-[1px]',
                       isPaperLight
                         ? 'bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)]'
-                        : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.8)]'
+                        : isPaperDark
+                          ? 'bg-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.65)]'
+                          : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.8)]'
                     )}
                   />
 
@@ -3326,7 +3734,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                           'px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95',
                           isPaperLight
                             ? 'bg-white text-slate-700 border-slate-300'
-                            : 'bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border border-slate-300/80 dark:border-zinc-700'
+                            : isPaperDark
+                              ? 'bg-[#161619] text-zinc-300 border-zinc-700'
+                              : 'bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border border-slate-300/80 dark:border-zinc-700'
                         )}
                       >
                         Hoja {idx + 2}
@@ -3340,7 +3750,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       'w-full h-[1px]',
                       isPaperLight
                         ? 'bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)]'
-                        : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.7)]'
+                        : isPaperDark
+                          ? 'bg-white/10 shadow-[0_-3px_14px_rgba(0,0,0,0.6)]'
+                          : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.7)]'
                     )}
                   />
                 </div>
@@ -3391,7 +3803,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                     'w-full bg-transparent text-lg sm:text-xl font-medium tracking-tight focus:outline-none border-0 p-0 leading-snug transition-colors resize-none overflow-hidden',
                     isPaperLight
                       ? 'text-slate-900 placeholder:text-slate-400'
-                      : 'text-veyra-text/90 placeholder:text-slate-400/60 dark:placeholder:text-veyra-subtle/30'
+                      : isPaperDark
+                        ? 'text-[#EDEDEF]/90 placeholder:text-zinc-500/50'
+                        : 'text-veyra-text/90 placeholder:text-slate-400/60 dark:placeholder:text-veyra-subtle/30'
                   )}
                 />
               )}
@@ -3401,7 +3815,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                 className={cn(
                   'w-full flex-1 flex flex-col',
                   showFormattingMarks && 'show-formatting-marks',
-                  isPaperLight ? 'text-slate-900' : 'text-veyra-text'
+                  isPaperLight ? 'text-slate-900' : isPaperDark ? 'text-[#EDEDEF]' : 'text-veyra-text'
                 )}
                 onClick={(e) => {
                   const target = e.target as HTMLElement | null;
@@ -3441,14 +3855,48 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             )}
           </div>
           </div>
+            );
+          })()}
 
           {/* En modo Hoja A4, el contador de palabras va debajo de la última hoja para dejar libre el pie de página de 2.5cm */}
-          {pageFormat === 'a4' && (
+          {pageFormat === 'a4' && !isMosaicMode && (
             <div className="mx-auto max-w-[794px] mb-10 px-2 flex items-center justify-between text-xs">
               <EditorWordCount editor={editor} pageFormat={pageFormat} />
             </div>
           )}
         </div>
+
+          {/* Indicador flotante de zoom del documento (solo visible cuando zoom != 100%) */}
+          {docZoom !== 1 && (
+            <div className="absolute bottom-4 right-4 z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-veyra-card/90 backdrop-blur-md border border-veyra-border shadow-lg text-xs select-none animate-in fade-in zoom-in-95 duration-150">
+              <button
+                type="button"
+                onClick={() => applyDocZoom((z) => z - 0.1)}
+                title="Alejar documento"
+                aria-label="Alejar documento"
+                className="h-6 w-6 rounded-full flex items-center justify-center text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDocZoom(1)}
+                title="Restablecer zoom al 100% (Ctrl+0)"
+                className="px-2 h-6 rounded-full font-medium tabular-nums text-[11px] text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                {Math.round(docZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDocZoom((z) => z + 0.1)}
+                title="Acercar documento"
+                aria-label="Acercar documento"
+                className="h-6 w-6 rounded-full flex items-center justify-center text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Mobile Backdrop for Right Pages Sidebar */}
@@ -3580,7 +4028,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [shellAnimPhase, setShellAnimPhase] = useState<'entering' | 'entered'>('entering');
   const latestNoteRef = useRef<Note | null>(note);
-  const { isDark, isAmoled } = useTheme();
+  const { isDark, isAmoled, isPaperLight, isPaperDark } = useTheme();
 
   useEffect(() => {
     if (displayedState) return;
@@ -3746,7 +4194,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       }
     }
 
-    const isPaperLight = !isDark || cachedFormat === 'a4';
+    const isSkeletonPaperLight = (!isDark && !isPaperDark) || (isDark && isPaperLight);
     const linkedEvent = events?.find(
       (e) => e.id === note.event_id || (note.id && e.note_id === note.id)
     );
@@ -3839,7 +4287,8 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                 type="button"
                 onClick={onCloseNote}
                 title="Cerrar nota"
-                className="h-7 w-7 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                aria-label="Cerrar nota"
+                className="h-7 w-7 rounded-md text-red-500/80 dark:text-red-400/80 bg-red-500/8 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-500/18 transition-colors cursor-pointer flex items-center justify-center shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -3860,6 +4309,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
             showFormattingMarks={false}
             onToggleFormattingMarks={() => {}}
             onOpenInNoteSearch={() => {}}
+            onExportPdf={() => {}}
           />
         </div>
 
@@ -3880,10 +4330,15 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                     ? 'veyra-note-sheet-a4-entering'
                     : 'veyra-note-sheet-entering',
                 cachedFormat === 'a4'
-                  ? 'max-w-[794px] min-h-[720px] p-10 sm:p-14 bg-white text-slate-900 border-slate-300/80 shadow-md'
+                  ? cn(
+                      'max-w-[794px] min-h-[720px] p-10 sm:p-14 shadow-md',
+                      isPaperDark
+                        ? 'bg-[#161619] text-[#EDEDEF] border-white/10'
+                        : 'bg-white text-slate-900 border-slate-300/80'
+                    )
                   : cn(
                       'max-w-4xl min-h-[calc(100vh-14rem)] px-8 sm:px-14 py-10 sm:py-12',
-                      isPaperLight
+                      isSkeletonPaperLight
                         ? 'bg-white border-slate-200/90 shadow-sm'
                         : isDark && isAmoled
                           ? 'bg-[#050505] border-white/[0.06]'
@@ -3895,7 +4350,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                 <h1
                   className={cn(
                     'text-2xl sm:text-3xl font-bold tracking-tight mb-6',
-                    isPaperLight ? 'text-slate-900' : 'text-veyra-text'
+                    isSkeletonPaperLight ? 'text-slate-900' : isPaperDark ? 'text-[#EDEDEF]' : 'text-veyra-text'
                   )}
                 >
                   {note.title || 'Sin título'}

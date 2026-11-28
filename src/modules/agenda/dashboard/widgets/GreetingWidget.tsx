@@ -116,7 +116,7 @@ export const GreetingWidget: React.FC<GreetingWidgetProps> = ({
                 onSelectReminder?.(primaryItem.id);
               }
             }}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-veyra-card/70 hover:bg-veyra-card text-veyra-text transition-colors cursor-pointer max-w-full"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-veyra-card dark:bg-veyra-card/70 border border-black/[0.08] hover:border-black/[0.15] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-transparent dark:shadow-none dark:hover:bg-veyra-card text-veyra-text transition-all cursor-pointer max-w-full"
           >
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"

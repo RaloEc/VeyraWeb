@@ -41,6 +41,7 @@ import {
   Loader2,
   MoreHorizontal,
   Search,
+  FileDown,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { NOTE_FONTS, areColorsEqual } from './constants/noteFonts';
@@ -89,6 +90,7 @@ export interface EditorToolbarProps {
   onToggleFocusMode?: () => void;
   onOpenInNoteSearch?: () => void;
   isInNoteSearchOpen?: boolean;
+  onExportPdf?: () => void;
 }
 
 const NOOP_EDITOR = {
@@ -107,6 +109,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onToggleFormattingMarks,
   onOpenInNoteSearch,
   isInNoteSearchOpen = false,
+  onExportPdf,
 }) => {
   const isEditorReady = Boolean(editorProp);
   const editor = editorProp ?? NOOP_EDITOR;
@@ -371,13 +374,16 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     if (hasTemplates) items.push({ id: 'templates', group: 'insert', fallbackWidth: 28 });
     if (hasUploadImage) items.push({ id: 'image', group: 'insert', fallbackWidth: 28 });
     if (hasAttachFromDrive) items.push({ id: 'drive', group: 'insert', fallbackWidth: 28 });
-    // 6. IA y Buscar
+    // 6. IA, Buscar y PDF
     items.push({ id: 'ai', group: 'ai', fallbackWidth: 28 });
     if (onOpenInNoteSearch) {
       items.push({ id: 'find-in-note', group: 'ai', fallbackWidth: 28 });
     }
+    if (onExportPdf) {
+      items.push({ id: 'export-pdf', group: 'ai', fallbackWidth: 28 });
+    }
     return items;
-  }, [hasTemplates, hasUploadImage, hasAttachFromDrive, hasFormattingMarks, onOpenInNoteSearch]);
+  }, [hasTemplates, hasUploadImage, hasAttachFromDrive, hasFormattingMarks, onOpenInNoteSearch, onExportPdf]);
 
   const recalculateVisibleCount = useCallback(() => {
     const container = toolbarContainerRef.current;
@@ -1561,6 +1567,23 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     });
   }
 
+  if (onExportPdf) {
+    toolbarItems.push({
+      id: 'export-pdf',
+      group: 'ai',
+      render: (inOverflow) =>
+        toolBtn(
+          false,
+          () => {
+            if (inOverflow) setIsOverflowOpen(false);
+            onExportPdf();
+          },
+          <FileDown className="w-3.5 h-3.5" />,
+          'Exportar a PDF'
+        ),
+    });
+  }
+
   const effectiveVisibleCount =
     visibleCount === null ? toolbarItems.length : Math.min(visibleCount, toolbarItems.length);
   const visibleItems = toolbarItems.slice(0, effectiveVisibleCount);
@@ -1976,9 +1999,22 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                       <span className="text-[10.5px] font-medium leading-none">Buscar</span>
                     </button>
                   )}
+
+                  {onExportPdf && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={onExportPdf}
+                      title="Exportar a PDF"
+                      className="h-[50px] min-w-[52px] px-2 rounded-lg transition-colors flex flex-col items-center justify-center gap-1 cursor-pointer text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5"
+                    >
+                      <FileDown className="w-4 h-4" />
+                      <span className="text-[10.5px] font-medium leading-none">PDF</span>
+                    </button>
+                  )}
                 </div>
                 <div className="text-[10px] leading-none text-veyra-muted/80 font-medium text-center pt-1 tracking-tight">
-                  IA / Buscar
+                  IA / Utilidades
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ import {
   Moon,
   Sun,
   Laptop,
+  Monitor,
   Download,
   FileText,
   Scroll,
@@ -1048,37 +1049,50 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                 </p>
               </div>
 
-              {/* Papel en modo oscuro */}
+              {/* Papel de la nota */}
               <div className="py-5 space-y-2.5">
                 <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider">
-                  Papel de la nota en modo oscuro
+                  Papel de la nota
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => updateSetting('notePaperMode', 'auto')}
                     className={cn(
-                      'flex items-center justify-center gap-2 py-2 px-3 rounded-md border font-medium transition-colors cursor-pointer',
+                      'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-md border font-medium transition-colors cursor-pointer text-xs',
                       settings.notePaperMode === 'auto'
                         ? 'bg-accent/10 border-accent text-accent font-semibold'
                         : 'bg-transparent border-veyra-border text-veyra-muted hover:text-veyra-text'
                     )}
                   >
-                    <Moon className="w-3.5 h-3.5" />
-                    <span>Papel Oscuro (Auto)</span>
+                    <Monitor className="w-3.5 h-3.5 shrink-0" />
+                    <span>Auto (Tema)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => updateSetting('notePaperMode', 'light')}
                     className={cn(
-                      'flex items-center justify-center gap-2 py-2 px-3 rounded-md border font-medium transition-colors cursor-pointer',
+                      'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-md border font-medium transition-colors cursor-pointer text-xs',
                       settings.notePaperMode === 'light'
                         ? 'bg-accent/10 border-accent text-accent font-semibold'
                         : 'bg-transparent border-veyra-border text-veyra-muted hover:text-veyra-text'
                     )}
                   >
-                    <Sun className="w-3.5 h-3.5" />
-                    <span>Papel Blanco (Impresión)</span>
+                    <Sun className="w-3.5 h-3.5 shrink-0" />
+                    <span>Papel Blanco</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSetting('notePaperMode', 'dark')}
+                    className={cn(
+                      'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-md border font-medium transition-colors cursor-pointer text-xs',
+                      settings.notePaperMode === 'dark'
+                        ? 'bg-accent/10 border-accent text-accent font-semibold'
+                        : 'bg-transparent border-veyra-border text-veyra-muted hover:text-veyra-text'
+                    )}
+                  >
+                    <Moon className="w-3.5 h-3.5 shrink-0" />
+                    <span>Papel Oscuro</span>
                   </button>
                 </div>
               </div>

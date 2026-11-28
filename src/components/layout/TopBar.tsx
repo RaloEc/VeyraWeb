@@ -198,7 +198,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               {/* Theme Mode Toggle with MorphIcon */}
               <button
-                onClick={() => setMode(isDark ? 'light' : 'dark')}
+                onClick={() => setMode(isDark ? 'light' : 'dark', { animate: true })}
                 className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated rounded-md transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2">

@@ -1,13 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { ACCENT_PALETTES, type AccentTheme, type AccentPalette } from './accentColors';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
-export type NotePaperMode = 'auto' | 'light';
+export type NotePaperMode = 'auto' | 'light' | 'dark';
 
 export interface ThemeContextType {
   mode: ThemeMode;
-  setMode: (mode: ThemeMode) => void;
+  setMode: (mode: ThemeMode, options?: { animate?: boolean }) => void;
   accentTheme: AccentTheme;
   setAccentTheme: (theme: AccentTheme) => Promise<void>;
   isDark: boolean;
@@ -18,6 +19,7 @@ export interface ThemeContextType {
   notePaperMode: NotePaperMode;
   setNotePaperMode: (mode: NotePaperMode) => void;
   isPaperLight: boolean;
+  isPaperDark: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -56,16 +58,96 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const resolveIsDark = useCallback((targetMode: ThemeMode) => {
+    if (targetMode === 'system') {
+      return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return targetMode === 'dark';
+  }, []);
+
+  const applyThemeToDom = useCallback(
+    (targetIsDark: boolean, targetIsAmoled: boolean, targetPalette: AccentPalette) => {
+      const root = document.documentElement;
+      root.style.setProperty('--accent-primary', targetPalette.primary);
+      root.style.setProperty('--accent-muted', targetPalette.primaryMuted);
+      root.style.setProperty('--accent-bg', targetPalette.primaryBg);
+
+      if (targetIsDark) {
+        root.classList.add('dark');
+        if (targetIsAmoled) {
+          root.classList.add('amoled');
+        } else {
+          root.classList.remove('amoled');
+        }
+        root.style.colorScheme = 'dark';
+        root.style.setProperty('--bg-main', targetIsAmoled ? '#000000' : '#0B0B0C');
+        root.style.setProperty('--bg-surface', targetIsAmoled ? '#0A0A0A' : '#111113');
+        root.style.setProperty('--bg-elevated', targetIsAmoled ? '#141414' : '#18181B');
+        root.style.setProperty('--bg-hover', 'rgba(255, 255, 255, 0.04)');
+        root.style.setProperty('--border-main', 'rgba(255, 255, 255, 0.06)');
+        root.style.setProperty('--border-subtle', 'rgba(255, 255, 255, 0.03)');
+        root.style.setProperty('--text-main', '#EDEDEF');
+        root.style.setProperty('--text-muted', '#8A8A93');
+        root.style.setProperty('--text-subtle', '#52525B');
+      } else {
+        root.classList.remove('dark', 'amoled');
+        root.style.colorScheme = 'light';
+        root.style.setProperty('--bg-main', '#FAFAFA');
+        root.style.setProperty('--bg-surface', '#FFFFFF');
+        root.style.setProperty('--bg-elevated', '#F4F4F5');
+        root.style.setProperty('--bg-hover', 'rgba(0, 0, 0, 0.04)');
+        root.style.setProperty('--border-main', 'rgba(0, 0, 0, 0.08)');
+        root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.04)');
+        root.style.setProperty('--text-main', '#18181B');
+        root.style.setProperty('--text-muted', '#71717A');
+        root.style.setProperty('--text-subtle', '#A1A1AA');
+      }
+    },
+    []
+  );
+
   // 2. Color de acento: Sincronizado en tiempo real con el móvil
   const [accentTheme, setAccentThemeState] = useState<AccentTheme>('blue');
   const [userId, setUserId] = useState<string | null>(null);
 
-  const setMode = useCallback((newMode: ThemeMode) => {
-    setModeState(newMode);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('veyra_web_theme_mode', newMode);
-    }
-  }, []);
+  const setMode = useCallback(
+    (newMode: ThemeMode, options?: { animate?: boolean }) => {
+      const updateStorage = () => {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('veyra_web_theme_mode', newMode);
+        }
+      };
+
+      const canAnimate =
+        options?.animate &&
+        typeof document !== 'undefined' &&
+        'startViewTransition' in document &&
+        resolveIsDark(newMode) !== resolveIsDark(mode);
+
+      if (!canAnimate) {
+        setModeState(newMode);
+        updateStorage();
+        return;
+      }
+
+      const nextIsDark = resolveIsDark(newMode);
+      const nextIsAmoled = Boolean(nextIsDark && amoledEnabled);
+      const nextPalette = (ACCENT_PALETTES[accentTheme] || ACCENT_PALETTES.blue)[nextIsDark ? 'dark' : 'light'];
+
+      const docWithVT = document as Document & {
+        startViewTransition: (cb: () => void) => { finished: Promise<void> };
+      };
+
+      docWithVT.startViewTransition(() => {
+        flushSync(() => {
+          setModeState(newMode);
+        });
+        updateStorage();
+        applyThemeToDom(nextIsDark, nextIsAmoled, nextPalette);
+      });
+    },
+    [accentTheme, amoledEnabled, applyThemeToDom, mode, resolveIsDark]
+  );
 
   // Carga inicial y escucha de WebSockets en tiempo real
   useEffect(() => {
@@ -140,45 +222,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Inyectar variables CSS en el DOM
   useEffect(() => {
-    const root = document.documentElement;
-
-    root.style.setProperty('--accent-primary', palette.primary);
-    root.style.setProperty('--accent-muted', palette.primaryMuted);
-    root.style.setProperty('--accent-bg', palette.primaryBg);
-
-    if (isDark) {
-      root.classList.add('dark');
-      if (isAmoled) {
-        root.classList.add('amoled');
-      } else {
-        root.classList.remove('amoled');
-      }
-      root.style.colorScheme = 'dark';
-      root.style.setProperty('--bg-main', isAmoled ? '#000000' : '#0B0B0C');
-      root.style.setProperty('--bg-surface', isAmoled ? '#0A0A0A' : '#111113');
-      root.style.setProperty('--bg-elevated', isAmoled ? '#141414' : '#18181B');
-      root.style.setProperty('--bg-hover', 'rgba(255, 255, 255, 0.04)');
-      root.style.setProperty('--border-main', 'rgba(255, 255, 255, 0.06)');
-      root.style.setProperty('--border-subtle', 'rgba(255, 255, 255, 0.03)');
-      root.style.setProperty('--text-main', '#EDEDEF');
-      root.style.setProperty('--text-muted', '#8A8A93');
-      root.style.setProperty('--text-subtle', '#52525B');
-    } else {
-      root.classList.remove('dark', 'amoled');
-      root.style.colorScheme = 'light';
-      root.style.setProperty('--bg-main', '#FAFAFA');
-      root.style.setProperty('--bg-surface', '#FFFFFF');
-      root.style.setProperty('--bg-elevated', '#F4F4F5');
-      root.style.setProperty('--bg-hover', 'rgba(0, 0, 0, 0.04)');
-      root.style.setProperty('--border-main', 'rgba(0, 0, 0, 0.08)');
-      root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.04)');
-      root.style.setProperty('--text-main', '#18181B');
-      root.style.setProperty('--text-muted', '#71717A');
-      root.style.setProperty('--text-subtle', '#A1A1AA');
-    }
-  }, [accentTheme, isDark, isAmoled, palette]);
+    applyThemeToDom(isDark, isAmoled, palette);
+  }, [applyThemeToDom, isDark, isAmoled, palette]);
 
   const isPaperLight = isDark && notePaperMode === 'light';
+  const isPaperDark = !isDark && notePaperMode === 'dark';
 
   return (
     <ThemeContext.Provider
@@ -195,6 +243,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         notePaperMode,
         setNotePaperMode,
         isPaperLight,
+        isPaperDark,
       }}
     >
       {children}
