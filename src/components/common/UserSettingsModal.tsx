@@ -16,7 +16,6 @@ import {
   Clock,
   Smartphone,
   Volume2,
-  CloudCheck,
   RotateCcw,
   Trash2,
   RefreshCw,

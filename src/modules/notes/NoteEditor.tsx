@@ -2524,7 +2524,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         for (let i = 0; i < pages.length; i++) {
           const pid = pages[i];
           if (pid === activePageId) continue;
-          const html = yFragmentToHtml(ydoc.getXmlFragment(resolvePageFragmentName(pid)));
+          const html = yFragmentToHtml(ydoc.getXmlFragment(resolvePageFragmentName(ydoc, pid)));
           const plain = fold(html.replace(/<[^>]+>/g, ' '));
           if (plain.includes(needle) || words.some((w) => plain.includes(w))) {
             handleSelectPage(pid, i + 1);
@@ -3800,7 +3800,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
               <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11.5px] text-veyra-muted min-w-0 truncate">
                 <span className="text-veyra-subtle select-none text-[10px] shrink-0">/</span>
                 {linkedEvent ? (
-                  <span className="flex items-center gap-1 font-semibold truncate" style={{ color: linkedEvent.color }}>
+                  <span className="flex items-center gap-1 font-semibold truncate" style={{ color: linkedEvent.color || undefined }}>
                     <Calendar className="w-3 h-3 shrink-0" />
                     <span className="truncate max-w-[120px]">{linkedEvent.title}</span>
                   </span>
@@ -3856,7 +3856,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         >
           <EditorToolbar
             editor={null}
-            onOpenTemplates={() => setIsTemplatesModalOpen(true)}
+            onOpenTemplates={() => {}}
             showFormattingMarks={false}
             onToggleFormattingMarks={() => {}}
             onOpenInNoteSearch={() => {}}

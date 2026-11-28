@@ -256,12 +256,12 @@ function appendTableElement(container: Y.XmlFragment | Y.XmlElement, tableEl: HT
 
       const colspan = parseInt(cellEl.getAttribute('colspan') || '1', 10);
       if (!isNaN(colspan) && colspan > 1) {
-        yCell.setAttribute('colspan', colspan);
+        yCell.setAttribute('colspan', colspan as unknown as string);
       }
 
       const rowspan = parseInt(cellEl.getAttribute('rowspan') || '1', 10);
       if (!isNaN(rowspan) && rowspan > 1) {
-        yCell.setAttribute('rowspan', rowspan);
+        yCell.setAttribute('rowspan', rowspan as unknown as string);
       }
 
       const colwidthAttr = cellEl.getAttribute('data-colwidth') || cellEl.getAttribute('colwidth');
@@ -271,7 +271,7 @@ function appendTableElement(container: Y.XmlFragment | Y.XmlElement, tableEl: HT
           .map((w) => parseInt(w.trim(), 10))
           .filter((w) => !isNaN(w) && w > 0);
         if (widths.length > 0) {
-          yCell.setAttribute('colwidth', widths);
+          yCell.setAttribute('colwidth', widths as unknown as string);
         }
       }
 
