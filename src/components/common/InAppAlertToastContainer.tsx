@@ -85,6 +85,7 @@ const AlertToastCard: React.FC<AlertToastCardProps> = ({
   }, [isPaused, item.alertKey]);
 
   const leadLabel = formatLeadTimeLabel(item.leadMinutes);
+  const isViewerOnly = Boolean(item.isShared && item.sharedRole === 'viewer');
 
   if (isEvent) {
     const eventColor = item.color || 'var(--accent-primary, #60A5FA)';
@@ -249,6 +250,11 @@ const AlertToastCard: React.FC<AlertToastCardProps> = ({
                 >
                   {item.isLeadNotice ? 'Próximo recordatorio' : 'Recordatorio'}
                 </span>
+                {item.isShared && item.sharedOwnerName && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-accent/15 text-accent border border-accent/30">
+                    De: {item.sharedOwnerName}
+                  </span>
+                )}
                 {item.isLeadNotice && leadLabel && (
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-veyra-elevated text-veyra-text border border-veyra-border">
                     {leadLabel}
@@ -287,34 +293,52 @@ const AlertToastCard: React.FC<AlertToastCardProps> = ({
         </div>
 
         {/* Compact Action Footer */}
-        <div className="mt-3 pt-2.5 border-t border-veyra-border/60 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setShowSnoozeOptions((prev) => !prev)}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer',
-              showSnoozeOptions
-                ? 'bg-veyra-elevated border-accent/40 text-veyra-text'
-                : 'bg-veyra-elevated/70 hover:bg-veyra-elevated border-veyra-border text-veyra-muted hover:text-veyra-text'
-            )}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Posponer</span>
-          </button>
+        {isViewerOnly ? (
+          <div className="mt-3 pt-2.5 border-t border-veyra-border/60 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-veyra-muted">
+              Aviso compartido (solo lectura)
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => onDismiss(item.alertKey)}
+              className="px-3"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Entendido</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-3 pt-2.5 border-t border-veyra-border/60 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSnoozeOptions((prev) => !prev)}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer',
+                showSnoozeOptions
+                  ? 'bg-veyra-elevated border-accent/40 text-veyra-text'
+                  : 'bg-veyra-elevated/70 hover:bg-veyra-elevated border-veyra-border text-veyra-muted hover:text-veyra-text'
+              )}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Posponer</span>
+            </button>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onComplete(item.id)}
-            className="px-3"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>Completar</span>
-          </Button>
-        </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onComplete(item.id)}
+              className="px-3"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Completar</span>
+            </Button>
+          </div>
+        )}
 
         {/* Inline snooze strip (avoids overflow clipping inside rounded toast) */}
-        {showSnoozeOptions && (
+        {!isViewerOnly && showSnoozeOptions && (
           <div className="mt-2 flex items-center gap-1.5 pt-1 animate-veyra-fade-in">
             {[
               { label: '+10 min', minutes: 10 },

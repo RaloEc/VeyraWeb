@@ -9,6 +9,124 @@ import { extractHashtags, syncItemTags } from '../lib/tagUtils';
 import { CollaborationService } from '../lib/collaborationService';
 import { triggerReminderCompletionCelebration } from '../lib/celebrationEffects';
 
+function formatSharedOwnerName(rawName?: string | null, email?: string | null): string | undefined {
+  let display = rawName?.trim() || undefined;
+  if (display && display.includes('@')) {
+    const prefix = display.split('@')[0];
+    display = prefix ? prefix.charAt(0).toUpperCase() + prefix.slice(1) : undefined;
+  }
+  if (!display && email && email.includes('@')) {
+    const prefix = email.split('@')[0];
+    display = prefix ? prefix.charAt(0).toUpperCase() + prefix.slice(1) : undefined;
+  }
+  return display;
+}
+
+function isViewerOnlyReminder(r?: Reminder | null): boolean {
+  return Boolean(r && r.is_shared === 1 && r.shared_role === 'viewer');
+}
+
+function isSharedOrCollaborative(r?: Reminder | null, currentUserId?: string): boolean {
+  return Boolean(
+    r && (r.is_shared === 1 || r.has_collaborators || (currentUserId && r.user_id !== currentUserId))
+  );
+}
+
+async function enrichSharedReminders(list: Reminder[], currentUserId: string): Promise<Reminder[]> {
+  if (list.length === 0) return list;
+
+  const sharedItems = list.filter((r) => r.user_id !== currentUserId);
+  const roleMap = new Map<string, 'viewer' | 'editor'>();
+  const ownedSharedIds = new Set<string>();
+  const ownerNameMap = new Map<string, string>();
+
+  try {
+    const [memberCollabsRes, ownedCollabsRes] = await Promise.all([
+      sharedItems.length > 0
+        ? supabase
+            .from('collaborations')
+            .select('target_id, role')
+            .eq('target_type', 'reminder')
+            .eq('member_id', currentUserId)
+        : Promise.resolve({ data: null }),
+      supabase
+        .from('collaborations')
+        .select('target_id')
+        .eq('target_type', 'reminder')
+        .eq('owner_id', currentUserId),
+    ]);
+
+    if (memberCollabsRes.data) {
+      for (const row of memberCollabsRes.data) {
+        roleMap.set(row.target_id, row.role === 'editor' ? 'editor' : 'viewer');
+      }
+    }
+    if (ownedCollabsRes.data) {
+      for (const row of ownedCollabsRes.data) {
+        ownedSharedIds.add(row.target_id);
+      }
+    }
+  } catch (err) {
+    console.warn('[useReminders] Error resolving collaboration roles:', err);
+  }
+
+  if (sharedItems.length > 0) {
+    const ownerIds = [...new Set(sharedItems.map((r) => r.user_id))];
+    const rawNameByOwner = new Map<string, string>();
+    const emailByOwner = new Map<string, string>();
+
+    try {
+      const [profilesRes, activitiesRes] = await Promise.all([
+        supabase.from('profiles').select('id, email').in('id', ownerIds),
+        supabase
+          .from('collaboration_activity')
+          .select('actor_id, actor_name')
+          .in('actor_id', ownerIds)
+          .not('actor_name', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ]);
+
+      if (profilesRes.data) {
+        for (const p of profilesRes.data) {
+          if (p.email) emailByOwner.set(p.id, p.email);
+        }
+      }
+      if (activitiesRes.data) {
+        for (const act of activitiesRes.data) {
+          if (act.actor_name && !rawNameByOwner.has(act.actor_id)) {
+            rawNameByOwner.set(act.actor_id, act.actor_name);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[useReminders] Error resolving shared owner names:', err);
+    }
+
+    for (const ownerId of ownerIds) {
+      const formatted = formatSharedOwnerName(
+        rawNameByOwner.get(ownerId),
+        emailByOwner.get(ownerId)
+      );
+      if (formatted) {
+        ownerNameMap.set(ownerId, formatted);
+      }
+    }
+  }
+
+  return list.map((r) => {
+    const isShared = r.user_id !== currentUserId;
+    return {
+      ...r,
+      is_shared: isShared ? 1 : 0,
+      shared_owner_id: isShared ? r.user_id : undefined,
+      shared_role: isShared ? roleMap.get(r.id) ?? 'viewer' : undefined,
+      shared_owner_name: isShared ? ownerNameMap.get(r.user_id) : undefined,
+      has_collaborators: isShared || ownedSharedIds.has(r.id),
+    };
+  });
+}
+
 export function useReminders(userId?: string) {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -52,19 +170,18 @@ export function useReminders(userId?: string) {
       }
 
       setLoading(true);
+      const recentCompletedCutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
       const { data, error } = await supabase
         .from('reminders')
         .select('*')
         .eq('deleted', 0)
+        .or(`status.neq.completed,last_modified_ms.gte.${recentCompletedCutoffMs}`)
         .order('due_date_ms', { ascending: true });
 
       if (error) throw error;
 
-      const remoteList = ((data as unknown as Reminder[]) || []).map((r) => ({
-        ...r,
-        is_shared: r.user_id !== userId ? 1 : 0,
-        shared_owner_id: r.user_id !== userId ? r.user_id : undefined,
-      }));
+      const rawList = (data as unknown as Reminder[]) || [];
+      const remoteList = await enrichSharedReminders(rawList, userId);
 
       // Save to local IndexedDB for future offline usage
       if (remoteList.length > 0) {
@@ -115,11 +232,15 @@ export function useReminders(userId?: string) {
               setReminders((prev) => prev.filter((r) => r.id !== raw.id));
               return;
             }
-            const item = {
+            const baseItem: Reminder = {
               ...raw,
               is_shared: raw.user_id !== userId ? 1 : 0,
               shared_owner_id: raw.user_id !== userId ? raw.user_id : undefined,
             };
+            const [item] =
+              baseItem.is_shared === 1
+                ? await enrichSharedReminders([baseItem], userId)
+                : [baseItem];
             await localDB.reminders.put(item);
             setReminders((prev) => {
               if (prev.some((r) => r.id === item.id)) {
@@ -136,10 +257,15 @@ export function useReminders(userId?: string) {
               setReminders((prev) => prev.filter((r) => r.id !== raw.id));
               return;
             }
-            const updated = {
+            const existingLocal = await localDB.reminders.get(raw.id);
+            const isShared = raw.user_id !== userId;
+            const updated: Reminder = {
               ...raw,
-              is_shared: raw.user_id !== userId ? 1 : 0,
-              shared_owner_id: raw.user_id !== userId ? raw.user_id : undefined,
+              is_shared: isShared ? 1 : 0,
+              shared_owner_id: isShared ? raw.user_id : undefined,
+              shared_role: isShared ? existingLocal?.shared_role ?? 'viewer' : undefined,
+              shared_owner_name: isShared ? existingLocal?.shared_owner_name : undefined,
+              has_collaborators: isShared || existingLocal?.has_collaborators || false,
             };
             await localDB.reminders.put(updated);
             setReminders((prev) =>
@@ -259,14 +385,15 @@ export function useReminders(userId?: string) {
     [userId]
   );
 
-  // Optimistic Toggle Reminder completion status (with recurrence and outbox support)
+  // Optimistic Toggle Reminder completion status (with same-ID recurrence rescheduling and outbox support)
   const toggleReminder = useCallback(
     async (id: string, currentStatus: string | null) => {
+      const targetReminder = reminders.find((r) => r.id === id) || (await localDB.reminders.get(id));
+      if (isViewerOnlyReminder(targetReminder)) return;
+
       const isCurrentlyCompleted = currentStatus === 'completed';
       const nextStatus = isCurrentlyCompleted ? 'pending' : 'completed';
       const nowMs = Date.now();
-
-      const targetReminder = reminders.find((r) => r.id === id);
 
       // Microinteraction celebratory confetti, emoji & sound when completing
       if (nextStatus === 'completed') {
@@ -282,6 +409,71 @@ export function useReminders(userId?: string) {
         const allTodayCompleted =
           pendingToday.length === 1 && pendingToday[0].id === id;
         triggerReminderCompletionCelebration({ allTodayCompleted });
+      }
+
+      const nextDateMs =
+        nextStatus === 'completed' && targetReminder?.repeat_rule
+          ? computeNextReminderOccurrence(
+              targetReminder.due_date_ms,
+              targetReminder.repeat_rule,
+              nowMs
+            )
+          : null;
+
+      if (nextDateMs && targetReminder) {
+        const parsedSubtasks = parseSubtasks(targetReminder.subtasks);
+        const resetSubtasksJson =
+          parsedSubtasks.length > 0
+            ? JSON.stringify(parsedSubtasks.map((st) => ({ ...st, completed: false })))
+            : undefined;
+
+        const reschedulePayload: Record<string, any> = {
+          due_date_ms: nextDateMs,
+          snooze_until_ms: null,
+          status: 'pending',
+          retry_count: 0,
+          next_attempt_ms: null,
+          last_modified_ms: nowMs,
+        };
+        if (resetSubtasksJson !== undefined) {
+          reschedulePayload.subtasks = resetSubtasksJson;
+        }
+
+        // 1. Optimistic in-memory reschedule on the SAME reminder ID
+        setReminders((prev) =>
+          prev
+            .map((r) => (r.id === id ? { ...r, ...reschedulePayload } : r))
+            .sort((a, b) => a.due_date_ms - b.due_date_ms)
+        );
+
+        // 2. Local IndexedDB update
+        const localItem = await localDB.reminders.get(id);
+        if (localItem) {
+          await localDB.reminders.update(id, reschedulePayload);
+        }
+
+        // 3. Enqueue to Outbox
+        await syncEngine.enqueue('reminders', 'upsert', id, reschedulePayload, nowMs);
+
+        if (isSharedOrCollaborative(targetReminder, userId)) {
+          const details = 'Completó la toma y reprogramó la siguiente ocurrencia';
+          CollaborationService.logActivity(
+            'reminder',
+            id,
+            'completed',
+            targetReminder.title,
+            details
+          ).catch(() => {});
+          CollaborationService.notifyChange({
+            targetType: 'reminder',
+            targetId: id,
+            action: 'completed',
+            itemTitle: targetReminder.title,
+            details,
+            skipActivityLog: true,
+          }).catch(() => {});
+        }
+        return;
       }
 
       // 1. Optimistic in-memory update
@@ -314,45 +506,32 @@ export function useReminders(userId?: string) {
         nowMs
       );
 
-      if (targetReminder && ((targetReminder as unknown as { is_shared?: number }).is_shared === 1 || targetReminder.user_id !== userId)) {
+      if (targetReminder && isSharedOrCollaborative(targetReminder, userId)) {
+        const action = nextStatus === 'completed' ? 'completed' : 'uncompleted';
+        CollaborationService.logActivity(
+          'reminder',
+          id,
+          action,
+          targetReminder.title
+        ).catch(() => {});
         CollaborationService.notifyChange({
           targetType: 'reminder',
           targetId: id,
-          action: nextStatus === 'completed' ? 'completed' : 'uncompleted',
+          action,
           itemTitle: targetReminder.title,
+          skipActivityLog: true,
         }).catch(() => {});
       }
-
-      // 4. If completed and recurring, generate next occurrence
-      if (nextStatus === 'completed' && targetReminder?.repeat_rule) {
-        const nextDateMs = computeNextReminderOccurrence(
-          targetReminder.due_date_ms,
-          targetReminder.repeat_rule,
-          nowMs
-        );
-
-        if (nextDateMs) {
-          await createReminder({
-            title: targetReminder.title,
-            description: targetReminder.description || undefined,
-            due_date_ms: nextDateMs,
-            control_level: normalizeReminderControlLevel(targetReminder.control_level),
-            priority: normalizeReminderControlLevel(targetReminder.control_level) === 'critical' ? 3 : 1,
-            repeat_rule: targetReminder.repeat_rule,
-            attachments: targetReminder.attachments,
-            links: targetReminder.links,
-            event_id: targetReminder.event_id,
-            offset_minutes: targetReminder.offset_minutes,
-          });
-        }
-      }
     },
-    [reminders, createReminder, userId]
+    [reminders, userId]
   );
 
   // Snooze reminder
   const snoozeReminder = useCallback(
     async (id: string, minutes: number = 60) => {
+      const targetReminder = reminders.find((r) => r.id === id) || (await localDB.reminders.get(id));
+      if (isViewerOnlyReminder(targetReminder)) return;
+
       const nowMs = Date.now();
       const snoozeUntilMs = nowMs + minutes * 60 * 1000;
 
@@ -382,15 +561,34 @@ export function useReminders(userId?: string) {
         },
         nowMs
       );
+
+      if (targetReminder && isSharedOrCollaborative(targetReminder, userId)) {
+        const details = `Pospuso ${minutes} min`;
+        CollaborationService.logActivity(
+          'reminder',
+          id,
+          'snoozed',
+          targetReminder.title,
+          details
+        ).catch(() => {});
+        CollaborationService.notifyChange({
+          targetType: 'reminder',
+          targetId: id,
+          action: 'snoozed',
+          itemTitle: targetReminder.title,
+          details,
+          skipActivityLog: true,
+        }).catch(() => {});
+      }
     },
-    [userId]
+    [reminders, userId]
   );
 
   // Toggle Subtask
   const toggleSubtask = useCallback(
     async (reminderId: string, subtaskId: string) => {
       const targetReminder = reminders.find((r) => r.id === reminderId);
-      if (!targetReminder) return;
+      if (!targetReminder || isViewerOnlyReminder(targetReminder)) return;
 
       const subtasks = parseSubtasks(targetReminder.subtasks);
       const updatedSubtasks = subtasks.map((st) =>
@@ -448,6 +646,9 @@ export function useReminders(userId?: string) {
         offset_minutes?: number | null;
       }
     ) => {
+      const targetReminder = reminders.find((r) => r.id === id) || (await localDB.reminders.get(id));
+      if (isViewerOnlyReminder(targetReminder)) return;
+
       const nowMs = Date.now();
       const normalizedControlLevel =
         updates.control_level !== undefined
@@ -516,12 +717,37 @@ export function useReminders(userId?: string) {
         );
         syncItemTags(userId, 'reminder', id, extractedTags).catch(() => {});
       }
+
+      if (targetReminder && isSharedOrCollaborative(targetReminder, userId)) {
+        const changedFields: string[] = [];
+        if (updates.title !== undefined && updates.title.trim() !== targetReminder.title) changedFields.push('título');
+        if (updates.description !== undefined) changedFields.push('descripción');
+        if (updates.due_date_ms !== undefined && updates.due_date_ms !== targetReminder.due_date_ms) changedFields.push('fecha/hora');
+        if (normalizedControlLevel !== undefined) changedFields.push('nivel de alerta');
+        if (updates.repeat_rule !== undefined) changedFields.push('repetición');
+        if (subtasksJson !== undefined) changedFields.push('subtareas');
+        const details = changedFields.length > 0 ? `Cambió: ${changedFields.join(', ')}` : 'Editó detalles';
+        const itemTitle = updates.title?.trim() || targetReminder.title;
+
+        CollaborationService.logActivity('reminder', id, 'edited', itemTitle, details).catch(() => {});
+        CollaborationService.notifyChange({
+          targetType: 'reminder',
+          targetId: id,
+          action: 'edited',
+          itemTitle,
+          details,
+          skipActivityLog: true,
+        }).catch(() => {});
+      }
     },
-    [userId]
+    [reminders, userId]
   );
 
   // Soft delete reminder
   const deleteReminder = useCallback(async (id: string) => {
+    const targetReminder = reminders.find((r) => r.id === id) || (await localDB.reminders.get(id));
+    if (isViewerOnlyReminder(targetReminder)) return;
+
     const nowMs = Date.now();
 
     // 1. In-memory
@@ -536,7 +762,11 @@ export function useReminders(userId?: string) {
 
     // 3. Outbox
     await syncEngine.enqueue('reminders', 'delete', id, null, nowMs);
-  }, []);
+
+    if (targetReminder && isSharedOrCollaborative(targetReminder, userId)) {
+      CollaborationService.logActivity('reminder', id, 'deleted', targetReminder.title).catch(() => {});
+    }
+  }, [reminders, userId]);
 
   // Restore soft-deleted reminder (Undo)
   const restoreReminder = useCallback(async (id: string) => {

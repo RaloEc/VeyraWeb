@@ -148,8 +148,12 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
 
   // Shared status
   const isShared =
-    (reminder as unknown as { is_shared?: number }).is_shared === 1 ||
-    !!(reminder as unknown as { shared_owner_id?: string }).shared_owner_id;
+    reminder.is_shared === 1 ||
+    !!reminder.shared_owner_id;
+  const isViewerOnly = isShared && reminder.shared_role === 'viewer';
+  const sharedTooltip = reminder.shared_owner_name
+    ? `Compartido por ${reminder.shared_owner_name}`
+    : 'Compartido';
 
   // Priority classification
   const isCritical = reminder.control_level === 'critical' || reminder.priority === 3;
@@ -189,19 +193,28 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
             {/* Checkbox circular interactivo */}
             <button
               type="button"
+              disabled={isViewerOnly}
               onClick={(e) => {
                 e.stopPropagation();
+                if (isViewerOnly) return;
                 onToggle(reminder.id, reminder.status || 'pending');
               }}
               className={cn(
-                'w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center transition-all cursor-pointer shrink-0',
+                'w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center transition-all shrink-0',
+                isViewerOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
                 isCompleted
                   ? 'bg-accent border-accent text-white shadow-xs'
                   : isCritical
                   ? 'border-rose-400/90 hover:border-rose-500 bg-rose-500/10'
                   : 'border-slate-300 dark:border-white/30 hover:border-accent bg-transparent'
               )}
-              title={isCompleted ? 'Marcar como pendiente' : 'Marcar como completado'}
+              title={
+                isViewerOnly
+                  ? 'Solo lectura — solo el dueño o editores pueden completar'
+                  : isCompleted
+                  ? 'Marcar como pendiente'
+                  : 'Marcar como completado'
+              }
             >
               {isCompleted && (
                 <Check className="w-2.5 h-2.5 stroke-[3.5]" />
@@ -227,16 +240,22 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
 
             {/* Shared Icon */}
             {isShared && (
-              <span title="Compartido" className="inline-flex items-center shrink-0">
+              <span title={sharedTooltip} className="inline-flex items-center gap-1 shrink-0">
                 <Users
                   className="w-2.5 h-2.5 text-accent"
                   style={{ color: palette.primary }}
                 />
+                {reminder.shared_owner_name && (
+                  <span className="text-[9.5px] font-medium text-veyra-muted truncate max-w-[90px]">
+                    {reminder.shared_owner_name}
+                  </span>
+                )}
               </span>
             )}
           </div>
 
           {/* Quick Actions on Hover */}
+          {!isViewerOnly && (
           <div className="hidden group-hover:flex items-center gap-0.5 shrink-0 relative">
             {onSnooze && !isCompleted && (
               <div className="relative">
@@ -319,6 +338,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
               </ConfirmTooltip>
             )}
           </div>
+          )}
         </div>
 
         {/* Row 2: Clock & Full Status (unclipped) */}

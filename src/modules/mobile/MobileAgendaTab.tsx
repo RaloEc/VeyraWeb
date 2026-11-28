@@ -563,14 +563,18 @@ export const MobileAgendaTab: React.FC<MobileAgendaTabProps> = ({
                     const rem = item.reminder;
                     const isCompleted = rem.status === 'completed';
                     const isCritical = rem.control_level === 'critical' || rem.priority === 3;
+                    const isShared = rem.is_shared === 1 || Boolean(rem.shared_owner_id);
+                    const isViewerOnly = isShared && rem.shared_role === 'viewer';
                     return (
                       <SwipeableCard
                         key={rem.id}
                         onTap={() => onSelectReminder(rem.id)}
-                        onSwipeRight={() =>
-                          onToggleReminder(rem.id, isCompleted ? 'completed' : 'pending')
+                        onSwipeRight={
+                          isViewerOnly
+                            ? undefined
+                            : () => onToggleReminder(rem.id, isCompleted ? 'completed' : 'pending')
                         }
-                        onSwipeLeft={() => onDeleteReminder(rem.id)}
+                        onSwipeLeft={isViewerOnly ? undefined : () => onDeleteReminder(rem.id)}
                         rightLabel={isCompleted ? 'Pendiente' : 'Completar'}
                         leftLabel="Eliminar"
                       >
@@ -579,13 +583,17 @@ export const MobileAgendaTab: React.FC<MobileAgendaTabProps> = ({
                       >
                         <button
                           type="button"
+                          disabled={isViewerOnly}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (isViewerOnly) return;
                             onToggleReminder(rem.id, isCompleted ? 'completed' : 'pending');
                           }}
-                          aria-label="Completar recordatorio"
+                          aria-label={isViewerOnly ? 'Recordatorio de solo lectura' : 'Completar recordatorio'}
+                          title={isViewerOnly ? 'Solo lectura — solo el dueño o editores pueden completar' : undefined}
                           className={cn(
-                            'w-1.5 h-8 rounded-full shrink-0 cursor-pointer transition-colors flex items-center justify-center',
+                            'w-1.5 h-8 rounded-full shrink-0 transition-colors flex items-center justify-center',
+                            isViewerOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
                             isCompleted
                               ? 'bg-emerald-500'
                               : isCritical
@@ -597,14 +605,21 @@ export const MobileAgendaTab: React.FC<MobileAgendaTabProps> = ({
                         </button>
 
                         <div className="min-w-0 flex-1">
-                          <p
-                            className={cn(
-                              'text-sm font-semibold text-veyra-text truncate',
-                              isCompleted && 'line-through opacity-60'
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p
+                              className={cn(
+                                'text-sm font-semibold text-veyra-text truncate',
+                                isCompleted && 'line-through opacity-60'
+                              )}
+                            >
+                              {rem.title}
+                            </p>
+                            {isShared && (
+                              <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[9.5px] font-semibold shrink-0">
+                                {rem.shared_owner_name ? `De: ${rem.shared_owner_name}` : 'Compartido'}
+                              </span>
                             )}
-                          >
-                            {rem.title}
-                          </p>
+                          </div>
                           <p className="text-[11px] text-veyra-muted mt-0.5 flex items-center gap-1.5">
                             <Clock className="w-3 h-3" />
                             <span>{formatTime(item.timeMs)}</span>

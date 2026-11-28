@@ -35,6 +35,12 @@ export interface Reminder {
   links?: string | null;
   event_id?: string | null;
   offset_minutes?: number | null;
+  // Client-enriched collaboration metadata (never persisted as remote DB columns)
+  is_shared?: number;
+  shared_owner_id?: string;
+  shared_role?: 'viewer' | 'editor';
+  shared_owner_name?: string;
+  has_collaborators?: boolean;
 }
 
 export type ReminderFilterTab = 'today' | 'upcoming' | 'completed' | 'all';

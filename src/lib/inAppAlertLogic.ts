@@ -13,6 +13,9 @@ export interface AlertItem {
   location?: string | null;
   color?: string | null;
   notificationTag?: string;
+  isShared?: boolean;
+  sharedRole?: 'viewer' | 'editor';
+  sharedOwnerName?: string | null;
 }
 
 export type InAppAlertKind = 'critical-modal' | 'event-toast' | 'reminder-toast';
@@ -20,14 +23,18 @@ export type InAppAlertKind = 'critical-modal' | 'event-toast' | 'reminder-toast'
 /**
  * Classifies how an in-app alert must be presented:
  * - Events always show as a non-invasive informative toast.
+ * - Shared reminders with a 'viewer' role never block the user with a critical modal.
  * - Due critical reminders (non-lead) are the only alerts shown as a persistent modal.
  * - Normal reminders and advance lead notices show as an actionable side toast.
  */
 export function classifyInAppAlert(
-  item: Pick<AlertItem, 'isEvent' | 'controlLevel' | 'isLeadNotice'>
+  item: Pick<AlertItem, 'isEvent' | 'controlLevel' | 'isLeadNotice' | 'isShared' | 'sharedRole'>
 ): InAppAlertKind {
   if (item.isEvent) {
     return 'event-toast';
+  }
+  if (item.isShared && item.sharedRole === 'viewer') {
+    return 'reminder-toast';
   }
   if (item.controlLevel?.toLowerCase() === 'critical' && !item.isLeadNotice) {
     return 'critical-modal';

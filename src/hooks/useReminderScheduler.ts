@@ -15,6 +15,7 @@ import {
   buildReminderNotificationTag,
   parseEventNotificationOffsets,
 } from '../lib/pushUtils';
+import { getCollaboratorEscalationDelayMs, isMedicalReminder } from '../lib/medicalReminder';
 
 interface UseReminderSchedulerProps {
   reminders: Reminder[];
@@ -117,6 +118,7 @@ export function useReminderScheduler({
       if (!current) return false;
       if (current.status === 'completed' || current.deleted === 1) return false;
       if (current.snooze_until_ms && current.snooze_until_ms > entry.dueDateMs) return false;
+      if (current.due_date_ms && current.due_date_ms > entry.dueDateMs) return false;
       return true;
     };
 
@@ -149,16 +151,19 @@ export function useReminderScheduler({
       const inQuietHours =
         settings.quietHoursEnabled &&
         isWithinQuietHours(new Date(), settings.quietHoursStart, settings.quietHoursEnd);
+      const isViewerShared = Boolean(item.isShared && item.sharedRole === 'viewer');
+      const isEffectiveCritical = item.controlLevel === 'critical' && !isViewerShared;
       const shouldPlaySound =
-        settings.soundAlertsEnabled && (!inQuietHours || item.controlLevel === 'critical');
+        settings.soundAlertsEnabled && (!inQuietHours || isEffectiveCritical);
 
       // 1. Play offline synthesized audio if allowed by sound & quiet hours settings
       if (shouldPlaySound) {
-        alertSoundPlayer.play(item.controlLevel);
+        alertSoundPlayer.play(isEffectiveCritical ? item.controlLevel : 'normal');
       }
 
       const alertKind = classifyInAppAlert(item);
       const leadLabel = formatLeadTimeLabel(item.leadMinutes);
+      const ownerPrefix = item.isShared && item.sharedOwnerName ? ` de ${item.sharedOwnerName}` : '';
 
       // 2. Critical reminders always enter the persistent modal queue so they await explicit completion
       if (alertKind === 'critical-modal') {
@@ -171,7 +176,7 @@ export function useReminderScheduler({
           Notification.permission === 'granted'
         ) {
           try {
-            const notif = new Notification(`Recordatorio crítico: ${item.title}`, {
+            const notif = new Notification(`Recordatorio crítico${ownerPrefix}: ${item.title}`, {
               body: item.description || 'Requiere confirmación de completado',
               tag: item.notificationTag || buildReminderNotificationTag(item.id),
               requireInteraction: true,
@@ -205,8 +210,8 @@ export function useReminderScheduler({
               ? `Evento (${leadLabel}): ${item.title}`
               : `Evento: ${item.title}`
             : item.isLeadNotice && leadLabel
-              ? `Recordatorio (${leadLabel}): ${item.title}`
-              : `Recordatorio: ${item.title}`;
+              ? `Recordatorio${ownerPrefix} (${leadLabel}): ${item.title}`
+              : `Recordatorio${ownerPrefix}: ${item.title}`;
 
           const notifBody =
             item.description ||
@@ -249,19 +254,83 @@ export function useReminderScheduler({
     ]
   );
 
+  // Pre-filter active reminders so the 5s tick skips completed/deleted history
+  const activeReminders = useMemo(
+    () => reminders.filter((r) => r.status !== 'completed' && r.deleted !== 1 && Boolean(r.due_date_ms || r.snooze_until_ms)),
+    [reminders]
+  );
+
+  // Pre-expand calendar event occurrences when events/settings change instead of on every 5s tick
+  const precomputedEventAlerts = useMemo(() => {
+    const nowDate = new Date();
+    const rangeStart = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate(),
+      0,
+      0,
+      0,
+      0
+    );
+    const rangeEnd = new Date(rangeStart.getTime() + 9 * 24 * 60 * 60 * 1000);
+    const expanded: Array<{
+      ev: CalendarEvent;
+      startTimeMs: number;
+      endTimeMs: number;
+      offsetMin: number;
+      triggerAtMs: number;
+    }> = [];
+
+    for (const ev of events) {
+      if (ev.deleted === 1) continue;
+      const offsets = parseEventOffsets(ev, settings.defaultLeadMinutes || 0);
+      const occurrences = expandOccurrences(
+        {
+          id: ev.id,
+          start_time_ms: Number(ev.start_time_ms),
+          end_time_ms: Number(ev.end_time_ms),
+          repeat_rule: ev.repeat_rule,
+          recurrence_rule: ev.recurrence_rule,
+          timezone: ev.timezone,
+          is_all_day: ev.is_all_day,
+          all_day_date: ev.all_day_date,
+        },
+        rangeStart,
+        rangeEnd
+      );
+      for (const occ of occurrences) {
+        for (const offsetMin of offsets) {
+          expanded.push({
+            ev,
+            startTimeMs: occ.startTimeMs,
+            endTimeMs: occ.endTimeMs,
+            offsetMin,
+            triggerAtMs: occ.startTimeMs - offsetMin * 60 * 1000,
+          });
+        }
+      }
+    }
+    return expanded;
+  }, [events, settings.defaultLeadMinutes]);
+
   // Scheduler check loop (every 5 seconds)
   useEffect(() => {
     const checkSchedule = () => {
       const now = Date.now();
 
-      // 1. Check Reminders
-      for (const r of reminders) {
-        if (r.status === 'completed' || r.deleted === 1) continue;
-
+      // 1. Check Active Reminders
+      for (const r of activeReminders) {
         const isSnoozed = Boolean(r.snooze_until_ms && r.snooze_until_ms > 0);
-        const effectiveTime = isSnoozed ? r.snooze_until_ms! : r.due_date_ms;
-        if (!effectiveTime) continue;
+        const rawEffectiveTime = isSnoozed ? r.snooze_until_ms! : r.due_date_ms;
+        if (!rawEffectiveTime) continue;
 
+        const isShared = r.is_shared === 1;
+        const sharedRole = r.shared_role;
+        const sharedOwnerName = r.shared_owner_name;
+        const isViewerShared = isShared && sharedRole === 'viewer';
+        const isMedical = isMedicalReminder(r.title, r.description);
+        const escalationDelayMs = getCollaboratorEscalationDelayMs(r);
+        const effectiveTime = rawEffectiveTime + escalationDelayMs;
         const level = r.control_level?.toLowerCase() === 'critical' ? 'critical' : 'normal';
         const leadMinutes = isSnoozed
           ? 0
@@ -269,8 +338,8 @@ export function useReminderScheduler({
             ? r.offset_minutes
             : settings.defaultLeadMinutes || 0;
 
-        // Optional advance lead notice before due_date_ms (always non-invasive toast)
-        if (!isSnoozed && leadMinutes > 0) {
+        // Optional advance lead notice (skipped for delayed medical collaborator escalation)
+        if (!isSnoozed && leadMinutes > 0 && escalationDelayMs === 0) {
           const leadTime = effectiveTime - leadMinutes * 60 * 1000;
           const leadDiff = now - leadTime;
           if (leadDiff >= 0 && leadDiff < 5 * 60 * 1000 && now < effectiveTime) {
@@ -287,6 +356,9 @@ export function useReminderScheduler({
                   isEvent: false,
                   isLeadNotice: true,
                   leadMinutes,
+                  isShared,
+                  sharedRole,
+                  sharedOwnerName,
                 },
                 leadKey
               );
@@ -295,6 +367,10 @@ export function useReminderScheduler({
         }
 
         const diff = now - effectiveTime;
+        const medicalOwnerNote =
+          escalationDelayMs > 0 && isMedical && sharedOwnerName
+            ? `${sharedOwnerName} aún no confirma: `
+            : '';
 
         // Base notification: trigger within a 15-minute window if not yet fired
         if (diff >= 0 && diff < 15 * 60 * 1000) {
@@ -304,21 +380,24 @@ export function useReminderScheduler({
               {
                 alertKey: baseKey,
                 id: r.id,
-                title: r.title,
+                title: `${medicalOwnerNote}${r.title}`,
                 description: r.description,
                 controlLevel: level,
                 dueDateMs: effectiveTime,
                 isEvent: false,
                 isLeadNotice: false,
                 leadMinutes: 0,
+                isShared,
+                sharedRole,
+                sharedOwnerName,
               },
               baseKey
             );
           }
         }
 
-        // Insistence follow-ups for 'critical' (every 5m, max 5)
-        if (level === 'critical' && diff > 0) {
+        // Insistence follow-ups for 'critical' (every 5m, max 5) — skipped for shared viewers
+        if (level === 'critical' && !isViewerShared && diff > 0) {
           const followUps = [
             5 * 60 * 1000,
             10 * 60 * 1000,
@@ -335,13 +414,16 @@ export function useReminderScheduler({
                   {
                     alertKey: followKey,
                     id: r.id,
-                    title: `[Urgente ${i + 1}] ${r.title}`,
+                    title: `[Urgente ${i + 1}] ${medicalOwnerNote}${r.title}`,
                     description: r.description,
                     controlLevel: 'critical',
                     dueDateMs: effectiveTime,
                     isEvent: false,
                     isLeadNotice: false,
                     leadMinutes: 0,
+                    isShared,
+                    sharedRole,
+                    sharedOwnerName,
                   },
                   followKey
                 );
@@ -351,66 +433,31 @@ export function useReminderScheduler({
         }
       }
 
-      // 2. Check Calendar Events (including recurring occurrences & notification_offsets)
-      const nowDate = new Date(now);
-      const rangeStart = new Date(
-        nowDate.getFullYear(),
-        nowDate.getMonth(),
-        nowDate.getDate(),
-        0,
-        0,
-        0,
-        0
-      );
-      // Look ahead 7 days to support offsets up to 1 week (10080 min)
-      const rangeEnd = new Date(rangeStart.getTime() + 8 * 24 * 60 * 60 * 1000);
-
-      for (const ev of events) {
-        if (ev.deleted === 1) continue;
-
-        const offsets = parseEventOffsets(ev, settings.defaultLeadMinutes || 0);
-        const occurrences = expandOccurrences(
-          {
-            id: ev.id,
-            start_time_ms: Number(ev.start_time_ms),
-            end_time_ms: Number(ev.end_time_ms),
-            repeat_rule: ev.repeat_rule,
-            recurrence_rule: ev.recurrence_rule,
-            timezone: ev.timezone,
-            is_all_day: ev.is_all_day,
-            all_day_date: ev.all_day_date,
-          },
-          rangeStart,
-          rangeEnd
-        );
-
-        for (const occ of occurrences) {
-          for (const offsetMin of offsets) {
-            const triggerAtMs = occ.startTimeMs - offsetMin * 60 * 1000;
-            const diff = now - triggerAtMs;
-            if (diff >= 0 && diff < 5 * 60 * 1000) {
-              const eventKey = `ev-${ev.id}-${occ.startTimeMs}-offset-${offsetMin}`;
-              if (!triggeredSetRef.current.has(eventKey)) {
-                triggerAlert(
-                  {
-                    alertKey: eventKey,
-                    id: ev.id,
-                    title: ev.title,
-                    description: ev.description,
-                    location: ev.location,
-                    color: ev.color,
-                    isAllDay: Boolean(ev.is_all_day),
-                    controlLevel: 'normal',
-                    dueDateMs: occ.startTimeMs,
-                    endDateMs: occ.endTimeMs,
-                    leadMinutes: offsetMin,
-                    isEvent: true,
-                    notificationTag: buildEventNotificationTag(ev.id, occ.startTimeMs, offsetMin),
-                  },
-                  eventKey
-                );
-              }
-            }
+      // 2. Check Pre-expanded Calendar Events
+      for (const entry of precomputedEventAlerts) {
+        const diff = now - entry.triggerAtMs;
+        if (diff >= 0 && diff < 5 * 60 * 1000) {
+          const { ev, startTimeMs, endTimeMs, offsetMin } = entry;
+          const eventKey = `ev-${ev.id}-${startTimeMs}-offset-${offsetMin}`;
+          if (!triggeredSetRef.current.has(eventKey)) {
+            triggerAlert(
+              {
+                alertKey: eventKey,
+                id: ev.id,
+                title: ev.title,
+                description: ev.description,
+                location: ev.location,
+                color: ev.color,
+                isAllDay: Boolean(ev.is_all_day),
+                controlLevel: 'normal',
+                dueDateMs: startTimeMs,
+                endDateMs: endTimeMs,
+                leadMinutes: offsetMin,
+                isEvent: true,
+                notificationTag: buildEventNotificationTag(ev.id, startTimeMs, offsetMin),
+              },
+              eventKey
+            );
           }
         }
       }
@@ -419,7 +466,7 @@ export function useReminderScheduler({
     checkSchedule();
     const interval = setInterval(checkSchedule, 5000);
     return () => clearInterval(interval);
-  }, [reminders, events, settings.defaultLeadMinutes, triggerAlert]);
+  }, [activeReminders, precomputedEventAlerts, settings.defaultLeadMinutes, triggerAlert]);
 
   // Actions
   const handleComplete = useCallback(

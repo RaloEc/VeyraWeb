@@ -47,10 +47,15 @@ export const InAppReminderAlertModal: React.FC<InAppReminderAlertModalProps> = (
             </div>
 
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
                   Alarma Crítica
                 </span>
+                {item.isShared && item.sharedOwnerName && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-accent/15 text-accent border border-accent/30">
+                    De: {item.sharedOwnerName}
+                  </span>
+                )}
                 {queueCount > 1 && (
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-veyra-elevated text-veyra-muted border border-veyra-border">
                     1 de {queueCount}

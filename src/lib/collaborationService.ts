@@ -4,6 +4,36 @@ import type { Database } from '../types/database';
 export type CollabTargetType = 'note' | 'folder' | 'reminder' | 'event';
 export type CollabRole = 'editor' | 'viewer';
 export type ResourceUserRole = 'owner' | 'editor' | 'viewer';
+export type SubscriptionTier = 'free' | 'premium';
+export type CollaborationAction =
+  | 'completed'
+  | 'uncompleted'
+  | 'snoozed'
+  | 'edited'
+  | 'added'
+  | 'deleted';
+
+export const COLLABORATOR_LIMITS: Record<SubscriptionTier, Record<CollabTargetType, number>> = {
+  free: {
+    reminder: 10,
+    event: 15,
+    note: 20,
+    folder: 20,
+  },
+  premium: {
+    reminder: 30,
+    event: 50,
+    note: 50,
+    folder: 50,
+  },
+};
+
+export function getCollaboratorLimit(
+  targetType: CollabTargetType,
+  tier: SubscriptionTier = 'free'
+): number {
+  return COLLABORATOR_LIMITS[tier]?.[targetType] ?? COLLABORATOR_LIMITS.free[targetType];
+}
 
 export type ShareInvitation = Database['public']['Tables']['share_invitations']['Row'];
 export type CollaborationActivity = Database['public']['Tables']['collaboration_activity']['Row'];
@@ -33,6 +63,37 @@ async function resolveActorName(): Promise<{ userId: string; actorName: string }
 }
 
 export const CollaborationService = {
+  async resolveUserTier(userId: string): Promise<SubscriptionTier> {
+    if (!userId) return 'free';
+    try {
+      const { data } = await supabase
+        .from('profiles')
+        .select('is_premium')
+        .eq('id', userId)
+        .maybeSingle();
+      return data?.is_premium ? 'premium' : 'free';
+    } catch {
+      return 'free';
+    }
+  },
+
+  async getCollaboratorCount(
+    targetType: CollabTargetType,
+    targetId: string
+  ): Promise<number> {
+    try {
+      const { count, error } = await supabase
+        .from('collaborations')
+        .select('id', { count: 'exact', head: true })
+        .eq('target_type', targetType)
+        .eq('target_id', targetId);
+      if (error || typeof count !== 'number') return 0;
+      return count;
+    } catch {
+      return 0;
+    }
+  },
+
   async createInvitation(
     targetType: CollabTargetType,
     targetId: string,
@@ -43,6 +104,18 @@ export const CollaborationService = {
     const actor = await resolveActorName();
     if (!actor) {
       throw new Error('Debes iniciar sesión para compartir recursos');
+    }
+
+    const [tier, currentCount] = await Promise.all([
+      this.resolveUserTier(actor.userId),
+      this.getCollaboratorCount(targetType, targetId),
+    ]);
+    const limit = getCollaboratorLimit(targetType, tier);
+    if (currentCount >= limit) {
+      const resourceLabel = targetType === 'reminder' ? 'recordatorio' : 'recurso';
+      throw new Error(
+        `Has alcanzado el límite de ${limit} personas para este ${resourceLabel}.`
+      );
     }
 
     const payload: Database['public']['Tables']['share_invitations']['Insert'] = {
@@ -136,7 +209,8 @@ export const CollaborationService = {
         .select('actor_id, actor_name')
         .in('actor_id', memberIds)
         .not('actor_name', 'is', null)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(100);
 
       if (activities) {
         for (const act of activities) {
@@ -284,7 +358,7 @@ export const CollaborationService = {
   async logActivity(
     targetType: CollabTargetType,
     targetId: string,
-    action: 'completed' | 'uncompleted' | 'edited' | 'added' | 'deleted',
+    action: CollaborationAction,
     itemTitle?: string,
     details?: string
   ): Promise<void> {
@@ -326,9 +400,10 @@ export const CollaborationService = {
   async notifyChange(params: {
     targetType: CollabTargetType;
     targetId: string;
-    action: 'completed' | 'uncompleted' | 'edited' | 'added' | 'deleted';
+    action: CollaborationAction;
     itemTitle: string;
     details?: string;
+    skipActivityLog?: boolean;
   }): Promise<void> {
     try {
       const actor = await resolveActorName();
@@ -343,6 +418,7 @@ export const CollaborationService = {
           action: params.action,
           itemTitle: params.itemTitle,
           details: params.details,
+          skipActivityLog: Boolean(params.skipActivityLog),
         },
       });
     } catch (err) {

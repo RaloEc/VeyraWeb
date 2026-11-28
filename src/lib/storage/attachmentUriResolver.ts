@@ -223,21 +223,25 @@ export async function resolveAttachmentUri(
   }
 }
 
-/**
- * Resuelve en lote (máx. 25 por petición) todas las URIs `veyra-attachment://<id>`
- * presentes en un bloque HTML (útil para previsualización de lectura o exportación PDF).
- */
-export async function resolveAttachmentUrisInHtml(html: string): Promise<string> {
-  if (!html || !html.includes(VEYRA_ATTACHMENT_SCHEME)) return html;
+async function prefetchMissingAttachmentIds(ids: Iterable<string>): Promise<void> {
+  const missing = Array.from(new Set(ids)).filter(
+    (id) => UUID_RE.test(id) && !getValidCachedUrl(id) && !inflightRequests.has(id),
+  );
+  if (missing.length === 0) return;
 
-  const ids = new Set<string>();
-  for (const match of html.matchAll(VEYRA_URI_GLOBAL_RE)) {
-    if (match[1]) ids.add(match[1]);
+  const resolvers = new Map<
+    string,
+    { resolve: (url: string) => void; reject: (err: unknown) => void }
+  >();
+
+  for (const id of missing) {
+    const p = new Promise<string>((resolve, reject) => {
+      resolvers.set(id, { resolve, reject });
+    });
+    inflightRequests.set(id, p);
   }
-  if (ids.size === 0) return html;
 
-  const missing = Array.from(ids).filter((id) => !getValidCachedUrl(id));
-  if (missing.length > 0) {
+  try {
     const token = await getAccessToken();
     const driveFallbackIds: string[] = [];
 
@@ -253,25 +257,79 @@ export async function resolveAttachmentUrisInHtml(html: string): Promise<string>
         body: JSON.stringify({ attachment_ids: chunk }),
       });
 
-      if (!res.ok) continue;
+      if (!res.ok) {
+        const err = new Error(`No se pudieron firmar adjuntos (${res.status})`);
+        for (const id of chunk) resolvers.get(id)?.reject(err);
+        continue;
+      }
+
       const payload = await res.json().catch(() => null);
       const results = payload?.results ?? {};
       for (const id of chunk) {
         const entry = results[id];
         if (entry?.ok && entry?.signed_url) {
           primeSignedUrlCache(id, entry.signed_url, entry.expires_in ?? 300);
+          resolvers.get(id)?.resolve(entry.signed_url as string);
         } else if (entry?.code === 'USE_DRIVE_PROXY') {
           driveFallbackIds.push(id);
+        } else {
+          resolvers.get(id)?.reject(
+            new Error(entry?.error || 'No se pudo firmar el adjunto'),
+          );
         }
       }
     }
 
     if (driveFallbackIds.length > 0) {
       await Promise.allSettled(
-        driveFallbackIds.map((id) => fetchDriveProxyAsObjectUrl(id, token)),
+        driveFallbackIds.map(async (id) => {
+          try {
+            const url = await fetchDriveProxyAsObjectUrl(id, token);
+            resolvers.get(id)?.resolve(url);
+          } catch (err) {
+            resolvers.get(id)?.reject(err);
+          }
+        }),
       );
     }
+  } catch (err) {
+    for (const { reject } of resolvers.values()) {
+      reject(err);
+    }
+  } finally {
+    for (const id of missing) {
+      inflightRequests.delete(id);
+    }
   }
+}
+
+/**
+ * Precarga en lote (máx. 25 por petición) un arreglo de URIs `veyra-attachment://<id>`.
+ */
+export async function prefetchAttachmentUris(uris: string[]): Promise<void> {
+  const ids: string[] = [];
+  for (const uri of uris) {
+    const id = parseAttachmentUri(uri);
+    if (id) ids.push(id);
+  }
+  if (ids.length === 0) return;
+  await prefetchMissingAttachmentIds(ids);
+}
+
+/**
+ * Resuelve en lote (máx. 25 por petición) todas las URIs `veyra-attachment://<id>`
+ * presentes en un bloque HTML (útil para previsualización de lectura o exportación PDF).
+ */
+export async function resolveAttachmentUrisInHtml(html: string): Promise<string> {
+  if (!html || !html.includes(VEYRA_ATTACHMENT_SCHEME)) return html;
+
+  const ids = new Set<string>();
+  for (const match of html.matchAll(VEYRA_URI_GLOBAL_RE)) {
+    if (match[1]) ids.add(match[1]);
+  }
+  if (ids.size === 0) return html;
+
+  await prefetchMissingAttachmentIds(ids);
 
   return html.replace(VEYRA_URI_GLOBAL_RE, (fullMatch, id: string) => {
     return getValidCachedUrl(id) ?? fullMatch;

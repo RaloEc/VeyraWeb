@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import {
   CollaborationService,
+  getCollaboratorLimit,
   type CollabRole,
   type CollabTargetType,
   type CollaboratorMember,
@@ -54,6 +55,7 @@ const ACTION_LABEL: Record<string, string> = {
   edited: 'editó',
   completed: 'completó',
   uncompleted: 'reactivó',
+  snoozed: 'pospuso',
   deleted: 'eliminó',
 };
 
@@ -79,6 +81,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
   const [resolvedUserId, setResolvedUserId] = useState<string | null>(currentUserId || null);
+  const [maxCollaborators, setMaxCollaborators] = useState<number>(() =>
+    getCollaboratorLimit(targetType, 'free')
+  );
 
   useEffect(() => {
     if (currentUserId) {
@@ -92,25 +97,29 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   const effectiveUserId = currentUserId || resolvedUserId;
   const isOwner = !ownerId || !effectiveUserId || ownerId === effectiveUserId;
+  const isLimitReached = collaborators.length >= maxCollaborators;
 
   const loadAll = useCallback(async () => {
     if (!isOpen || !targetId) return;
     setLoading(true);
     try {
-      const [invs, members, acts] = await Promise.all([
+      const limitUserId = ownerId || effectiveUserId;
+      const [invs, members, acts, tier] = await Promise.all([
         isOwner ? CollaborationService.getActiveInvitations(targetType, targetId) : Promise.resolve([]),
         CollaborationService.getCollaborators(targetType, targetId),
         CollaborationService.getActivity(targetType, targetId, 30),
+        limitUserId ? CollaborationService.resolveUserTier(limitUserId) : Promise.resolve('free' as const),
       ]);
       setInvitations(invs);
       setCollaborators(members);
       setActivities(acts);
+      setMaxCollaborators(getCollaboratorLimit(targetType, tier));
     } catch (err) {
       console.warn('[ShareModal] Error loading sharing state:', err);
     } finally {
       setLoading(false);
     }
-  }, [isOpen, targetType, targetId, isOwner]);
+  }, [isOpen, targetType, targetId, isOwner, ownerId, effectiveUserId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -271,10 +280,22 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             {isOwner ? (
               <>
                 <div className="p-3.5 rounded-lg bg-veyra-card/70 border border-veyra-border space-y-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider mb-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider">
                       Permiso para quienes se unan
                     </label>
+                    <span
+                      className={cn(
+                        'px-2 py-0.5 rounded-full text-[10px] font-semibold border',
+                        isLimitReached
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          : 'bg-veyra-elevated text-veyra-muted border-veyra-border'
+                      )}
+                    >
+                      {collaborators.length} / {maxCollaborators} personas
+                    </span>
+                  </div>
+                  <div>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -312,10 +333,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                     </div>
                   </div>
 
+                  {isLimitReached && (
+                    <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-2">
+                      Límite alcanzado ({maxCollaborators} personas). Próximamente podrás ampliarlo con un plan superior.
+                    </p>
+                  )}
+
                   <Button
                     type="button"
                     onClick={handleCreateInvitation}
                     loading={creating}
+                    disabled={isLimitReached}
                     className="w-full"
                     size="sm"
                   >

@@ -39,6 +39,35 @@ test('classifyInAppAlert routes only due non-lead critical reminders to critical
     classifyInAppAlert({ isEvent: false, controlLevel: 'strict', isLeadNotice: false }),
     'reminder-toast'
   );
+  assert.equal(
+    classifyInAppAlert({
+      isEvent: false,
+      controlLevel: 'critical',
+      isLeadNotice: false,
+      isShared: true,
+      sharedRole: 'viewer',
+    }),
+    'reminder-toast'
+  );
+  assert.equal(
+    classifyInAppAlert({
+      isEvent: false,
+      controlLevel: 'critical',
+      isLeadNotice: false,
+      isShared: true,
+      sharedRole: 'editor',
+    }),
+    'critical-modal'
+  );
+  assert.equal(
+    classifyInAppAlert({
+      isEvent: false,
+      controlLevel: 'critical',
+      isLeadNotice: false,
+      isShared: false,
+    }),
+    'critical-modal'
+  );
 });
 
 test('formatLeadTimeLabel formats minutes, hours, days, and zero cleanly', () => {
