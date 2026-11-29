@@ -5,7 +5,6 @@ import {
   HardDrive,
   Loader2,
   RefreshCw,
-  ShieldCheck,
   Unlink,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -200,12 +199,22 @@ export const IntegrationsSettingsPanel: React.FC = () => {
               </div>
             </div>
 
+            <div className="p-3 rounded-lg bg-veyra-elevated/40 border border-veyra-border/60 space-y-1.5 text-[11px] text-veyra-muted leading-relaxed">
+              <p className="font-medium text-veyra-text">¿Qué puedes hacer con esta integración?</p>
+              <ul className="list-disc list-inside space-y-1">
+                <li>
+                  Adjuntar archivos e imágenes desde tu Google Drive directamente en tus notas sin
+                  consumir tu cuota de Veyra Cloud.
+                </li>
+                <li>
+                  Veyra solo accede a los archivos que selecciones manualmente desde el selector de
+                  Drive, nunca al resto de tu almacenamiento.
+                </li>
+              </ul>
+            </div>
+
             {!showDisconnectConfirm ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[10.5px] text-emerald-400/90">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Token cifrado en servidor (Vault) con alcance limitado drive.file
-                </span>
+              <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowDisconnectConfirm(true)}

@@ -46,7 +46,7 @@ import {
 } from '../../lib/storage';
 import { isSafeOpenUrl } from '../../lib/sanitizeHtml';
 import { ConfirmTooltip } from '../../components/common/ConfirmTooltip';
-import { ShareModal } from '../../components/common/ShareModal';
+import { SharePanel } from '../../components/common/SharePanel';
 
 interface AttachmentEntry {
   att: AttachmentItem;
@@ -642,7 +642,8 @@ export const ReminderDetailView: React.FC<ReminderDetailViewProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-veyra-canvas overflow-hidden select-text font-sans">
+    <div className="flex-1 flex flex-row h-full bg-veyra-canvas overflow-hidden select-text font-sans">
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
       {/* 1. Header Toolbar (Compact & Flat) */}
       <div className="min-h-10 py-1.5 border-b border-veyra-border px-3 sm:px-3.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 select-none bg-veyra-card/50">
         <div className="flex items-center gap-2 min-w-0">
@@ -827,8 +828,8 @@ export const ReminderDetailView: React.FC<ReminderDetailViewProps> = ({
                   !canComplete
                     ? 'Solo lectura — solo el dueño o editores pueden completar'
                     : isCompleted
-                    ? 'Marcar como pendiente'
-                    : 'Marcar como completado'
+                      ? 'Marcar como pendiente'
+                      : 'Marcar como completado'
                 }
                 className={cn(
                   'w-5 h-5 rounded-full border flex items-center justify-center transition-colors shrink-0 mt-1',
@@ -1262,7 +1263,9 @@ export const ReminderDetailView: React.FC<ReminderDetailViewProps> = ({
         </div>
       </div>
 
-      <ShareModal
+      </div>
+
+      <SharePanel
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         targetType="reminder"

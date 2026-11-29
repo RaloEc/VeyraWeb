@@ -96,7 +96,7 @@ import { useTemplates } from './templates/useTemplates';
 import { type NoteTemplate, type TemplateType } from './templates/templatesData';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { HashtagInput } from '../../components/common/HashtagInput';
-import { ShareModal } from '../../components/common/ShareModal';
+import { SharePanel } from '../../components/common/SharePanel';
 import { CollaborationService, type ResourceUserRole } from '../../lib/collaborationService';
 import {
   type A4HeaderFooterConfig,
@@ -553,18 +553,18 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const sel = typeof window !== 'undefined' ? window.getSelection() : null;
     const hasNonEmptySelectionInSheet = Boolean(
       sel &&
-        sel.rangeCount > 0 &&
-        !sel.isCollapsed &&
-        sel.anchorNode &&
-        sheet.contains(sel.anchorNode)
+      sel.rangeCount > 0 &&
+      !sel.isCollapsed &&
+      sel.anchorNode &&
+      sheet.contains(sel.anchorNode)
     );
     const hasVisibleCaretForButtons = Boolean(
       clientY === undefined &&
-        sel &&
-        sel.rangeCount > 0 &&
-        sel.anchorNode &&
-        sheet.contains(sel.anchorNode) &&
-        sheet.contains(document.activeElement)
+      sel &&
+      sel.rangeCount > 0 &&
+      sel.anchorNode &&
+      sheet.contains(sel.anchorNode) &&
+      sheet.contains(document.activeElement)
     );
 
     if ((hasNonEmptySelectionInSheet || hasVisibleCaretForButtons) && sel) {
@@ -2917,7 +2917,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   return (
     <div
       className={cn(
-        'flex-1 min-w-0 flex flex-col h-full bg-veyra-canvas overflow-hidden relative',
+        'flex-1 min-w-0 flex flex-row h-full bg-veyra-canvas overflow-hidden relative',
         animPhase === 'closing'
           ? 'veyra-note-root-closing'
           : entryMode === 'open'
@@ -2927,6 +2927,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             : undefined
       )}
     >
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
       {note.deleted === 1 && (
         <div className="bg-red-500/10 border-b border-red-500/20 px-4 py-1.5 flex items-center justify-between text-xs text-red-300 select-none shrink-0">
           <span>Esta nota está en la papelera.</span>
@@ -3505,366 +3506,366 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                     : 'Guardado'}
             </span>
           </div>
-        {/* Visual Resting Canvas Margins (Lienzo exterior: más oscuro que el documento) */}
-        <div
-          ref={scrollContainerRef}
-          className={cn(
-            'flex-1 overflow-y-auto overflow-x-auto [overflow-anchor:none] transition-[background-color,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-            pageFormat === 'a4' ? 'px-2 sm:px-8 py-3 sm:py-8' : 'px-4 sm:px-8 py-6 sm:py-8',
-            isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
-          )}
-          onClick={(e) => {
-            if (e.target === e.currentTarget && activeHeaderFooterZone !== null) {
-              setActiveHeaderFooterZone(null);
-            }
-          }}
-        >
-          {/* Vista Mosaico A4 estilo Word (2+ columnas de hojas al alejar el zoom) */}
-          {isMosaicMode && (
-            <div
-              className="w-full flex flex-wrap justify-center items-start gap-5 pb-12"
-              style={{
-                maxWidth: `${mosaicCols * (794 * a4Scale) + (mosaicCols - 1) * 20}px`,
-                margin: '0 auto',
-              }}
-            >
-              {Array.from({ length: totalA4Sheets }).map((_, sheetIdx) => {
-                const cardW = 794 * a4Scale;
-                const cardH = 1123 * a4Scale;
-                const isActive = activeA4SheetIndex === sheetIdx;
-                return (
-                  <button
-                    key={sheetIdx}
-                    type="button"
-                    onClick={() => handleExitMosaicToSheet(sheetIdx)}
-                    title={`Ir a la hoja ${sheetIdx + 1}`}
-                    style={{ width: `${cardW}px`, height: `${cardH}px` }}
-                    className={cn(
-                      'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150',
-                      isPaperLight
-                        ? 'bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)]'
-                        : isPaperDark
-                          ? 'bg-[#161619] border border-white/12 shadow-[0_8px_24px_rgb(0,0,0,0.5)]'
-                          : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/12 shadow-[0_6px_20px_rgb(0,0,0,0.14)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.65)]',
-                      isActive
-                        ? 'ring-2 ring-accent ring-offset-2 ring-offset-[#e4e7ec] dark:ring-offset-[#0B0B0C]'
-                        : 'hover:ring-2 hover:ring-accent/60'
-                    )}
-                  >
-                    <div
-                      style={{
-                        width: '794px',
-                        height: '1123px',
-                        transform: `scale(${a4Scale})`,
-                        transformOrigin: 'top left',
-                      }}
-                      className="overflow-hidden pointer-events-none select-none"
+          {/* Visual Resting Canvas Margins (Lienzo exterior: más oscuro que el documento) */}
+          <div
+            ref={scrollContainerRef}
+            className={cn(
+              'flex-1 overflow-y-auto overflow-x-auto [overflow-anchor:none] transition-[background-color,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              pageFormat === 'a4' ? 'px-2 sm:px-8 py-3 sm:py-8' : 'px-4 sm:px-8 py-6 sm:py-8',
+              isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
+            )}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && activeHeaderFooterZone !== null) {
+                setActiveHeaderFooterZone(null);
+              }
+            }}
+          >
+            {/* Vista Mosaico A4 estilo Word (2+ columnas de hojas al alejar el zoom) */}
+            {isMosaicMode && (
+              <div
+                className="w-full flex flex-wrap justify-center items-start gap-5 pb-12"
+                style={{
+                  maxWidth: `${mosaicCols * (794 * a4Scale) + (mosaicCols - 1) * 20}px`,
+                  margin: '0 auto',
+                }}
+              >
+                {Array.from({ length: totalA4Sheets }).map((_, sheetIdx) => {
+                  const cardW = 794 * a4Scale;
+                  const cardH = 1123 * a4Scale;
+                  const isActive = activeA4SheetIndex === sheetIdx;
+                  return (
+                    <button
+                      key={sheetIdx}
+                      type="button"
+                      onClick={() => handleExitMosaicToSheet(sheetIdx)}
+                      title={`Ir a la hoja ${sheetIdx + 1}`}
+                      style={{ width: `${cardW}px`, height: `${cardH}px` }}
+                      className={cn(
+                        'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150',
+                        isPaperLight
+                          ? 'bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)]'
+                          : isPaperDark
+                            ? 'bg-[#161619] border border-white/12 shadow-[0_8px_24px_rgb(0,0,0,0.5)]'
+                            : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/12 shadow-[0_6px_20px_rgb(0,0,0,0.14)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.65)]',
+                        isActive
+                          ? 'ring-2 ring-accent ring-offset-2 ring-offset-[#e4e7ec] dark:ring-offset-[#0B0B0C]'
+                          : 'hover:ring-2 hover:ring-accent/60'
+                      )}
                     >
                       <div
-                        style={{ marginTop: `${-sheetIdx * (1123 + 36)}px` }}
-                        className={cn(
-                          'a4-page-mode w-[794px] min-h-[1123px] px-[30mm] pt-[25mm] pb-[25mm] flex flex-col relative',
-                          isPaperLight && 'sheet-light-mode',
-                          isPaperDark && 'sheet-dark-mode'
-                        )}
-                        dangerouslySetInnerHTML={{ __html: mosaicSnapshotHtml }}
-                      />
-                    </div>
-                    <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
-                      {sheetIdx + 1}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Scaled wrapper so A4 sheet or zoomed document fits proportionally */}
-          {(() => {
-            const renderedZoom = isZoomAnimating ? zoomCurrentRef.current : docZoom;
-            const renderedA4Scale = isZoomAnimating
-              ? a4BaseScaleRef.current * zoomCurrentRef.current
-              : a4Scale;
-            const isA4Scaled = !isMosaicMode && pageFormat === 'a4' && (a4Scale !== 1 || isZoomAnimating);
-            const isInfiniteScaled = pageFormat !== 'a4' && (docZoom !== 1 || isZoomAnimating);
-            const isSheetScaled = isA4Scaled || isInfiniteScaled;
-            return (
-          <div
-            ref={zoomWrapperRef}
-            data-format-switch={formatSwitchSeq}
-            className={cn(
-              isMosaicMode
-                ? 'h-0 overflow-hidden opacity-0 pointer-events-none relative'
-                : isSheetScaled
-                  ? 'mx-auto relative shrink-0'
-                  : 'w-full',
-              isFormatSwitching && isNarrowSheetViewport && 'veyra-note-format-switch-mobile'
-            )}
-            style={
-              isMosaicMode
-                ? undefined
-                : isA4Scaled
-                  ? {
-                      width: `${794 * renderedA4Scale}px`,
-                      height: `${a4SheetHeight * renderedA4Scale}px`,
-                    }
-                  : isInfiniteScaled
-                    ? {
-                        width: `${infiniteBaseWidth * renderedZoom}px`,
-                        height: `${docSheetHeight * renderedZoom}px`,
-                      }
-                    : undefined
-            }
-          >
-          {/* Note Document Sheet (Documento central: gris carbón oscuro y sobrio / negro AMOLED si activo / Hoja A4) */}
-          <div
-            ref={docSheetRef}
-            data-sheet-theme={isPaperLight ? 'light' : isPaperDark ? 'dark' : undefined}
-            style={
-              isA4Scaled
-                ? {
-                    transform: `scale(${renderedA4Scale})`,
-                    transformOrigin: 'top left',
-                  }
-                : isInfiniteScaled
-                  ? {
-                      width: `${infiniteBaseWidth}px`,
-                      transform: `scale(${renderedZoom})`,
-                      transformOrigin: 'top left',
-                    }
-                  : undefined
-            }
-            className={cn(
-              isSheetScaled ? 'mx-0' : 'mx-auto',
-              'w-full flex flex-col transition-[min-height,padding,border-radius,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] relative',
-              animPhase === 'closing'
-                ? 'veyra-note-sheet-closing'
-                : entryMode === 'open'
-                  ? animPhase === 'entered'
-                    ? 'veyra-note-sheet-entered'
-                    : initialPageFormat === 'a4'
-                      ? 'veyra-note-sheet-a4-entering'
-                      : 'veyra-note-sheet-entering'
-                  : undefined,
-              isNarrowSheetViewport && isFormatSwitching && 'veyra-note-sheet-scaled',
-              isPaperLight && 'sheet-light-mode',
-              isPaperDark && 'sheet-dark-mode',
-              pageFormat === 'a4'
-                ? cn(
-                  'a4-page-mode min-h-[1123px] rounded-sm px-[30mm] pt-[25mm] pb-[25mm] mb-4',
-                  isA4Scaled ? '!w-[794px] max-w-none' : isMosaicMode ? '!w-[794px] max-w-none' : 'max-w-[794px]',
-                  isPaperLight
-                    ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
-                    : isPaperDark
-                      ? 'bg-[#161619] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
-                      : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
-                )
-                : cn(
-                  'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
-                  isInfiniteScaled ? 'max-w-none' : 'max-w-[760px]',
-                  isPaperLight
-                    ? 'bg-white border border-slate-300/80 shadow-2xl'
-                    : isPaperDark
-                      ? 'bg-[#161619] border border-white/8 shadow-2xl'
-                      : isDark && isAmoled
-                        ? 'bg-black border border-white/12 shadow-2xl'
-                        : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
-                )
-            )}
-          >
-            {pageFormat === 'a4' && <style ref={a4StyleRef} />}
-
-            {showSwitchWipeEdge && animPhase === 'entered' && !isSwitchingNote && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none z-30"
-              >
-                <div
-                  className="veyra-note-wipe-accent-edge"
-                  onAnimationEnd={() => setShowSwitchWipeEdge(false)}
-                />
-              </div>
-            )}
-
-            {/* Zonas interactivas de Encabezado y Pie de página (1,25 cm desde el borde, estilo Word) */}
-            {pageFormat === 'a4' && (
-              <A4SheetHeaderFooterZones
-                config={a4HeaderFooterConfig}
-                onChange={handleUpdateHeaderFooterConfig}
-                totalSheets={a4PageBreaks.length + 1}
-                noteId={note.id}
-                noteTitle={title || note.title || 'Sin título'}
-                authorName={displayName}
-                activeZone={activeHeaderFooterZone}
-                activeSheetIndex={activeHeaderFooterSheetIdx}
-                activeSlot={activeHeaderFooterSlot}
-                onActivateZone={(zone, sheetIdx) => {
-                  setActiveHeaderFooterZone(zone);
-                  setActiveHeaderFooterSheetIdx(sheetIdx);
-                }}
-                onSelectSlot={(slot) => setActiveHeaderFooterSlot(slot)}
-              />
-            )}
-
-            {/* Visual A4 Page Break Gap (Separación física con espacio real entre hojas y márgenes de 2.5cm) */}
-            {pageFormat === 'a4' &&
-              a4PageBreaks.map((breakTop, idx) => (
-                <div
-                  key={idx}
-                  style={{ top: `${breakTop}px` }}
-                  className="absolute -left-[1px] -right-[1px] h-[36px] pointer-events-none select-none z-20 flex flex-col justify-between animate-in fade-in duration-150 ease-out"
-                >
-                  {/* Borde inferior de la hoja anterior + sombra de papel físico */}
-                  <div
-                    className={cn(
-                      'w-full h-[1px]',
-                      isPaperLight
-                        ? 'bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)]'
-                        : isPaperDark
-                          ? 'bg-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.65)]'
-                          : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.8)]'
-                    )}
-                  />
-
-                  {/* Espacio real entre hojas: fondo exacto del lienzo exterior */}
-                  <div className="w-full flex-1 bg-[#e4e7ec] dark:bg-[#030304] flex items-center justify-center relative">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          'px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95',
-                          isPaperLight
-                            ? 'bg-white text-slate-700 border-slate-300'
-                            : isPaperDark
-                              ? 'bg-[#161619] text-zinc-300 border-zinc-700'
-                              : 'bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border border-slate-300/80 dark:border-zinc-700'
-                        )}
+                        style={{
+                          width: '794px',
+                          height: '1123px',
+                          transform: `scale(${a4Scale})`,
+                          transformOrigin: 'top left',
+                        }}
+                        className="overflow-hidden pointer-events-none select-none"
                       >
-                        Hoja {idx + 2}
+                        <div
+                          style={{ marginTop: `${-sheetIdx * (1123 + 36)}px` }}
+                          className={cn(
+                            'a4-page-mode w-[794px] min-h-[1123px] px-[30mm] pt-[25mm] pb-[25mm] flex flex-col relative',
+                            isPaperLight && 'sheet-light-mode',
+                            isPaperDark && 'sheet-dark-mode'
+                          )}
+                          dangerouslySetInnerHTML={{ __html: mosaicSnapshotHtml }}
+                        />
+                      </div>
+                      <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
+                        {sheetIdx + 1}
                       </span>
-                    </div>
-                  </div>
-
-                  {/* Borde superior de la nueva hoja + sombra de papel físico */}
-                  <div
-                    className={cn(
-                      'w-full h-[1px]',
-                      isPaperLight
-                        ? 'bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)]'
-                        : isPaperDark
-                          ? 'bg-white/10 shadow-[0_-3px_14px_rgba(0,0,0,0.6)]'
-                          : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.7)]'
-                    )}
-                  />
-                </div>
-              ))}
-
-            {/* Cuerpo del documento (se atenúa cuando se edita el encabezado/pie igual que en Word, o se oculta si se desmarca 'Mostrar texto del documento') */}
-            <div
-              className={cn(
-                'w-full flex-1 flex flex-col transition-opacity duration-200',
-                isSwitchingNote
-                  ? 'veyra-note-content-switching'
-                  : entryMode === 'switch'
-                    ? animPhase === 'entered'
-                      ? 'veyra-note-content-wipe'
-                      : 'veyra-note-content-wipe-entering'
-                    : undefined,
-                pageFormat === 'a4' &&
-                activeHeaderFooterZone !== null &&
-                (a4HeaderFooterConfig.showDocumentText
-                  ? 'opacity-45'
-                  : 'opacity-0 pointer-events-none')
-              )}
-              onClick={() => {
-                if (activeHeaderFooterZone !== null) {
-                  setActiveHeaderFooterZone(null);
-                }
-              }}
-            >
-              {/* Note Title dentro de la hoja solo en vista Infinita */}
-              {pageFormat !== 'a4' && (
-                <HashtagInput
-                  value={title}
-                  onChange={(newTitle) => {
-                    if (userRole === 'viewer') return;
-                    handleTitleChange(newTitle);
-                  }}
-                  readOnly={userRole === 'viewer'}
-                  availableTags={['clase', 'apuntes', 'deberes', 'taller', 'examen', 'universidad', 'trabajo', 'proyecto']}
-                  placeholder="Sin título"
-                  multiline={true}
-                  onEnterPress={() => {
-                    if (editor) {
-                      editor.commands.focus('start');
-                    }
-                  }}
-                  containerClassName="mb-6"
-                  inputClassName={cn(
-                    'w-full bg-transparent text-lg sm:text-xl font-medium tracking-tight focus:outline-none border-0 p-0 leading-snug transition-colors resize-none overflow-hidden',
-                    isPaperLight
-                      ? 'text-slate-900 placeholder:text-slate-400'
-                      : isPaperDark
-                        ? 'text-[#EDEDEF]/90 placeholder:text-zinc-500/50'
-                        : 'text-veyra-text/90 placeholder:text-slate-400/60 dark:placeholder:text-veyra-subtle/30'
-                  )}
-                />
-              )}
-
-              {/* Tiptap Native DOM Editor + BubbleMenu + SlashMenu */}
-              <div
-                className={cn(
-                  'w-full flex-1 flex flex-col',
-                  showFormattingMarks && 'show-formatting-marks',
-                  isPaperLight ? 'text-slate-900' : isPaperDark ? 'text-[#EDEDEF]' : 'text-veyra-text'
-                )}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement | null;
-                  const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
-                  const href = anchor?.getAttribute('href');
-                  if (href && isVeyraAttachmentUri(href)) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    void openAttachmentInNewTab(href).catch((err: any) => {
-                      toast.error(err?.message || 'No se pudo abrir el adjunto.');
-                    });
-                    return;
-                  }
-                  if (editor && !editor.isFocused) {
-                    editor.commands.focus();
-                  }
-                }}
-              >
-                <EditorContent editor={editor} className="flex-1" />
-                <EditorBubbleMenu editor={editor} />
-                <EditorImageBubbleMenu
-                  editor={editor}
-                  currentUserId={currentUserIdRef.current}
-                  noteId={note.id}
-                />
-                <EditorTableBubbleMenu editor={editor} onSaveTableAsTemplate={handleOpenSaveTemplate} />
-                <EditorSlashMenu editor={editor} onOpenTemplates={() => setIsTemplatesModalOpen(true)} />
-                <EditorListNumberTooltip editor={editor} />
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            )}
 
-            {/* Contador de palabras y caracteres (Dentro de la hoja solo en vista Infinita) */}
-            {pageFormat !== 'a4' && (
-              <div className="mt-8 pt-4 border-t border-slate-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
+            {/* Scaled wrapper so A4 sheet or zoomed document fits proportionally */}
+            {(() => {
+              const renderedZoom = isZoomAnimating ? zoomCurrentRef.current : docZoom;
+              const renderedA4Scale = isZoomAnimating
+                ? a4BaseScaleRef.current * zoomCurrentRef.current
+                : a4Scale;
+              const isA4Scaled = !isMosaicMode && pageFormat === 'a4' && (a4Scale !== 1 || isZoomAnimating);
+              const isInfiniteScaled = pageFormat !== 'a4' && (docZoom !== 1 || isZoomAnimating);
+              const isSheetScaled = isA4Scaled || isInfiniteScaled;
+              return (
+                <div
+                  ref={zoomWrapperRef}
+                  data-format-switch={formatSwitchSeq}
+                  className={cn(
+                    isMosaicMode
+                      ? 'h-0 overflow-hidden opacity-0 pointer-events-none relative'
+                      : isSheetScaled
+                        ? 'mx-auto relative shrink-0'
+                        : 'w-full',
+                    isFormatSwitching && isNarrowSheetViewport && 'veyra-note-format-switch-mobile'
+                  )}
+                  style={
+                    isMosaicMode
+                      ? undefined
+                      : isA4Scaled
+                        ? {
+                          width: `${794 * renderedA4Scale}px`,
+                          height: `${a4SheetHeight * renderedA4Scale}px`,
+                        }
+                        : isInfiniteScaled
+                          ? {
+                            width: `${infiniteBaseWidth * renderedZoom}px`,
+                            height: `${docSheetHeight * renderedZoom}px`,
+                          }
+                          : undefined
+                  }
+                >
+                  {/* Note Document Sheet (Documento central: gris carbón oscuro y sobrio / negro AMOLED si activo / Hoja A4) */}
+                  <div
+                    ref={docSheetRef}
+                    data-sheet-theme={isPaperLight ? 'light' : isPaperDark ? 'dark' : undefined}
+                    style={
+                      isA4Scaled
+                        ? {
+                          transform: `scale(${renderedA4Scale})`,
+                          transformOrigin: 'top left',
+                        }
+                        : isInfiniteScaled
+                          ? {
+                            width: `${infiniteBaseWidth}px`,
+                            transform: `scale(${renderedZoom})`,
+                            transformOrigin: 'top left',
+                          }
+                          : undefined
+                    }
+                    className={cn(
+                      isSheetScaled ? 'mx-0' : 'mx-auto',
+                      'w-full flex flex-col transition-[min-height,padding,border-radius,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] relative',
+                      animPhase === 'closing'
+                        ? 'veyra-note-sheet-closing'
+                        : entryMode === 'open'
+                          ? animPhase === 'entered'
+                            ? 'veyra-note-sheet-entered'
+                            : initialPageFormat === 'a4'
+                              ? 'veyra-note-sheet-a4-entering'
+                              : 'veyra-note-sheet-entering'
+                          : undefined,
+                      isNarrowSheetViewport && isFormatSwitching && 'veyra-note-sheet-scaled',
+                      isPaperLight && 'sheet-light-mode',
+                      isPaperDark && 'sheet-dark-mode',
+                      pageFormat === 'a4'
+                        ? cn(
+                          'a4-page-mode min-h-[1123px] rounded-sm px-[30mm] pt-[25mm] pb-[25mm] mb-4',
+                          isA4Scaled ? '!w-[794px] max-w-none' : isMosaicMode ? '!w-[794px] max-w-none' : 'max-w-[794px]',
+                          isPaperLight
+                            ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
+                            : isPaperDark
+                              ? 'bg-[#161619] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
+                              : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
+                        )
+                        : cn(
+                          'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
+                          isInfiniteScaled ? 'max-w-none' : 'max-w-[760px]',
+                          isPaperLight
+                            ? 'bg-white border border-slate-300/80 shadow-2xl'
+                            : isPaperDark
+                              ? 'bg-[#161619] border border-white/8 shadow-2xl'
+                              : isDark && isAmoled
+                                ? 'bg-black border border-white/12 shadow-2xl'
+                                : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
+                        )
+                    )}
+                  >
+                    {pageFormat === 'a4' && <style ref={a4StyleRef} />}
+
+                    {showSwitchWipeEdge && animPhase === 'entered' && !isSwitchingNote && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none z-30"
+                      >
+                        <div
+                          className="veyra-note-wipe-accent-edge"
+                          onAnimationEnd={() => setShowSwitchWipeEdge(false)}
+                        />
+                      </div>
+                    )}
+
+                    {/* Zonas interactivas de Encabezado y Pie de página (1,25 cm desde el borde, estilo Word) */}
+                    {pageFormat === 'a4' && (
+                      <A4SheetHeaderFooterZones
+                        config={a4HeaderFooterConfig}
+                        onChange={handleUpdateHeaderFooterConfig}
+                        totalSheets={a4PageBreaks.length + 1}
+                        noteId={note.id}
+                        noteTitle={title || note.title || 'Sin título'}
+                        authorName={displayName}
+                        activeZone={activeHeaderFooterZone}
+                        activeSheetIndex={activeHeaderFooterSheetIdx}
+                        activeSlot={activeHeaderFooterSlot}
+                        onActivateZone={(zone, sheetIdx) => {
+                          setActiveHeaderFooterZone(zone);
+                          setActiveHeaderFooterSheetIdx(sheetIdx);
+                        }}
+                        onSelectSlot={(slot) => setActiveHeaderFooterSlot(slot)}
+                      />
+                    )}
+
+                    {/* Visual A4 Page Break Gap (Separación física con espacio real entre hojas y márgenes de 2.5cm) */}
+                    {pageFormat === 'a4' &&
+                      a4PageBreaks.map((breakTop, idx) => (
+                        <div
+                          key={idx}
+                          style={{ top: `${breakTop}px` }}
+                          className="absolute -left-[1px] -right-[1px] h-[36px] pointer-events-none select-none z-20 flex flex-col justify-between animate-in fade-in duration-150 ease-out"
+                        >
+                          {/* Borde inferior de la hoja anterior + sombra de papel físico */}
+                          <div
+                            className={cn(
+                              'w-full h-[1px]',
+                              isPaperLight
+                                ? 'bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)]'
+                                : isPaperDark
+                                  ? 'bg-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.65)]'
+                                  : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.8)]'
+                            )}
+                          />
+
+                          {/* Espacio real entre hojas: fondo exacto del lienzo exterior */}
+                          <div className="w-full flex-1 bg-[#e4e7ec] dark:bg-[#030304] flex items-center justify-center relative">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  'px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95',
+                                  isPaperLight
+                                    ? 'bg-white text-slate-700 border-slate-300'
+                                    : isPaperDark
+                                      ? 'bg-[#161619] text-zinc-300 border-zinc-700'
+                                      : 'bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border border-slate-300/80 dark:border-zinc-700'
+                                )}
+                              >
+                                Hoja {idx + 2}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Borde superior de la nueva hoja + sombra de papel físico */}
+                          <div
+                            className={cn(
+                              'w-full h-[1px]',
+                              isPaperLight
+                                ? 'bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)]'
+                                : isPaperDark
+                                  ? 'bg-white/10 shadow-[0_-3px_14px_rgba(0,0,0,0.6)]'
+                                  : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.7)]'
+                            )}
+                          />
+                        </div>
+                      ))}
+
+                    {/* Cuerpo del documento (se atenúa cuando se edita el encabezado/pie igual que en Word, o se oculta si se desmarca 'Mostrar texto del documento') */}
+                    <div
+                      className={cn(
+                        'w-full flex-1 flex flex-col transition-opacity duration-200',
+                        isSwitchingNote
+                          ? 'veyra-note-content-switching'
+                          : entryMode === 'switch'
+                            ? animPhase === 'entered'
+                              ? 'veyra-note-content-wipe'
+                              : 'veyra-note-content-wipe-entering'
+                            : undefined,
+                        pageFormat === 'a4' &&
+                        activeHeaderFooterZone !== null &&
+                        (a4HeaderFooterConfig.showDocumentText
+                          ? 'opacity-45'
+                          : 'opacity-0 pointer-events-none')
+                      )}
+                      onClick={() => {
+                        if (activeHeaderFooterZone !== null) {
+                          setActiveHeaderFooterZone(null);
+                        }
+                      }}
+                    >
+                      {/* Note Title dentro de la hoja solo en vista Infinita */}
+                      {pageFormat !== 'a4' && (
+                        <HashtagInput
+                          value={title}
+                          onChange={(newTitle) => {
+                            if (userRole === 'viewer') return;
+                            handleTitleChange(newTitle);
+                          }}
+                          readOnly={userRole === 'viewer'}
+                          availableTags={['clase', 'apuntes', 'deberes', 'taller', 'examen', 'universidad', 'trabajo', 'proyecto']}
+                          placeholder="Sin título"
+                          multiline={true}
+                          onEnterPress={() => {
+                            if (editor) {
+                              editor.commands.focus('start');
+                            }
+                          }}
+                          containerClassName="mb-6"
+                          inputClassName={cn(
+                            'w-full bg-transparent text-lg sm:text-xl font-medium tracking-tight focus:outline-none border-0 p-0 leading-snug transition-colors resize-none overflow-hidden',
+                            isPaperLight
+                              ? 'text-slate-900 placeholder:text-slate-400'
+                              : isPaperDark
+                                ? 'text-[#EDEDEF]/90 placeholder:text-zinc-500/50'
+                                : 'text-veyra-text/90 placeholder:text-slate-400/60 dark:placeholder:text-veyra-subtle/30'
+                          )}
+                        />
+                      )}
+
+                      {/* Tiptap Native DOM Editor + BubbleMenu + SlashMenu */}
+                      <div
+                        className={cn(
+                          'w-full flex-1 flex flex-col',
+                          showFormattingMarks && 'show-formatting-marks',
+                          isPaperLight ? 'text-slate-900' : isPaperDark ? 'text-[#EDEDEF]' : 'text-veyra-text'
+                        )}
+                        onClick={(e) => {
+                          const target = e.target as HTMLElement | null;
+                          const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+                          const href = anchor?.getAttribute('href');
+                          if (href && isVeyraAttachmentUri(href)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void openAttachmentInNewTab(href).catch((err: any) => {
+                              toast.error(err?.message || 'No se pudo abrir el adjunto.');
+                            });
+                            return;
+                          }
+                          if (editor && !editor.isFocused) {
+                            editor.commands.focus();
+                          }
+                        }}
+                      >
+                        <EditorContent editor={editor} className="flex-1" />
+                        <EditorBubbleMenu editor={editor} />
+                        <EditorImageBubbleMenu
+                          editor={editor}
+                          currentUserId={currentUserIdRef.current}
+                          noteId={note.id}
+                        />
+                        <EditorTableBubbleMenu editor={editor} onSaveTableAsTemplate={handleOpenSaveTemplate} />
+                        <EditorSlashMenu editor={editor} onOpenTemplates={() => setIsTemplatesModalOpen(true)} />
+                        <EditorListNumberTooltip editor={editor} />
+                      </div>
+                    </div>
+
+                    {/* Contador de palabras y caracteres (Dentro de la hoja solo en vista Infinita) */}
+                    {pageFormat !== 'a4' && (
+                      <div className="mt-8 pt-4 border-t border-slate-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
+                        <EditorWordCount editor={editor} pageFormat={pageFormat} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* En modo Hoja A4, el contador de palabras va debajo de la última hoja para dejar libre el pie de página de 2.5cm */}
+            {pageFormat === 'a4' && !isMosaicMode && (
+              <div className="mx-auto max-w-[794px] mb-10 px-2 flex items-center justify-between text-xs">
                 <EditorWordCount editor={editor} pageFormat={pageFormat} />
               </div>
             )}
           </div>
-          </div>
-            );
-          })()}
-
-          {/* En modo Hoja A4, el contador de palabras va debajo de la última hoja para dejar libre el pie de página de 2.5cm */}
-          {pageFormat === 'a4' && !isMosaicMode && (
-            <div className="mx-auto max-w-[794px] mb-10 px-2 flex items-center justify-between text-xs">
-              <EditorWordCount editor={editor} pageFormat={pageFormat} />
-            </div>
-          )}
-        </div>
 
           {/* Indicador flotante de zoom del documento (solo visible cuando zoom != 100%) */}
           {docZoom !== 1 && (
@@ -3987,8 +3988,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         defaultTitle={title || note.title || ''}
       />
 
-      {/* Modal para Compartir / Colaboración */}
-      <ShareModal
+      {/* Panel lateral para Compartir / Colaboración */}
+      </div>
+      <SharePanel
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         targetType="note"
@@ -4305,11 +4307,11 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         >
           <EditorToolbar
             editor={null}
-            onOpenTemplates={() => {}}
+            onOpenTemplates={() => { }}
             showFormattingMarks={false}
-            onToggleFormattingMarks={() => {}}
-            onOpenInNoteSearch={() => {}}
-            onExportPdf={() => {}}
+            onToggleFormattingMarks={() => { }}
+            onOpenInNoteSearch={() => { }}
+            onExportPdf={() => { }}
           />
         </div>
 
@@ -4331,19 +4333,19 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                     : 'veyra-note-sheet-entering',
                 cachedFormat === 'a4'
                   ? cn(
-                      'max-w-[794px] min-h-[720px] p-10 sm:p-14 shadow-md',
-                      isPaperDark
-                        ? 'bg-[#161619] text-[#EDEDEF] border-white/10'
-                        : 'bg-white text-slate-900 border-slate-300/80'
-                    )
+                    'max-w-[794px] min-h-[720px] p-10 sm:p-14 shadow-md',
+                    isPaperDark
+                      ? 'bg-[#161619] text-[#EDEDEF] border-white/10'
+                      : 'bg-white text-slate-900 border-slate-300/80'
+                  )
                   : cn(
-                      'max-w-4xl min-h-[calc(100vh-14rem)] px-8 sm:px-14 py-10 sm:py-12',
-                      isSkeletonPaperLight
-                        ? 'bg-white border-slate-200/90 shadow-sm'
-                        : isDark && isAmoled
-                          ? 'bg-[#050505] border-white/[0.06]'
-                          : 'bg-[#18181b] border-white/[0.07]'
-                    )
+                    'max-w-4xl min-h-[calc(100vh-14rem)] px-8 sm:px-14 py-10 sm:py-12',
+                    isSkeletonPaperLight
+                      ? 'bg-white border-slate-200/90 shadow-sm'
+                      : isDark && isAmoled
+                        ? 'bg-[#050505] border-white/[0.06]'
+                        : 'bg-[#18181b] border-white/[0.07]'
+                  )
               )}
             >
               {cachedFormat === 'infinite' && (

@@ -46,8 +46,23 @@ export function useAuth() {
         if (!isMounted) return;
 
         if (userError || !verifiedUser) {
+          const isNetworkOrAbortError =
+            userError &&
+            (userError.name === 'AuthRetryableFetchError' ||
+              userError.name === 'AbortError' ||
+              userError.status === 0 ||
+              userError.status === undefined);
+
+          if (isNetworkOrAbortError) {
+            console.warn('[useAuth] Error transitorio al verificar sesión, manteniendo sesión local:', userError);
+            setUser(session.user);
+            setSession(session);
+            await fetchProfile(session.user.id, session.user.email);
+            return;
+          }
+
           console.warn('[useAuth] Sesión expirada o inválida, cerrando sesión localmente...');
-          await supabase.auth.signOut().catch(() => {});
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           if (typeof window !== 'undefined') {
             try {
               localStorage.removeItem('veyra_web_auth_token');
@@ -111,7 +126,30 @@ export function useAuth() {
         .maybeSingle();
 
       if (!error && data) {
-        setProfile(data);
+        if (data.onboarding_completed === false) {
+          const updatedControlLevel = data.default_control_level || 'normal';
+          setProfile({
+            ...data,
+            default_control_level: updatedControlLevel,
+            onboarding_completed: true,
+          });
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`veyra_prompt_notifications_${userId}`, '1');
+            } catch (_) {}
+          }
+          supabase
+            .from('profiles')
+            .update({
+              default_control_level: updatedControlLevel,
+              onboarding_completed: true,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', userId)
+            .then(() => {});
+        } else {
+          setProfile(data);
+        }
       } else if (!error && data === null) {
         const { data: created, error: upsertErr } = await supabase
           .from('profiles')
@@ -120,7 +158,7 @@ export function useAuth() {
               id: userId,
               email: userEmail ?? null,
               default_control_level: 'normal',
-              onboarding_completed: false,
+              onboarding_completed: true,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'id' }
@@ -130,6 +168,11 @@ export function useAuth() {
 
         if (!upsertErr && created) {
           setProfile(created);
+        }
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(`veyra_prompt_notifications_${userId}`, '1');
+          } catch (_) {}
         }
       } else if (error) {
         console.warn('[useAuth] Error consultando perfil:', error);

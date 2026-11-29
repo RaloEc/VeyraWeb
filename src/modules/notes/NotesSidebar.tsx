@@ -48,7 +48,7 @@ import {
 } from '../../lib/dashboardQuickAccess';
 import { AgendaSidebarView } from './AgendaSidebarView';
 import { UserSettingsModal } from '../../components/common/UserSettingsModal';
-import { ShareModal } from '../../components/common/ShareModal';
+import { SharePanel } from '../../components/common/SharePanel';
 import { useUserSettings } from '../../context/UserSettingsContext';
 import type { useReminders } from '../../hooks/useReminders';
 import type { useEvents } from '../../hooks/useEvents';
@@ -902,11 +902,11 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
     | { type: 'note'; id: string; folderId: string | null; eventId: string | null }
     | { type: 'folder'; id: string; parentId: string | null }
     | {
-        type: 'batch';
-        noteIds: string[];
-        folderIds: string[];
-        previewItems: BatchDragPreviewItem[];
-      };
+      type: 'batch';
+      noteIds: string[];
+      folderIds: string[];
+      previewItems: BatchDragPreviewItem[];
+    };
 
   const [draggedItem, setDraggedItem] = useState<DraggedEntity | null>(null);
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
@@ -1340,215 +1340,215 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
         )}
       >
         <div className="veyra-delete-collapse-inner">
-      <div
-        draggable={activeView !== 'trash'}
-        data-selectable-type="note"
-        data-selectable-id={note.id}
-        onDragStart={(e) => {
-          e.stopPropagation();
-          if (isSelectionMode && (isChecked || totalSelectedCount > 0)) {
-            if (!isChecked) {
-              setSelectedNoteIds((prev) => (prev.includes(note.id) ? prev : [...prev, note.id]));
-            }
-            e.dataTransfer.setData('application/x-veyra-type', 'batch');
-            e.dataTransfer.effectAllowed = 'move';
-            setTransparentDragImage(e);
-            positionDragPreview(e.clientX, e.clientY);
-            setDraggedItem(buildBatchDragEntity({ type: 'note', id: note.id }));
-            return;
-          }
-          e.dataTransfer.setData('application/x-veyra-type', 'note');
-          e.dataTransfer.setData('application/x-veyra-id', note.id);
-          e.dataTransfer.effectAllowed = 'move';
-          setDraggedItem({
-            type: 'note',
-            id: note.id,
-            folderId: note.folder_id,
-            eventId: note.event_id || null,
-          });
-        }}
-        onDragEnd={() => {
-          setDraggedItem(null);
-          setDragOverTarget(null);
-        }}
-        onDragOver={(e) => {
-          if (isSelectionMode || !draggedItem || draggedItem.type !== 'note' || draggedItem.id === note.id || activeView === 'trash') return;
-          e.preventDefault();
-          e.stopPropagation();
-          e.dataTransfer.dropEffect = 'move';
-          const rect = e.currentTarget.getBoundingClientRect();
-          const offset = e.clientY - rect.top;
-          const pos: DropPosition = offset < rect.height / 2 ? 'before' : 'after';
-          setDragPosition(pos);
-          if (dragOverTarget !== note.id) {
-            setDragOverTarget(note.id);
-          }
-        }}
-        onDragLeave={(e) => {
-          if (dragOverTarget === note.id) {
-            const rect = e.currentTarget.getBoundingClientRect();
-            if (
-              e.clientX < rect.left ||
-              e.clientX >= rect.right ||
-              e.clientY < rect.top ||
-              e.clientY >= rect.bottom
-            ) {
+          <div
+            draggable={activeView !== 'trash'}
+            data-selectable-type="note"
+            data-selectable-id={note.id}
+            onDragStart={(e) => {
+              e.stopPropagation();
+              if (isSelectionMode && (isChecked || totalSelectedCount > 0)) {
+                if (!isChecked) {
+                  setSelectedNoteIds((prev) => (prev.includes(note.id) ? prev : [...prev, note.id]));
+                }
+                e.dataTransfer.setData('application/x-veyra-type', 'batch');
+                e.dataTransfer.effectAllowed = 'move';
+                setTransparentDragImage(e);
+                positionDragPreview(e.clientX, e.clientY);
+                setDraggedItem(buildBatchDragEntity({ type: 'note', id: note.id }));
+                return;
+              }
+              e.dataTransfer.setData('application/x-veyra-type', 'note');
+              e.dataTransfer.setData('application/x-veyra-id', note.id);
+              e.dataTransfer.effectAllowed = 'move';
+              setDraggedItem({
+                type: 'note',
+                id: note.id,
+                folderId: note.folder_id,
+                eventId: note.event_id || null,
+              });
+            }}
+            onDragEnd={() => {
+              setDraggedItem(null);
               setDragOverTarget(null);
-            }
-          }
-        }}
-        onDrop={(e) => {
-          if (isSelectionMode || !draggedItem || draggedItem.type !== 'note' || draggedItem.id === note.id || activeView === 'trash') return;
-          e.preventDefault();
-          e.stopPropagation();
-          const currentPos = dragPosition;
-          setDragOverTarget(null);
-          handleReorderNote(draggedItem.id, note.id, currentPos);
-          setDraggedItem(null);
-        }}
-        onClick={(e) => {
-          if (isSelectionMode || e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            e.stopPropagation();
-            handleSelectableClick('note', note.id, e.shiftKey);
-            return;
-          }
-          onSelectNote(note.id);
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openContextMenu(e.clientX, e.clientY, { type: 'note', note });
-        }}
-        className={cn(
-          'group flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-xs truncate cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.985] relative select-none border border-transparent',
-          isSelectionMode && isChecked
-            ? 'bg-accent/15 border-accent/35 text-veyra-text font-medium'
-            : isSelected
-              ? 'bg-accent/15 text-accent font-semibold'
-              : 'text-veyra-muted hover:text-veyra-text hover:bg-white/[0.03]',
-          isBeingDragged && 'opacity-25 scale-[0.98] border-dashed border-accent/60 bg-accent/5',
-          dragOverTarget === note.id && dragPosition === 'before' && 'bg-accent/10 relative before:absolute before:top-0 before:left-1 before:right-1 before:h-0.5 before:bg-accent before:rounded-full before:z-10',
-          dragOverTarget === note.id && dragPosition === 'after' && 'bg-accent/10 relative after:absolute after:bottom-0 after:left-1 after:right-1 after:h-0.5 after:bg-accent after:rounded-full after:z-10'
-        )}
-      >
-        <div className="flex items-center gap-1.5 truncate flex-1 min-w-0">
-          <span
-            aria-hidden={!isSelectionMode}
+            }}
+            onDragOver={(e) => {
+              if (isSelectionMode || !draggedItem || draggedItem.type !== 'note' || draggedItem.id === note.id || activeView === 'trash') return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = 'move';
+              const rect = e.currentTarget.getBoundingClientRect();
+              const offset = e.clientY - rect.top;
+              const pos: DropPosition = offset < rect.height / 2 ? 'before' : 'after';
+              setDragPosition(pos);
+              if (dragOverTarget !== note.id) {
+                setDragOverTarget(note.id);
+              }
+            }}
+            onDragLeave={(e) => {
+              if (dragOverTarget === note.id) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (
+                  e.clientX < rect.left ||
+                  e.clientX >= rect.right ||
+                  e.clientY < rect.top ||
+                  e.clientY >= rect.bottom
+                ) {
+                  setDragOverTarget(null);
+                }
+              }
+            }}
+            onDrop={(e) => {
+              if (isSelectionMode || !draggedItem || draggedItem.type !== 'note' || draggedItem.id === note.id || activeView === 'trash') return;
+              e.preventDefault();
+              e.stopPropagation();
+              const currentPos = dragPosition;
+              setDragOverTarget(null);
+              handleReorderNote(draggedItem.id, note.id, currentPos);
+              setDraggedItem(null);
+            }}
+            onClick={(e) => {
+              if (isSelectionMode || e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                e.stopPropagation();
+                handleSelectableClick('note', note.id, e.shiftKey);
+                return;
+              }
+              onSelectNote(note.id);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openContextMenu(e.clientX, e.clientY, { type: 'note', note });
+            }}
             className={cn(
-              'h-3.5 rounded flex items-center justify-center shrink-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              isSelectionMode
-                ? cn(
-                    'w-3.5 opacity-100 scale-100 border',
-                    isChecked
-                      ? 'bg-accent border-accent text-white'
-                      : 'border-veyra-border bg-veyra-canvas/60'
-                  )
-                : 'w-0 opacity-0 scale-75 -mr-1.5 overflow-hidden border-0 pointer-events-none'
+              'group flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-xs truncate cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.985] relative select-none border border-transparent',
+              isSelectionMode && isChecked
+                ? 'bg-accent/15 border-accent/35 text-veyra-text font-medium'
+                : isSelected
+                  ? 'bg-accent/15 text-accent font-semibold'
+                  : 'text-veyra-muted hover:text-veyra-text hover:bg-white/[0.03]',
+              isBeingDragged && 'opacity-25 scale-[0.98] border-dashed border-accent/60 bg-accent/5',
+              dragOverTarget === note.id && dragPosition === 'before' && 'bg-accent/10 relative before:absolute before:top-0 before:left-1 before:right-1 before:h-0.5 before:bg-accent before:rounded-full before:z-10',
+              dragOverTarget === note.id && dragPosition === 'after' && 'bg-accent/10 relative after:absolute after:bottom-0 after:left-1 after:right-1 after:h-0.5 after:bg-accent after:rounded-full after:z-10'
             )}
           >
-            {isSelectionMode && isChecked && (
-              <Check className="w-2.5 h-2.5 stroke-[2.5] animate-veyra-check-pop" />
-            )}
-          </span>
-
-          {isPinned && activeView !== 'trash' ? (
-            <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
-          ) : (
-            <FileText className="w-3.5 h-3.5 shrink-0 text-veyra-subtle group-hover:text-veyra-muted" />
-          )}
-
-          <span
-            className={cn(
-              'truncate text-xs',
-              isSelected && !isSelectionMode ? 'text-accent font-semibold' : 'text-veyra-text'
-            )}
-          >
-            {note.title || 'Nota sin título'}
-          </span>
-
-          {noteTags.length > 0 && activeView === 'tags' && (
-            <span className="text-[9px] px-1 py-0.2 rounded bg-accent/15 text-accent shrink-0">
-              #{noteTags[0]}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0 ml-1">
-          {/* Actions on hover (hidden during multi-select mode) */}
-          {!isSelectionMode && activeView === 'trash' ? (
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRestoreNote?.(note.id);
-                }}
-                title="Restaurar nota"
-                className="p-1 rounded text-emerald-400 hover:text-emerald-300 hover:bg-white/10 transition-colors cursor-pointer"
+            <div className="flex items-center gap-1.5 truncate flex-1 min-w-0">
+              <span
+                aria-hidden={!isSelectionMode}
+                className={cn(
+                  'h-3.5 rounded flex items-center justify-center shrink-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                  isSelectionMode
+                    ? cn(
+                      'w-3.5 opacity-100 scale-100 border',
+                      isChecked
+                        ? 'bg-accent border-accent text-white'
+                        : 'border-veyra-border bg-veyra-canvas/60'
+                    )
+                    : 'w-0 opacity-0 scale-75 -mr-1.5 overflow-hidden border-0 pointer-events-none'
+                )}
               >
-                <RotateCcw className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (window.confirm('¿Eliminar permanentemente esta nota?')) {
-                    animateDeleteNote(note.id, true);
-                  }
-                }}
-                title="Eliminar permanentemente"
-                className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-white/10 transition-colors cursor-pointer"
+                {isSelectionMode && isChecked && (
+                  <Check className="w-2.5 h-2.5 stroke-[2.5] animate-veyra-check-pop" />
+                )}
+              </span>
+
+              {isPinned && activeView !== 'trash' ? (
+                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+              ) : (
+                <FileText className="w-3.5 h-3.5 shrink-0 text-veyra-subtle group-hover:text-veyra-muted" />
+              )}
+
+              <span
+                className={cn(
+                  'truncate text-xs',
+                  isSelected && !isSelectionMode ? 'text-accent font-semibold' : 'text-veyra-text'
+                )}
               >
-                <Trash2 className="w-3 h-3" />
-              </button>
+                {note.title || 'Nota sin título'}
+              </span>
+
+              {noteTags.length > 0 && activeView === 'tags' && (
+                <span className="text-[9px] px-1 py-0.2 rounded bg-accent/15 text-accent shrink-0">
+                  #{noteTags[0]}
+                </span>
+              )}
             </div>
-          ) : !isSelectionMode ? (
-            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-              {onTogglePinNote && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onTogglePinNote(note.id);
-                  }}
-                  title={isPinned ? 'Desfijar de favoritas' : 'Fijar en favoritas'}
-                  className={cn(
-                    'p-1 rounded hover:bg-white/10 transition-colors cursor-pointer',
-                    isPinned
-                      ? 'text-amber-400 fill-amber-400'
-                      : 'text-veyra-subtle hover:text-amber-400'
+
+            <div className="flex items-center gap-1 shrink-0 ml-1">
+              {/* Actions on hover (hidden during multi-select mode) */}
+              {!isSelectionMode && activeView === 'trash' ? (
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRestoreNote?.(note.id);
+                    }}
+                    title="Restaurar nota"
+                    className="p-1 rounded text-emerald-400 hover:text-emerald-300 hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (window.confirm('¿Eliminar permanentemente esta nota?')) {
+                        animateDeleteNote(note.id, true);
+                      }
+                    }}
+                    title="Eliminar permanentemente"
+                    className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : !isSelectionMode ? (
+                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {onTogglePinNote && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePinNote(note.id);
+                      }}
+                      title={isPinned ? 'Desfijar de favoritas' : 'Fijar en favoritas'}
+                      className={cn(
+                        'p-1 rounded hover:bg-white/10 transition-colors cursor-pointer',
+                        isPinned
+                          ? 'text-amber-400 fill-amber-400'
+                          : 'text-veyra-subtle hover:text-amber-400'
+                      )}
+                    >
+                      <Star
+                        className={cn(
+                          'w-3 h-3',
+                          isPinned && 'fill-amber-400 text-amber-400'
+                        )}
+                      />
+                    </button>
                   )}
-                >
-                  <Star
-                    className={cn(
-                      'w-3 h-3',
-                      isPinned && 'fill-amber-400 text-amber-400'
-                    )}
-                  />
-                </button>
-              )}
-              {onDeleteNote && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    animateDeleteNote(note.id, false);
-                  }}
-                  title="Mover a papelera"
-                  className="p-1 rounded text-veyra-subtle hover:text-red-400 hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          ) : null}
+                  {onDeleteNote && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        animateDeleteNote(note.id, false);
+                      }}
+                      title="Mover a papelera"
+                      className="p-1 rounded text-veyra-subtle hover:text-red-400 hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              ) : null}
 
-          <span className="text-[10px] font-mono text-veyra-subtle shrink-0">
-            {formatNoteDate(note.updated_at_ms || note.created_at_ms)}
-          </span>
-        </div>
-      </div>
+              <span className="text-[10px] font-mono text-veyra-subtle shrink-0">
+                {formatNoteDate(note.updated_at_ms || note.created_at_ms)}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -1664,302 +1664,302 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
         )}
       >
         <div className="veyra-delete-collapse-inner space-y-0.5">
-        {/* Folder row */}
-        <div
-          draggable={activeView !== 'trash'}
-          data-selectable-type="folder"
-          data-selectable-id={folder.id}
-          onDragStart={(e) => {
-            e.stopPropagation();
-            if (isSelectionMode && (isFolderChecked || totalSelectedCount > 0)) {
-              if (!isFolderChecked) {
-                setSelectedFolderIds((prev) => (prev.includes(folder.id) ? prev : [...prev, folder.id]));
+          {/* Folder row */}
+          <div
+            draggable={activeView !== 'trash'}
+            data-selectable-type="folder"
+            data-selectable-id={folder.id}
+            onDragStart={(e) => {
+              e.stopPropagation();
+              if (isSelectionMode && (isFolderChecked || totalSelectedCount > 0)) {
+                if (!isFolderChecked) {
+                  setSelectedFolderIds((prev) => (prev.includes(folder.id) ? prev : [...prev, folder.id]));
+                }
+                e.dataTransfer.setData('application/x-veyra-type', 'batch');
+                e.dataTransfer.effectAllowed = 'move';
+                setTransparentDragImage(e);
+                positionDragPreview(e.clientX, e.clientY);
+                setDraggedItem(buildBatchDragEntity({ type: 'folder', id: folder.id }));
+                return;
               }
-              e.dataTransfer.setData('application/x-veyra-type', 'batch');
+              e.dataTransfer.setData('application/x-veyra-type', 'folder');
+              e.dataTransfer.setData('application/x-veyra-id', folder.id);
               e.dataTransfer.effectAllowed = 'move';
-              setTransparentDragImage(e);
-              positionDragPreview(e.clientX, e.clientY);
-              setDraggedItem(buildBatchDragEntity({ type: 'folder', id: folder.id }));
-              return;
-            }
-            e.dataTransfer.setData('application/x-veyra-type', 'folder');
-            e.dataTransfer.setData('application/x-veyra-id', folder.id);
-            e.dataTransfer.effectAllowed = 'move';
-            setDraggedItem({ type: 'folder', id: folder.id, parentId: folder.parent_id });
-          }}
-          onDragEnd={() => {
-            setDraggedItem(null);
-            setDragOverTarget(null);
-          }}
-          onDragOver={(e) => {
-            if (!draggedItem) return;
-            if (draggedItem.type === 'batch') {
-              if (canBatchDropIntoFolder(draggedItem.folderIds, folder.id)) {
-                e.preventDefault();
-                e.stopPropagation();
-                e.dataTransfer.dropEffect = 'move';
-                setDragPosition('inside');
-                if (dragOverTarget !== folder.id) {
-                  setDragOverTarget(folder.id);
-                }
-              }
-            } else if (draggedItem.type === 'note') {
-              if (draggedItem.folderId !== folder.id || draggedItem.eventId !== null) {
-                e.preventDefault();
-                e.stopPropagation();
-                e.dataTransfer.dropEffect = 'move';
-                setDragPosition('inside');
-                if (dragOverTarget !== folder.id) {
-                  setDragOverTarget(folder.id);
-                }
-              }
-            } else if (draggedItem.type === 'folder') {
-              if (draggedItem.id === folder.id) return;
-              const isDescendant = (parentId: string, searchId: string): boolean => {
-                const children = subfoldersByParentId.get(parentId) || [];
-                for (const child of children) {
-                  if (child.id === searchId || isDescendant(child.id, searchId)) {
-                    return true;
+              setDraggedItem({ type: 'folder', id: folder.id, parentId: folder.parent_id });
+            }}
+            onDragEnd={() => {
+              setDraggedItem(null);
+              setDragOverTarget(null);
+            }}
+            onDragOver={(e) => {
+              if (!draggedItem) return;
+              if (draggedItem.type === 'batch') {
+                if (canBatchDropIntoFolder(draggedItem.folderIds, folder.id)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = 'move';
+                  setDragPosition('inside');
+                  if (dragOverTarget !== folder.id) {
+                    setDragOverTarget(folder.id);
                   }
                 }
-                return false;
-              };
-              if (isDescendant(draggedItem.id, folder.id)) return;
-
-              e.preventDefault();
-              e.stopPropagation();
-              e.dataTransfer.dropEffect = 'move';
-
-              const rect = e.currentTarget.getBoundingClientRect();
-              const offset = e.clientY - rect.top;
-              const height = rect.height;
-              const canBeChild = canDropFolder(draggedItem.id, folder.id);
-
-              let pos: DropPosition;
-              if (canBeChild && offset >= height * 0.25 && offset <= height * 0.75) {
-                pos = 'inside';
-              } else if (offset < (canBeChild ? height * 0.25 : height * 0.5)) {
-                pos = 'before';
-              } else {
-                pos = 'after';
-              }
-
-              setDragPosition(pos);
-              if (dragOverTarget !== folder.id) {
-                setDragOverTarget(folder.id);
-              }
-            }
-          }}
-          onDragLeave={(e) => {
-            if (dragOverTarget === folder.id) {
-              const rect = e.currentTarget.getBoundingClientRect();
-              if (
-                e.clientX < rect.left ||
-                e.clientX >= rect.right ||
-                e.clientY < rect.top ||
-                e.clientY >= rect.bottom
-              ) {
-                setDragOverTarget(null);
-              }
-            }
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const currentTarget = folder.id;
-            const currentPos = dragPosition;
-            setDragOverTarget(null);
-            if (!draggedItem) return;
-            if (draggedItem.type === 'batch') {
-              const { noteIds, folderIds } = draggedItem;
-              setDraggedItem(null);
-              if (canBatchDropIntoFolder(folderIds, currentTarget)) {
-                handleBatchMoveToFolder(currentTarget, { noteIds, folderIds });
-              }
-              return;
-            }
-            if (draggedItem.type === 'note') {
-              if (draggedItem.folderId !== folder.id) {
-                onMoveNote?.(draggedItem.id, folder.id);
-              }
-              if (draggedItem.eventId !== null) {
-                onMoveNoteToEvent?.(draggedItem.id, null);
-              }
-              setExpandedFolders((prev) => ({ ...prev, [folder.id]: true }));
-            } else if (draggedItem.type === 'folder') {
-              handleReorderFolder(draggedItem.id, currentTarget, currentPos);
-            }
-            setDraggedItem(null);
-          }}
-          onClick={(e) => {
-            if (isSelectionMode || e.ctrlKey || e.metaKey) {
-              e.preventDefault();
-              e.stopPropagation();
-              handleSelectableClick('folder', folder.id, e.shiftKey);
-              return;
-            }
-            toggleFolderExpanded(null, folder.id);
-          }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            openContextMenu(e.clientX, e.clientY, { type: 'folder', folder });
-          }}
-          className={cn(
-            'group flex items-center justify-between px-2 py-1.5 rounded-lg transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.985] cursor-pointer relative select-none border border-transparent',
-            isSelectionMode && isFolderChecked
-              ? 'bg-accent/15 border-accent/35 text-veyra-text font-medium'
-              : selectedFolderId === folder.id
-                ? 'bg-accent/15 text-accent font-semibold'
-                : 'text-veyra-muted hover:text-veyra-text hover:bg-white/[0.03]',
-            isBeingDragged && 'opacity-25 scale-[0.98] border-dashed border-accent/60 bg-accent/5',
-            isDragOver && dragPosition === 'inside' && 'bg-accent/25 text-accent font-semibold ring-2 ring-accent/60 shadow-md scale-[1.01]',
-            isDragOver && dragPosition === 'before' && 'bg-accent/10 relative before:absolute before:top-0 before:left-1 before:right-1 before:h-0.5 before:bg-accent before:rounded-full before:z-10',
-            isDragOver && dragPosition === 'after' && 'bg-accent/10 relative after:absolute after:bottom-0 after:left-1 after:right-1 after:h-0.5 after:bg-accent after:rounded-full after:z-10'
-          )}
-        >
-          <div className="flex items-center gap-1.5 truncate flex-1 min-w-0">
-            <span
-              onClick={(e) => {
-                if (isSelectionMode) {
+              } else if (draggedItem.type === 'note') {
+                if (draggedItem.folderId !== folder.id || draggedItem.eventId !== null) {
+                  e.preventDefault();
                   e.stopPropagation();
-                  toggleFolderExpanded(e, folder.id);
+                  e.dataTransfer.dropEffect = 'move';
+                  setDragPosition('inside');
+                  if (dragOverTarget !== folder.id) {
+                    setDragOverTarget(folder.id);
+                  }
                 }
-              }}
-              className="p-0.5 text-veyra-subtle group-hover:text-veyra-text transition-colors flex items-center justify-center"
-            >
-              <MorphIcon
-                icon={isExpanded ? ChevronDown : ChevronRight}
-                size={13}
-                color="currentColor"
-              />
-            </span>
+              } else if (draggedItem.type === 'folder') {
+                if (draggedItem.id === folder.id) return;
+                const isDescendant = (parentId: string, searchId: string): boolean => {
+                  const children = subfoldersByParentId.get(parentId) || [];
+                  for (const child of children) {
+                    if (child.id === searchId || isDescendant(child.id, searchId)) {
+                      return true;
+                    }
+                  }
+                  return false;
+                };
+                if (isDescendant(draggedItem.id, folder.id)) return;
 
-            <span
-              aria-hidden={!isSelectionMode}
-              className={cn(
-                'h-3.5 rounded flex items-center justify-center shrink-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                isSelectionMode
-                  ? cn(
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = 'move';
+
+                const rect = e.currentTarget.getBoundingClientRect();
+                const offset = e.clientY - rect.top;
+                const height = rect.height;
+                const canBeChild = canDropFolder(draggedItem.id, folder.id);
+
+                let pos: DropPosition;
+                if (canBeChild && offset >= height * 0.25 && offset <= height * 0.75) {
+                  pos = 'inside';
+                } else if (offset < (canBeChild ? height * 0.25 : height * 0.5)) {
+                  pos = 'before';
+                } else {
+                  pos = 'after';
+                }
+
+                setDragPosition(pos);
+                if (dragOverTarget !== folder.id) {
+                  setDragOverTarget(folder.id);
+                }
+              }
+            }}
+            onDragLeave={(e) => {
+              if (dragOverTarget === folder.id) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (
+                  e.clientX < rect.left ||
+                  e.clientX >= rect.right ||
+                  e.clientY < rect.top ||
+                  e.clientY >= rect.bottom
+                ) {
+                  setDragOverTarget(null);
+                }
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const currentTarget = folder.id;
+              const currentPos = dragPosition;
+              setDragOverTarget(null);
+              if (!draggedItem) return;
+              if (draggedItem.type === 'batch') {
+                const { noteIds, folderIds } = draggedItem;
+                setDraggedItem(null);
+                if (canBatchDropIntoFolder(folderIds, currentTarget)) {
+                  handleBatchMoveToFolder(currentTarget, { noteIds, folderIds });
+                }
+                return;
+              }
+              if (draggedItem.type === 'note') {
+                if (draggedItem.folderId !== folder.id) {
+                  onMoveNote?.(draggedItem.id, folder.id);
+                }
+                if (draggedItem.eventId !== null) {
+                  onMoveNoteToEvent?.(draggedItem.id, null);
+                }
+                setExpandedFolders((prev) => ({ ...prev, [folder.id]: true }));
+              } else if (draggedItem.type === 'folder') {
+                handleReorderFolder(draggedItem.id, currentTarget, currentPos);
+              }
+              setDraggedItem(null);
+            }}
+            onClick={(e) => {
+              if (isSelectionMode || e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                e.stopPropagation();
+                handleSelectableClick('folder', folder.id, e.shiftKey);
+                return;
+              }
+              toggleFolderExpanded(null, folder.id);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openContextMenu(e.clientX, e.clientY, { type: 'folder', folder });
+            }}
+            className={cn(
+              'group flex items-center justify-between px-2 py-1.5 rounded-lg transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.985] cursor-pointer relative select-none border border-transparent',
+              isSelectionMode && isFolderChecked
+                ? 'bg-accent/15 border-accent/35 text-veyra-text font-medium'
+                : selectedFolderId === folder.id
+                  ? 'bg-accent/15 text-accent font-semibold'
+                  : 'text-veyra-muted hover:text-veyra-text hover:bg-white/[0.03]',
+              isBeingDragged && 'opacity-25 scale-[0.98] border-dashed border-accent/60 bg-accent/5',
+              isDragOver && dragPosition === 'inside' && 'bg-accent/25 text-accent font-semibold ring-2 ring-accent/60 shadow-md scale-[1.01]',
+              isDragOver && dragPosition === 'before' && 'bg-accent/10 relative before:absolute before:top-0 before:left-1 before:right-1 before:h-0.5 before:bg-accent before:rounded-full before:z-10',
+              isDragOver && dragPosition === 'after' && 'bg-accent/10 relative after:absolute after:bottom-0 after:left-1 after:right-1 after:h-0.5 after:bg-accent after:rounded-full after:z-10'
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate flex-1 min-w-0">
+              <span
+                onClick={(e) => {
+                  if (isSelectionMode) {
+                    e.stopPropagation();
+                    toggleFolderExpanded(e, folder.id);
+                  }
+                }}
+                className="p-0.5 text-veyra-subtle group-hover:text-veyra-text transition-colors flex items-center justify-center"
+              >
+                <MorphIcon
+                  icon={isExpanded ? ChevronDown : ChevronRight}
+                  size={13}
+                  color="currentColor"
+                />
+              </span>
+
+              <span
+                aria-hidden={!isSelectionMode}
+                className={cn(
+                  'h-3.5 rounded flex items-center justify-center shrink-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                  isSelectionMode
+                    ? cn(
                       'w-3.5 opacity-100 scale-100 border',
                       isFolderChecked
                         ? 'bg-accent border-accent text-white'
                         : 'border-veyra-border bg-veyra-canvas/60'
                     )
-                  : 'w-0 opacity-0 scale-75 -mr-1.5 overflow-hidden border-0 pointer-events-none'
-              )}
-            >
-              {isSelectionMode && isFolderChecked && (
-                <Check className="w-2.5 h-2.5 stroke-[2.5] animate-veyra-check-pop" />
-              )}
-            </span>
-
-            {isExpanded ? (
-              <FolderOpen
-                className="w-3.5 h-3.5 shrink-0"
-                style={{ color: folder.color || 'var(--accent-primary)' }}
-              />
-            ) : (
-              <FolderIcon
-                className="w-3.5 h-3.5 shrink-0"
-                style={{ color: folder.color || 'var(--accent-primary)' }}
-              />
-            )}
-
-            {renamingFolderId === folder.id ? (
-              <input
-                type="text"
-                autoFocus
-                value={renamingFolderName}
-                onChange={(e) => setRenamingFolderName(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleConfirmRenameFolder(folder.id);
-                  } else if (e.key === 'Escape') {
-                    e.preventDefault();
-                    setRenamingFolderId(null);
-                  }
-                }}
-                onBlur={() => handleConfirmRenameFolder(folder.id)}
-                className="bg-veyra-elevated text-xs font-medium text-veyra-text px-1.5 py-0.5 rounded border border-accent/60 outline-none flex-1 min-w-0"
-              />
-            ) : (
-              <span className="truncate text-xs font-medium">{folder.name}</span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            {!isSelectionMode && (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setInlineSubfolderParentId(folder.id);
-                    setInlineSubfolderName('');
-                    setInlineSubfolderColor(folder.color || '#60A5FA');
-                    setIsColorPickerOpen(false);
-                    setExpandedFolders((prev) => ({ ...prev, [folder.id]: true }));
-                  }}
-                  title={`Crear subcarpeta dentro de "${folder.name}"`}
-                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-veyra-text hover:bg-white/10 transition-all cursor-pointer"
-                >
-                  <FolderPlus className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectFolder(folder.id);
-                    onCreateNote();
-                  }}
-                  title="Nueva nota en esta carpeta"
-                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-veyra-text hover:bg-white/10 transition-all cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" />
-                </button>
-                {onDeleteFolder && (
-                  <ConfirmTooltip
-                    title="¿Eliminar carpeta?"
-                    description={`"${folder.name}". Sus notas se conservarán y se moverán a la raíz.`}
-                    confirmText="Eliminar"
-                    onConfirm={() => animateDeleteFolder(folder.id)}
-                  >
-                    <button
-                      type="button"
-                      title="Eliminar carpeta"
-                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-red-400 hover:bg-white/10 transition-all cursor-pointer"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </ConfirmTooltip>
+                    : 'w-0 opacity-0 scale-75 -mr-1.5 overflow-hidden border-0 pointer-events-none'
                 )}
-              </>
-            )}
-            <span className="text-[10px] font-mono text-veyra-subtle pr-1">
-              {folderNotes.length}
-            </span>
-          </div>
-        </div>
+              >
+                {isSelectionMode && isFolderChecked && (
+                  <Check className="w-2.5 h-2.5 stroke-[2.5] animate-veyra-check-pop" />
+                )}
+              </span>
 
-        {/* Child items */}
-        {isExpanded && (
-          <div className="ml-3 pl-2 border-l border-veyra-border/60 space-y-0.5 py-0.5">
-            {/* Inline Subfolder Creator (no modal) */}
-            {inlineSubfolderParentId === folder.id &&
-              renderInlineFolderCreator('Nombre de la subcarpeta...')}
+              {isExpanded ? (
+                <FolderOpen
+                  className="w-3.5 h-3.5 shrink-0"
+                  style={{ color: folder.color || 'var(--accent-primary)' }}
+                />
+              ) : (
+                <FolderIcon
+                  className="w-3.5 h-3.5 shrink-0"
+                  style={{ color: folder.color || 'var(--accent-primary)' }}
+                />
+              )}
 
-            {subfolders.map((sub) => renderFolderNode(sub, depth + 1))}
-            {folderNotes.map((n) => renderNoteItem(n))}
-            {subfolders.length === 0 && folderNotes.length === 0 && inlineSubfolderParentId !== folder.id && (
-              <div className="px-2 py-1 text-[11px] text-veyra-subtle italic">
-                Carpeta vacía
-              </div>
-            )}
+              {renamingFolderId === folder.id ? (
+                <input
+                  type="text"
+                  autoFocus
+                  value={renamingFolderName}
+                  onChange={(e) => setRenamingFolderName(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleConfirmRenameFolder(folder.id);
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setRenamingFolderId(null);
+                    }
+                  }}
+                  onBlur={() => handleConfirmRenameFolder(folder.id)}
+                  className="bg-veyra-elevated text-xs font-medium text-veyra-text px-1.5 py-0.5 rounded border border-accent/60 outline-none flex-1 min-w-0"
+                />
+              ) : (
+                <span className="truncate text-xs font-medium">{folder.name}</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {!isSelectionMode && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setInlineSubfolderParentId(folder.id);
+                      setInlineSubfolderName('');
+                      setInlineSubfolderColor(folder.color || '#60A5FA');
+                      setIsColorPickerOpen(false);
+                      setExpandedFolders((prev) => ({ ...prev, [folder.id]: true }));
+                    }}
+                    title={`Crear subcarpeta dentro de "${folder.name}"`}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-veyra-text hover:bg-white/10 transition-all cursor-pointer"
+                  >
+                    <FolderPlus className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectFolder(folder.id);
+                      onCreateNote();
+                    }}
+                    title="Nueva nota en esta carpeta"
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-veyra-text hover:bg-white/10 transition-all cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                  {onDeleteFolder && (
+                    <ConfirmTooltip
+                      title="¿Eliminar carpeta?"
+                      description={`"${folder.name}". Sus notas se conservarán y se moverán a la raíz.`}
+                      confirmText="Eliminar"
+                      onConfirm={() => animateDeleteFolder(folder.id)}
+                    >
+                      <button
+                        type="button"
+                        title="Eliminar carpeta"
+                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-red-400 hover:bg-white/10 transition-all cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </ConfirmTooltip>
+                  )}
+                </>
+              )}
+              <span className="text-[10px] font-mono text-veyra-subtle pr-1">
+                {folderNotes.length}
+              </span>
+            </div>
           </div>
-        )}
+
+          {/* Child items */}
+          {isExpanded && (
+            <div className="ml-3 pl-2 border-l border-veyra-border/60 space-y-0.5 py-0.5">
+              {/* Inline Subfolder Creator (no modal) */}
+              {inlineSubfolderParentId === folder.id &&
+                renderInlineFolderCreator('Nombre de la subcarpeta...')}
+
+              {subfolders.map((sub) => renderFolderNode(sub, depth + 1))}
+              {folderNotes.map((n) => renderNoteItem(n))}
+              {subfolders.length === 0 && folderNotes.length === 0 && inlineSubfolderParentId !== folder.id && (
+                <div className="px-2 py-1 text-[11px] text-veyra-subtle italic">
+                  Carpeta vacía
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -2147,7 +2147,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
-            </div>
+              </div>
 
               {/* Batch Action Bar (Smooth GPU accordion during Multi-Selection Mode) */}
               <div
@@ -2823,9 +2823,10 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
         />
       )}
 
-      {/* Modal: Compartir recurso */}
+      {/* Panel lateral: Compartir recurso */}
       {shareTarget && (
-        <ShareModal
+        <SharePanel
+          layout="overlay"
           isOpen={Boolean(shareTarget)}
           onClose={() => setShareTarget(null)}
           targetType={shareTarget.type}
@@ -2902,10 +2903,10 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                 const targetFolder = contextMenu.target.type === 'folder' ? contextMenu.target.folder : null;
                 const isPinnedToDashboard = targetFolder
                   ? isItemInDashboardQuickAccess(
-                      quickAccessItems,
-                      { type: 'folder', id: targetFolder.id },
-                      defaultQuickAccessFolderIds
-                    )
+                    quickAccessItems,
+                    { type: 'folder', id: targetFolder.id },
+                    defaultQuickAccessFolderIds
+                  )
                   : false;
                 return (
                   <button
@@ -3237,10 +3238,10 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                 const targetEvent = contextMenu.target.type === 'event' ? contextMenu.target.event : null;
                 const isPinnedToDashboard = targetEvent
                   ? isItemInDashboardQuickAccess(
-                      quickAccessItems,
-                      { type: 'event', id: targetEvent.id },
-                      defaultQuickAccessFolderIds
-                    )
+                    quickAccessItems,
+                    { type: 'event', id: targetEvent.id },
+                    defaultQuickAccessFolderIds
+                  )
                   : false;
                 return (
                   <button

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { RemindersModule } from '../../modules/reminders/RemindersModule';
 import { NotesModule } from '../../modules/notes/NotesModule';
 import { MobileAppShell } from '../../modules/mobile/MobileAppShell';
 import { useReminders } from '../../hooks/useReminders';
@@ -12,14 +11,11 @@ import { PushService } from '../../lib/pushService';
 import type { User } from '@supabase/supabase-js';
 import type { Database } from '../../types/database';
 
-export type ActiveModule = 'reminders' | 'notes';
-
 type Profile = Database['public']['Tables']['profiles']['Row'];
 
 function parseInitialRoute() {
   if (typeof window === 'undefined') {
     return {
-      module: 'notes' as ActiveModule,
       noteId: null as string | null,
       eventId: null as string | null,
       reminderId: null as string | null,
@@ -30,19 +26,8 @@ function parseInitialRoute() {
   const searchParams = new URLSearchParams(window.location.search);
   const folderId = searchParams.get('folder');
 
-  if (path === '/reminders' || path === '/reminders/') {
-    return {
-      module: 'reminders' as ActiveModule,
-      noteId: null,
-      eventId: null,
-      reminderId: null,
-      folderId,
-    };
-  }
-
   if (path.startsWith('/calendar') || path.startsWith('/agenda')) {
     return {
-      module: 'notes' as ActiveModule,
       noteId: null,
       eventId: null,
       reminderId: null,
@@ -53,7 +38,6 @@ function parseInitialRoute() {
   const reminderMatch = path.match(/^\/reminders\/([^/?#]+)/);
   if (reminderMatch) {
     return {
-      module: 'notes' as ActiveModule,
       noteId: null,
       eventId: null,
       reminderId: reminderMatch[1],
@@ -64,7 +48,6 @@ function parseInitialRoute() {
   const eventMatch = path.match(/^\/events\/([^/?#]+)/);
   if (eventMatch) {
     return {
-      module: 'notes' as ActiveModule,
       noteId: null,
       eventId: eventMatch[1],
       reminderId: null,
@@ -74,7 +57,6 @@ function parseInitialRoute() {
 
   const noteMatch = path.match(/^\/notes\/([^/?#]+)/);
   return {
-    module: 'notes' as ActiveModule,
     noteId: noteMatch ? noteMatch[1] : null,
     eventId: null,
     reminderId: null,
@@ -88,9 +70,8 @@ export interface AppLayoutProps {
   onSignOut: () => void;
 }
 
-export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile, onSignOut }) => {
+export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile: _profile, onSignOut }) => {
   const initialRoute = parseInitialRoute();
-  const [activeModule, setActiveModule] = useState<ActiveModule>(initialRoute.module);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.innerWidth < 768;
@@ -151,7 +132,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile, onSignOut }
   useEffect(() => {
     const handlePopState = () => {
       const route = parseInitialRoute();
-      setActiveModule(route.module);
       if (route.noteId) {
         notesState.setSelectedNoteId(route.noteId);
       } else if (!route.eventId && !route.reminderId) {
@@ -217,13 +197,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile, onSignOut }
             initialEventId={initialRoute.eventId}
             initialReminderId={initialRoute.reminderId}
             onSignOut={onSignOut}
-          />
-        ) : activeModule === 'reminders' ? (
-          <RemindersModule
-            userId={user.id}
-            defaultControlLevel={profile?.default_control_level}
-            remindersHook={remindersState}
-            eventsHook={eventsState}
           />
         ) : (
           <NotesModule

@@ -1,8 +1,8 @@
 import React from 'react';
-import { CheckSquare, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-export type ActiveModule = 'reminders' | 'notes';
+export type ActiveModule = 'notes';
 
 export interface SidebarNavProps {
   activeModule: ActiveModule;
@@ -14,17 +14,9 @@ export interface SidebarNavProps {
 export const SidebarNav: React.FC<SidebarNavProps> = ({
   activeModule,
   onChangeModule,
-  pendingRemindersCount = 0,
   notesCount = 0,
 }) => {
   const navItems = [
-    {
-      id: 'reminders' as ActiveModule,
-      label: 'Recordatorios',
-      icon: CheckSquare,
-      count: pendingRemindersCount,
-      badgeColor: 'teal',
-    },
     {
       id: 'notes' as ActiveModule,
       label: 'Notas & Docs',

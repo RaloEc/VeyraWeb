@@ -488,7 +488,11 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     } catch (err: unknown) {
       sessionStorage.removeItem(AUTH_INTENT_STORAGE_KEY);
       console.error('[UserSettingsModal] linkIdentity error:', err);
-      toast.error((err as Error).message || 'No se pudo vincular la cuenta de Google.');
+      const rawMessage = (err as Error)?.message || '';
+      const friendlyMessage = /manual linking is disabled|identity linking is disabled/i.test(rawMessage)
+        ? 'La vinculación manual de cuentas está deshabilitada en la configuración de autenticación.'
+        : rawMessage || 'No se pudo vincular la cuenta de Google.';
+      toast.error(friendlyMessage);
       setLinkingGoogle(false);
     }
   };

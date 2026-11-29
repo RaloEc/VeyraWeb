@@ -173,7 +173,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
         if (targetType === 'note') {
           navigateTo(`/notes/${targetId}`);
         } else if (targetType === 'reminder') {
-          navigateTo('/reminders');
+          navigateTo(targetId ? `/reminders/${targetId}` : '/');
         } else if (targetType === 'folder') {
           navigateTo(`/notes?folder=${targetId}`);
         } else {

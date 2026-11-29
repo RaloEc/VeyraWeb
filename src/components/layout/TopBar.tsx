@@ -16,7 +16,7 @@ import type { User } from '@supabase/supabase-js';
 import type { Database } from '../../types/database';
 import { cn } from '../../lib/utils';
 
-export type ActiveModule = 'reminders' | 'notes';
+export type ActiveModule = 'notes';
 
 type Profile = Database['public']['Tables']['profiles']['Row'];
 
@@ -37,7 +37,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   profile: _profile,
   activeModule,
   onChangeModule,
-  pendingRemindersCount = 0,
+  pendingRemindersCount: _pendingRemindersCount = 0,
   onSignOut,
   isSidebarOpen,
   onToggleSidebar,
@@ -112,24 +112,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <span>Notas & Docs</span>
           {activeModule === 'notes' && (
-            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-accent" />
-          )}
-        </button>
-
-        <button
-          onClick={() => onChangeModule('reminders')}
-          className={cn(
-            'relative h-full flex items-center gap-1.5 text-sm font-medium transition-colors',
-            activeModule === 'reminders'
-              ? 'text-veyra-text font-semibold'
-              : 'text-veyra-muted hover:text-veyra-text'
-          )}
-        >
-          <span>Recordatorios</span>
-          {pendingRemindersCount > 0 && (
-            <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
-          )}
-          {activeModule === 'reminders' && (
             <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-accent" />
           )}
         </button>

@@ -151,6 +151,7 @@ async function getAccessTokenOrThrow(): Promise<string> {
  * Obtiene el estado actual (sin secretos) de la integración de Google Drive del usuario.
  */
 export async function getMyGoogleIntegration(): Promise<GoogleIntegrationInfo | null> {
+  await getAccessTokenOrThrow();
   const { data, error } = await supabase.rpc('rpc_get_my_google_integration');
   if (error) {
     throw new Error(error.message || 'No se pudo consultar el estado de Google Drive.');

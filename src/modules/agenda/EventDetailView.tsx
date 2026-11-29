@@ -31,7 +31,7 @@ import type { useEvents } from '../../hooks/useEvents';
 import { useTheme } from '../../theme/ThemeProvider';
 import { cn, isImageAttachment, parseAttachments, toLocalYmd } from '../../lib/utils';
 import { ConfirmTooltip } from '../../components/common/ConfirmTooltip';
-import { ShareModal } from '../../components/common/ShareModal';
+import { SharePanel } from '../../components/common/SharePanel';
 
 const COLOR_OPTIONS = [
   { value: '#3B82F6', label: 'Azul' },
@@ -340,42 +340,42 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     return parseAttachments((event as any).attachments);
   }, [(event as any).attachments]);
 
-const WEEKDAY_SHORT_MAP: Record<number, string> = {
-  0: 'Dom',
-  1: 'Lun',
-  2: 'Mar',
-  3: 'Mié',
-  4: 'Jue',
-  5: 'Vie',
-  6: 'Sáb',
-};
+  const WEEKDAY_SHORT_MAP: Record<number, string> = {
+    0: 'Dom',
+    1: 'Lun',
+    2: 'Mar',
+    3: 'Mié',
+    4: 'Jue',
+    5: 'Vie',
+    6: 'Sáb',
+  };
 
-function getEventWeekdays(ev: CalendarEvent): number[] {
-  const raw = ev.recurrence_rule || ev.repeat_rule;
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed?.type === 'weekly') {
-        const arr = Array.isArray(parsed.by_weekday)
-          ? parsed.by_weekday
-          : Array.isArray(parsed.days)
-            ? parsed.days
-            : [];
-        const valid = Array.from(
-          new Set<number>(
-            (arr as unknown[]).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-          )
-        ).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-        if (valid.length > 0) return valid;
+  function getEventWeekdays(ev: CalendarEvent): number[] {
+    const raw = ev.recurrence_rule || ev.repeat_rule;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed?.type === 'weekly') {
+          const arr = Array.isArray(parsed.by_weekday)
+            ? parsed.by_weekday
+            : Array.isArray(parsed.days)
+              ? parsed.days
+              : [];
+          const valid = Array.from(
+            new Set<number>(
+              (arr as unknown[]).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+            )
+          ).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+          if (valid.length > 0) return valid;
+        }
+        if (parsed?.type === 'weekdays') return [1, 2, 3, 4, 5];
+      } catch {
+        // ignore non-JSON
       }
-      if (parsed?.type === 'weekdays') return [1, 2, 3, 4, 5];
-    } catch {
-      // ignore non-JSON
     }
+    const start = Number(ev.start_time_ms);
+    return Number.isFinite(start) ? [new Date(start).getDay()] : [];
   }
-  const start = Number(ev.start_time_ms);
-  return Number.isFinite(start) ? [new Date(start).getDay()] : [];
-}
 
   // Detect same event across multiple days of the week (e.g. Tue & Thu class sessions)
   const siblingEvents = useMemo(() => {
@@ -683,7 +683,8 @@ function getEventWeekdays(ev: CalendarEvent): number[] {
   }, [event, siblingEvents]);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-veyra-canvas overflow-hidden select-text font-sans">
+    <div className="flex-1 flex flex-row h-full bg-veyra-canvas overflow-hidden select-text font-sans">
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
       {/* 1. Top Header Toolbar */}
       <div className="min-h-10 py-1.5 border-b border-veyra-border px-3 sm:px-3.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 select-none bg-veyra-card/50">
         <div className="flex items-center gap-2 min-w-0">
@@ -1775,7 +1776,9 @@ function getEventWeekdays(ev: CalendarEvent): number[] {
         )}
       </div>
 
-      <ShareModal
+      </div>
+
+      <SharePanel
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         targetType="event"

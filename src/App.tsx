@@ -7,15 +7,14 @@ import { ResetPasswordPage } from './modules/auth/ResetPasswordPage';
 import { JoinPage } from './modules/join/JoinPage';
 import { PrivacyPolicyPage, TermsPage, DeleteAccountPage } from './modules/legal/LegalPages';
 import { AppLayout } from './components/layout/AppLayout';
-import { OnboardingModal } from './components/common/OnboardingModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { UserSettingsProvider } from './context/UserSettingsContext';
 import { PomodoroProvider } from './context/PomodoroContext';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
+import { PushService } from './lib/pushService';
 
 function AppContent() {
-  const { user, profile, loading, signOut, refreshProfile } = useAuth();
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window === 'undefined') return '/';
     return window.location.pathname;
@@ -38,6 +37,7 @@ function AppContent() {
   }, []);
 
   // /auth/google-drive/callback route - Separate Google Drive OAuth flow
+  // Rendered before useAuth() so the OAuth popup never triggers getUser()/signOut() races.
   if (currentPath.startsWith('/auth/google-drive/callback')) {
     return (
       <ErrorBoundary>
@@ -45,6 +45,65 @@ function AppContent() {
       </ErrorBoundary>
     );
   }
+
+  return (
+    <AuthenticatedAppContent
+      currentPath={currentPath}
+      handleCallbackComplete={handleCallbackComplete}
+    />
+  );
+}
+
+function AuthenticatedAppContent({
+  currentPath,
+  handleCallbackComplete,
+}: {
+  currentPath: string;
+  handleCallbackComplete: () => void;
+}) {
+  const { user, profile, loading, signOut } = useAuth();
+
+  useEffect(() => {
+    if (loading || !user || typeof window === 'undefined') return;
+    const promptKey = `veyra_prompt_notifications_${user.id}`;
+    try {
+      if (localStorage.getItem(promptKey) !== '1') return;
+      localStorage.removeItem(promptKey);
+    } catch {
+      return;
+    }
+
+    if (!('Notification' in window) || Notification.permission === 'granted') return;
+
+    toast.info('Activa las notificaciones', {
+      description: 'Habilita los avisos para recibir alertas de tus recordatorios y eventos a tiempo.',
+      duration: 12000,
+      action: {
+        label: 'Activar',
+        onClick: async () => {
+          try {
+            if (PushService.isSupported()) {
+              const res = await PushService.subscribe(user.id);
+              if (res.success) {
+                toast.success('Notificaciones activadas correctamente.');
+              } else if (res.error) {
+                toast.error(res.error);
+              }
+            } else {
+              const perm = await Notification.requestPermission();
+              if (perm === 'granted') {
+                toast.success('Notificaciones activadas correctamente.');
+              } else if (perm === 'denied') {
+                toast.error('Permiso de notificaciones denegado en el navegador.');
+              }
+            }
+          } catch {
+            toast.error('No se pudieron activar las notificaciones.');
+          }
+        },
+      },
+    });
+  }, [loading, user]);
 
   // /auth/callback route - Supabase Auth OAuth & linkIdentity callback
   if (currentPath.startsWith('/auth/callback')) {
@@ -126,19 +185,10 @@ function AppContent() {
     return <AuthPage />;
   }
 
-  // Authenticated -> Show Main App Layout with ErrorBoundary and check Onboarding
-  const needsOnboarding = !loading && Boolean(user) && (profile === null || profile.onboarding_completed === false);
-
+  // Authenticated -> Show Main App Layout with ErrorBoundary
   return (
     <ErrorBoundary>
       <AppLayout user={user} profile={profile} onSignOut={signOut} />
-      {needsOnboarding && (
-        <OnboardingModal
-          userId={user.id}
-          userEmail={user.email || undefined}
-          onComplete={refreshProfile}
-        />
-      )}
     </ErrorBoundary>
   );
 }
