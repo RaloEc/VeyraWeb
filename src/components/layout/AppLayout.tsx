@@ -87,11 +87,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile: _profile, o
   }, []);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+    if (typeof window === 'undefined') return false;
     // En móviles (< 768px), iniciar con el sidebar cerrado para dar protagonismo al contenido
     if (window.innerWidth < 768) return false;
     const stored = localStorage.getItem('veyra_sidebar_open');
-    return stored !== null ? stored === 'true' : true; // Desplegada por defecto en desktop
+    return stored !== null ? stored === 'true' : false; // Plegada por defecto en desktop
   });
 
   const remindersState = useReminders(user.id);

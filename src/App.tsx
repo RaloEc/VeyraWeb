@@ -63,9 +63,11 @@ function AuthenticatedAppContent({
 }) {
   const { user, profile, loading, signOut } = useAuth();
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (loading || !user || typeof window === 'undefined') return;
-    const promptKey = `veyra_prompt_notifications_${user.id}`;
+    if (loading || !userId || typeof window === 'undefined') return;
+    const promptKey = `veyra_prompt_notifications_${userId}`;
     try {
       if (localStorage.getItem(promptKey) !== '1') return;
       localStorage.removeItem(promptKey);
@@ -76,6 +78,7 @@ function AuthenticatedAppContent({
     if (!('Notification' in window) || Notification.permission === 'granted') return;
 
     toast.info('Activa las notificaciones', {
+      id: 'veyra-enable-notifications-prompt',
       description: 'Habilita los avisos para recibir alertas de tus recordatorios y eventos a tiempo.',
       duration: 12000,
       action: {
@@ -83,7 +86,7 @@ function AuthenticatedAppContent({
         onClick: async () => {
           try {
             if (PushService.isSupported()) {
-              const res = await PushService.subscribe(user.id);
+              const res = await PushService.subscribe(userId);
               if (res.success) {
                 toast.success('Notificaciones activadas correctamente.');
               } else if (res.error) {
@@ -103,7 +106,7 @@ function AuthenticatedAppContent({
         },
       },
     });
-  }, [loading, user]);
+  }, [loading, userId]);
 
   // /auth/callback route - Supabase Auth OAuth & linkIdentity callback
   if (currentPath.startsWith('/auth/callback')) {
