@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { ACCENT_PALETTES, type AccentTheme, type AccentPalette } from './accentColors';
@@ -30,6 +30,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return 'dark';
     return (localStorage.getItem('veyra_web_theme_mode') as ThemeMode) || 'dark';
   });
+  const modeRef = useRef<ThemeMode>(mode);
+  modeRef.current = mode;
 
   // 1.0.1 Modo AMOLED (Negro puro #000000 en modo oscuro)
   const [amoledEnabled, setAmoledEnabledState] = useState<boolean>(() => {
@@ -122,9 +124,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         options?.animate &&
         typeof document !== 'undefined' &&
         'startViewTransition' in document &&
-        resolveIsDark(newMode) !== resolveIsDark(mode);
+        resolveIsDark(newMode) !== resolveIsDark(modeRef.current);
 
       if (!canAnimate) {
+        modeRef.current = newMode;
         setModeState(newMode);
         updateStorage();
         return;
@@ -146,7 +149,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         applyThemeToDom(nextIsDark, nextIsAmoled, nextPalette);
       });
     },
-    [accentTheme, amoledEnabled, applyThemeToDom, mode, resolveIsDark]
+    [accentTheme, amoledEnabled, applyThemeToDom, resolveIsDark]
   );
 
   // Carga inicial y escucha de WebSockets en tiempo real

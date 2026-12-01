@@ -12,7 +12,9 @@ export interface LoginCardProps {
 }
 
 export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'signup',
+  );
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

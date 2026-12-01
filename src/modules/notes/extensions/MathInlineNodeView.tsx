@@ -3,6 +3,7 @@ import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { Check, X, Trash2 } from 'lucide-react';
 import { renderLatex, unescapeHtml } from './mathUtils';
 import { cn } from '../../../lib/utils';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 const MATH_INLINE_SIZES = [
   { key: 'small', label: 'S', em: '0.85em', desc: 'Pequeño' },
@@ -38,6 +39,8 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
   deleteNode,
   selected,
 }) => {
+  const { isPaperLight, isPaperDark, isDark } = useTheme();
+  const effectiveDark = isPaperLight ? false : isPaperDark ? true : isDark;
   const rawLatex = unescapeHtml(node.attrs.latex || '');
   const currentSize = node.attrs.size || 'normal';
   const sizeEm = MATH_INLINE_SIZES.find((s) => s.key === currentSize)?.em || '1em';
@@ -111,17 +114,32 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
       {!isEditing ? (
         <span
           onClick={handleOpenEdit}
-          className="inline-flex items-center px-0.5 py-0 rounded cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 text-veyra-text"
+          className={cn(
+            'inline-flex items-center px-0.5 py-0 rounded cursor-pointer transition-colors',
+            effectiveDark
+              ? 'hover:bg-white/5 text-[#EDEDEF]'
+              : 'hover:bg-black/5 text-slate-900'
+          )}
           title="Fórmula matemática (Clic para editar)"
           dangerouslySetInnerHTML={{ __html: renderedContent.html }}
         />
       ) : (
         <span
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1.5 p-1 rounded-lg bg-white dark:bg-[#18181B] border border-slate-300 dark:border-zinc-700 shadow-lg text-xs z-30"
+          className={cn(
+            'inline-flex items-center gap-1.5 p-1 rounded-lg border shadow-lg text-xs z-30',
+            effectiveDark
+              ? 'bg-[#18181B] border-zinc-700 text-zinc-200'
+              : 'bg-white border-slate-300 text-slate-800'
+          )}
         >
           {/* Selector de escala */}
-          <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-zinc-800 p-0.5 rounded">
+          <div
+            className={cn(
+              'flex items-center gap-0.5 p-0.5 rounded',
+              effectiveDark ? 'bg-zinc-800' : 'bg-slate-100'
+            )}
+          >
             {MATH_INLINE_SIZES.map((s) => (
               <button
                 key={s.key}
@@ -133,7 +151,9 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
                   'w-4 h-4 flex items-center justify-center text-[9px] font-semibold rounded transition-colors',
                   currentSize === s.key
                     ? 'bg-accent text-white'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-zinc-200'
+                    : effectiveDark
+                      ? 'text-zinc-400 hover:text-zinc-200'
+                      : 'text-slate-500 hover:text-slate-900'
                 )}
               >
                 {s.label}
@@ -143,7 +163,12 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
 
           {/* Mini vista previa */}
           <span
-            className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-veyra-text max-w-[120px] overflow-hidden truncate transition-[font-size]"
+            className={cn(
+              'px-1.5 py-0.5 rounded border max-w-[120px] overflow-hidden truncate transition-[font-size]',
+              effectiveDark
+                ? 'bg-zinc-900 border-zinc-800 text-[#EDEDEF]'
+                : 'bg-slate-50 border-slate-200 text-slate-900'
+            )}
             style={{ fontSize: sizeEm }}
             dangerouslySetInnerHTML={{ __html: livePreview.html }}
           />
@@ -164,7 +189,12 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
               }
             }}
             placeholder="LaTeX (ej: \% \Delta Q)"
-            className="w-32 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 font-mono text-[11px] text-veyra-text focus:outline-none focus:border-accent"
+            className={cn(
+              'w-32 px-1.5 py-0.5 rounded border font-mono text-[11px] focus:outline-none focus:border-accent',
+              effectiveDark
+                ? 'bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-500'
+                : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400'
+            )}
           />
 
           {/* Botón para mostrar paleta rápida de símbolos */}
@@ -177,7 +207,9 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
               'px-1.5 py-0.5 rounded text-[10px] font-serif font-bold transition-colors cursor-pointer',
               showSymbols
                 ? 'bg-accent text-white'
-                : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-accent'
+                : effectiveDark
+                  ? 'bg-zinc-800 text-zinc-300 hover:text-accent'
+                  : 'bg-slate-100 text-slate-600 hover:text-accent'
             )}
           >
             fx
@@ -197,7 +229,12 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleCancel}
             title="Cancelar (Esc)"
-            className="p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer transition-colors"
+            className={cn(
+              'p-1 rounded cursor-pointer transition-colors',
+              effectiveDark
+                ? 'hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                : 'hover:bg-slate-100 text-slate-500 hover:text-slate-800'
+            )}
           >
             <X className="w-3 h-3" />
           </button>
@@ -206,14 +243,24 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
             onMouseDown={(e) => e.preventDefault()}
             onClick={deleteNode}
             title="Eliminar"
-            className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-red-500 cursor-pointer transition-colors"
+            className={cn(
+              'p-1 rounded text-red-500 cursor-pointer transition-colors',
+              effectiveDark ? 'hover:bg-red-950/30' : 'hover:bg-red-50'
+            )}
           >
             <Trash2 className="w-3 h-3" />
           </button>
 
           {/* Paleta desplegable de operadores para fórmula en línea */}
           {showSymbols && (
-            <div className="absolute top-full left-0 mt-1 p-1.5 rounded-lg bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-xl flex flex-wrap gap-1 max-w-[240px] z-40">
+            <div
+              className={cn(
+                'absolute top-full left-0 mt-1 p-1.5 rounded-lg border shadow-xl flex flex-wrap gap-1 max-w-[240px] z-40',
+                effectiveDark
+                  ? 'bg-[#18181B] border-zinc-800'
+                  : 'bg-white border-slate-200'
+              )}
+            >
               {QUICK_INLINE_SYMBOLS.map((s, idx) => (
                 <button
                   key={`${s.label}-${idx}`}
@@ -221,7 +268,12 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => insertSnippet(s.snippet)}
                   title={s.title}
-                  className="w-6 h-6 flex items-center justify-center rounded bg-slate-50 dark:bg-zinc-800/80 hover:bg-accent/15 hover:text-accent text-[11px] font-serif border border-slate-200 dark:border-zinc-700 transition-colors cursor-pointer"
+                  className={cn(
+                    'w-6 h-6 flex items-center justify-center rounded hover:bg-accent/15 hover:text-accent text-[11px] font-serif border transition-colors cursor-pointer',
+                    effectiveDark
+                      ? 'bg-zinc-800/80 border-zinc-700 text-zinc-200'
+                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                  )}
                 >
                   {s.label}
                 </button>

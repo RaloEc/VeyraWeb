@@ -1,0 +1,388 @@
+/* Landing de Veyra — tokens propios, independientes del tema de la app */
+.vl {
+  --vl-bg: #fbfbfd;
+  --vl-bg-alt: #f3f4f8;
+  --vl-surface: #ffffff;
+  --vl-text: #14141a;
+  --vl-muted: #5b5b68;
+  --vl-border: rgba(20, 20, 30, 0.1);
+  --vl-accent: #5b4bff;
+  --vl-accent-soft: rgba(91, 75, 255, 0.08);
+  --vl-danger: #dc2626;
+  --vl-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  background: var(--vl-bg);
+  color: var(--vl-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  min-height: 100vh;
+  overflow-x: clip;
+  scroll-behavior: smooth;
+}
+
+.vl.vl-dark {
+  --vl-bg: #0b0b0e;
+  --vl-bg-alt: #111116;
+  --vl-surface: #17171d;
+  --vl-text: #f1f1f4;
+  --vl-muted: #9a9aa8;
+  --vl-border: rgba(255, 255, 255, 0.1);
+  --vl-accent: #8b7dff;
+  --vl-accent-soft: rgba(139, 125, 255, 0.12);
+  --vl-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html:has(.vl) {
+  scroll-behavior: smooth;
+}
+
+.vl * {
+  border-color: var(--vl-border);
+}
+
+.vl h1,
+.vl h2,
+.vl h3 {
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  margin: 0;
+  font-weight: 600;
+}
+
+.vl p {
+  margin: 0;
+}
+
+.vl a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.vl-container {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.vl-section {
+  padding: 80px 0;
+}
+
+.vl-alt {
+  background: var(--vl-bg-alt);
+}
+
+.vl-h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 600;
+}
+
+.vl-lead {
+  font-size: 18px;
+  color: var(--vl-muted);
+  max-width: 600px;
+  margin-top: 16px;
+}
+
+.vl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-weight: 500;
+  font-size: 15px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+
+.vl-btn:focus-visible,
+.vl a:focus-visible,
+.vl button:focus-visible {
+  outline: 2px solid var(--vl-accent);
+  outline-offset: 3px;
+}
+
+.vl-btn-primary {
+  background: var(--vl-accent);
+  color: #fff;
+}
+
+.vl-btn-primary:hover {
+  opacity: 0.92;
+}
+
+.vl-btn-ghost {
+  background: var(--vl-surface);
+  color: var(--vl-text);
+  border-color: var(--vl-border);
+}
+
+.vl-btn-ghost:hover {
+  background: var(--vl-bg-alt);
+}
+
+.vl-btn-sm {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.vl-card {
+  background: var(--vl-surface);
+  border: 1px solid var(--vl-border);
+  border-radius: 16px;
+  box-shadow: var(--vl-shadow);
+}
+
+/* Nav */
+.vl-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 64px;
+  background: color-mix(in srgb, var(--vl-bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--vl-border);
+}
+
+.vl-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+}
+
+.vl-nav-links {
+  display: flex;
+  gap: 24px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--vl-muted);
+}
+
+.vl-nav-links a {
+  transition: color 150ms ease-out;
+}
+
+.vl-nav-links a:hover {
+  color: var(--vl-text);
+}
+
+@media (max-width: 820px) {
+  .vl-nav-links {
+    display: none;
+  }
+
+  .vl-section {
+    padding: 64px 0;
+  }
+}
+
+/* Hero */
+.vl-hero {
+  padding: 80px 0 64px;
+}
+
+.vl-hero-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+
+@media (max-width: 960px) {
+  .vl-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vl-h1 {
+  font-size: clamp(38px, 5.5vw, 60px);
+  font-weight: 600;
+}
+
+.vl-accent-text {
+  color: var(--vl-accent);
+}
+
+/* Mockups */
+.vl-mock {
+  position: relative;
+}
+
+.vl-window {
+  overflow: hidden;
+}
+
+.vl-window-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--vl-border);
+  background: var(--vl-bg-alt);
+}
+
+.vl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vl-border);
+}
+
+.vl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--vl-bg-alt);
+  color: var(--vl-muted);
+}
+
+.vl-pill.crit {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--vl-danger);
+}
+
+/* Grids */
+.vl-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 40px;
+}
+
+.vl-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .vl-grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .vl-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+
+.vl-reverse> :first-child {
+  order: 2;
+}
+
+@media (max-width: 900px) {
+  .vl-reverse> :first-child {
+    order: 0;
+  }
+}
+
+.vl-list {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
+  display: grid;
+  gap: 12px;
+}
+
+.vl-list li {
+  position: relative;
+  padding-left: 16px;
+  color: var(--vl-muted);
+}
+
+.vl-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vl-accent);
+}
+
+/* FAQ */
+.vl details {
+  border-bottom: 1px solid var(--vl-border);
+  padding: 20px 0;
+}
+
+.vl summary {
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 17px;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.vl summary::-webkit-details-marker {
+  display: none;
+}
+
+.vl summary::after {
+  content: '+';
+  font-size: 20px;
+  color: var(--vl-muted);
+}
+
+.vl details[open] summary::after {
+  content: '−';
+}
+
+.vl details p {
+  color: var(--vl-muted);
+  margin-top: 12px;
+  max-width: 720px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .vl,
+  html:has(.vl) {
+    scroll-behavior: auto;
+  }
+}
+
+.vl-cta {
+  border-radius: 24px;
+  padding: 64px 32px;
+  text-align: center;
+  color: #fff;
+  background: var(--vl-accent);
+}
+
+.vl-cta .vl-btn {
+  background: #fff;
+  color: var(--vl-text);
+  margin-top: 24px;
+}
+
+.vl-footer {
+  border-top: 1px solid var(--vl-border);
+  padding: 48px 0;
+  color: var(--vl-muted);
+  font-size: 14px;
+}
+
+.vl-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.vl-footer a:hover {
+  color: var(--vl-text);
+}

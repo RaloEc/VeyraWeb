@@ -5,6 +5,7 @@ import { AuthCallbackPage } from './modules/auth/AuthCallbackPage';
 import { GoogleDriveCallbackPage } from './modules/auth/GoogleDriveCallbackPage';
 import { ResetPasswordPage } from './modules/auth/ResetPasswordPage';
 import { JoinPage } from './modules/join/JoinPage';
+import { LandingPage } from './modules/landing/LandingPage';
 import { PrivacyPolicyPage, TermsPage, DeleteAccountPage } from './modules/legal/LegalPages';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -183,9 +184,12 @@ function AuthenticatedAppContent({
     );
   }
 
-  // Not authenticated -> Show Auth Page
+  // Not authenticated -> public landing at "/" (unless ?auth=1), otherwise Auth Page
   if (!user) {
-    return <AuthPage />;
+    const showAuth =
+      currentPath !== '/' ||
+      (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auth'));
+    return showAuth ? <AuthPage /> : <LandingPage />;
   }
 
   // Authenticated -> Show Main App Layout with ErrorBoundary
