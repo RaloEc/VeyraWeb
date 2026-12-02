@@ -108,8 +108,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         root.style.setProperty('--border-main', targetIsAmoled ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.10)');
         root.style.setProperty('--border-subtle', targetIsAmoled ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.06)');
         root.style.setProperty('--text-main', '#F3F4F6');
-        root.style.setProperty('--text-muted', '#9CA3AF');
-        root.style.setProperty('--text-subtle', '#6B7280');
+        root.style.setProperty('--text-muted', '#A6B0BD');
+        root.style.setProperty('--text-subtle', '#9099A7');
       } else {
         root.classList.remove('dark', 'amoled');
         root.style.colorScheme = 'light';
@@ -121,7 +121,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.06)');
         root.style.setProperty('--text-main', '#111827');
         root.style.setProperty('--text-muted', '#4B5563');
-        root.style.setProperty('--text-subtle', '#9CA3AF');
+        root.style.setProperty('--text-subtle', '#5B6472');
       }
     },
     []

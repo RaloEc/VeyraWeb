@@ -650,7 +650,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         <div
           key={activeTab}
           className={cn(
-            'max-w-3xl mx-auto space-y-6 text-xs pb-8',
+            'max-w-3xl mx-auto space-y-6 text-sm pb-8',
             tabDirection === 'next' ? 'veyra-settings-tab-next' : 'veyra-settings-tab-prev'
           )}
         >
@@ -662,8 +662,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             <div className="divide-y divide-veyra-border/60">
               <div className="pb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h4 className="text-sm font-semibold text-veyra-text">Identidad y Perfil</h4>
-                  <p className="text-[11px] text-veyra-muted mt-0.5">
+                  <h4 className="text-base font-semibold text-veyra-text">Identidad y Perfil</h4>
+                  <p className="text-xs text-veyra-muted mt-0.5 leading-snug">
                     Personaliza cómo te identificas y tu modo de trabajo prioritario.
                   </p>
                 </div>
@@ -946,8 +946,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
           {activeTab === 'appearance' && (
             <div className="divide-y divide-veyra-border/60">
               <div className="pb-4">
-                <h4 className="text-sm font-semibold text-veyra-text">Estilo e Interfaz</h4>
-                <p className="text-[11px] text-veyra-muted mt-0.5">
+                <h4 className="text-base font-semibold text-veyra-text">Estilo e Interfaz</h4>
+                <p className="text-xs text-veyra-muted mt-0.5 leading-snug">
                   El tema claro/oscuro es independiente en este navegador; el color de acento se sincroniza en tiempo real entre Web y Móvil.
                 </p>
               </div>
@@ -1110,8 +1110,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
           {activeTab === 'reminders' && (
             <div className="divide-y divide-veyra-border/60">
               <div className="pb-4">
-                <h4 className="text-sm font-semibold text-veyra-text">Recordatorios y Agenda Compartida</h4>
-                <p className="text-[11px] text-veyra-muted mt-0.5">
+                <h4 className="text-base font-semibold text-veyra-text">Recordatorios y Agenda Compartida</h4>
+                <p className="text-xs text-veyra-muted mt-0.5 leading-snug">
                   Alinea los tiempos de aviso, calendario y sonidos audibles en todos tus dispositivos conectados.
                 </p>
               </div>
@@ -1220,8 +1220,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
           {activeTab === 'notes' && (
             <div className="divide-y divide-veyra-border/60">
               <div className="pb-4">
-                <h4 className="text-sm font-semibold text-veyra-text">Notas y Flujo de Trabajo</h4>
-                <p className="text-[11px] text-veyra-muted mt-0.5">
+                <h4 className="text-base font-semibold text-veyra-text">Notas y Flujo de Trabajo</h4>
+                <p className="text-xs text-veyra-muted mt-0.5 leading-snug">
                   Define las preferencias iniciales para notas nuevas y la organización de carpetas.
                 </p>
               </div>
@@ -1332,8 +1332,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h4 className="text-sm font-semibold text-veyra-text">Canales de Notificación</h4>
-                  <p className="text-[11px] text-veyra-muted mt-0.5">
+                  <h4 className="text-base font-semibold text-veyra-text">Canales de Notificación</h4>
+                  <p className="text-xs text-veyra-muted mt-0.5 leading-snug">
                     Gestiona cómo y cuándo recibes alertas en este navegador y en tus dispositivos.
                   </p>
                 </div>
@@ -1701,8 +1701,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-semibold text-veyra-text">Dispositivos y Sesiones Conectadas</h4>
-                  <p className="text-[11px] text-veyra-muted mt-0.5">
+                  <h4 className="text-base font-semibold text-veyra-text">Dispositivos y Sesiones Conectadas</h4>
+                  <p className="text-xs text-veyra-muted mt-0.5 leading-snug">
                     Equipos donde tu cuenta está activa o recibiendo sincronización en tiempo real.
                   </p>
                 </div>

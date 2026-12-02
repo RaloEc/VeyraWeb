@@ -39,10 +39,10 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
         onClick={onGoHome}
         className="text-left min-w-0 flex-1 cursor-pointer"
       >
-        <h1 className="text-[17px] font-bold tracking-tight text-veyra-text truncate">
+        <h1 className="font-display text-lg font-bold tracking-tight text-veyra-text truncate">
           {greetingTitle}
         </h1>
-        <p className="text-[11.5px] text-veyra-muted truncate mt-0.5">{contextualMessage}</p>
+        <p className="text-xs text-veyra-muted truncate mt-0.5">{contextualMessage}</p>
       </button>
 
       <div className="flex items-center gap-2 shrink-0">

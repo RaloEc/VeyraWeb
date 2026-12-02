@@ -103,7 +103,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
         {/* Top: Icon + Title (max 2 lines) */}
         <div className="flex items-start gap-2.5 min-w-0">
           <FileText className="w-4 h-4 text-veyra-muted group-hover:text-accent transition-colors shrink-0 mt-0.5" />
-          <h4 className="text-[13.5px] font-medium text-veyra-text group-hover:text-accent transition-colors line-clamp-2 leading-snug">
+          <h4 className="text-sm font-medium text-veyra-text group-hover:text-accent transition-colors line-clamp-2 leading-snug">
             {note.title || 'Nota sin título'}
           </h4>
         </div>
@@ -114,7 +114,7 @@ export const UnifiedNotesWidget: React.FC<UnifiedNotesWidgetProps> = ({
         </p>
 
         {/* Footer: Subtle folder/tag on left + relative time on right */}
-        <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-veyra-muted min-w-0">
+        <div className="flex items-center justify-between gap-2 pt-1 text-xs text-veyra-muted min-w-0">
           {footerLabel ? (
             <span className="px-2 py-0.5 rounded-md bg-black/[0.05] text-veyra-muted dark:bg-veyra-elevated/60 dark:text-veyra-subtle truncate max-w-[120px]">
               {footerLabel}

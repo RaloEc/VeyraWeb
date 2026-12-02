@@ -53,7 +53,7 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <a
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-medium text-veyra-muted hover:text-veyra-text transition-colors"
+            className="inline-flex items-center gap-2 text-sm font-medium text-veyra-muted hover:text-veyra-text transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Volver a Kuraly</span>
@@ -68,7 +68,7 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({
                   href={item.href}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                     isActive
-                      ? 'bg-teal-500/15 border-teal-500/40 text-teal-400'
+                      ? 'bg-accent/15 border-accent/40 text-accent'
                       : 'bg-veyra-elevated/60 border-veyra-border text-veyra-muted hover:text-veyra-text'
                   }`}
                 >
@@ -82,30 +82,30 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({
       </header>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        <div className="bg-veyra-card border border-veyra-border rounded-xl p-6 sm:p-8 shadow-elevated space-y-6">
+        <div className="bg-veyra-card border border-veyra-border rounded-xl p-5 sm:p-8 shadow-elevated space-y-6">
           <div className="border-b border-veyra-border pb-5 space-y-2">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-veyra-elevated border border-veyra-border text-[11px] uppercase tracking-wider text-veyra-muted">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-veyra-elevated border border-veyra-border text-xs uppercase tracking-wider text-veyra-muted">
               <span>Kuraly Legal</span>
               <span>•</span>
               <span>Solo mayores de 18 años</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-veyra-text">
+            <h1 className="font-display text-heading-2 font-bold text-veyra-text">
               {title}
             </h1>
-            <p className="text-sm text-veyra-muted">{subtitle}</p>
+            <p className="text-base text-veyra-muted leading-relaxed">{subtitle}</p>
             <p className="text-xs text-veyra-subtle">Última actualización: {updatedAt}</p>
           </div>
 
-          <div className="space-y-6 text-sm leading-relaxed text-veyra-muted">
+          <div className="space-y-6 text-base leading-[1.65] text-veyra-muted max-w-prose">
             {children}
           </div>
         </div>
       </main>
 
-      <footer className="border-t border-veyra-border py-6 text-center text-xs text-veyra-subtle px-4">
+      <footer className="border-t border-veyra-border py-6 text-center text-sm text-veyra-subtle px-4">
         <p>
           Kuraly — Contacto de privacidad:{' '}
-          <a href="mailto:soporte@kuraly.app" className="text-teal-400 hover:underline">
+          <a href="mailto:soporte@kuraly.app" className="text-accent hover:underline">
             soporte@kuraly.app
           </a>
         </p>
@@ -123,7 +123,7 @@ export const PrivacyPolicyPage: React.FC = () => {
       updatedAt="25 de noviembre de 2026"
     >
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">1. Alcance y requisito de edad (+18)</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">1. Alcance y requisito de edad (+18)</h2>
         <p>
           Kuraly es una plataforma de productividad (notas, recordatorios, agenda y asistente con inteligencia
           artificial) destinada exclusivamente a personas mayores de <strong className="text-veyra-text">18 años</strong>.
@@ -133,7 +133,7 @@ export const PrivacyPolicyPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">2. Datos que recopilamos</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">2. Datos que recopilamos</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <strong className="text-veyra-text">Cuenta y perfil:</strong> correo electrónico, nombre visible,
@@ -151,7 +151,7 @@ export const PrivacyPolicyPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">3. Cómo protegemos tus datos (sin afirmaciones engañosas)</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">3. Cómo protegemos tus datos (sin afirmaciones engañosas)</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <strong className="text-veyra-text">Cifrado en tránsito:</strong> toda comunicación entre las aplicaciones
@@ -172,7 +172,7 @@ export const PrivacyPolicyPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">4. Servicios de terceros e integraciones</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">4. Servicios de terceros e integraciones</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <strong className="text-veyra-text">Inteligencia Artificial (Google Gemini API):</strong> cuando invocas el
@@ -198,7 +198,7 @@ export const PrivacyPolicyPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">5. Derechos del titular y eliminación de datos</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">5. Derechos del titular y eliminación de datos</h2>
         <p>
           Conforme a la Ley Orgánica de Protección de Datos Personales (LOPDP — Ecuador) y al RGPD, tienes derecho a acceder,
           rectificar, actualizar, portar y eliminar tus datos personales. Puedes eliminar tu cuenta y todos tus datos de
@@ -226,7 +226,7 @@ export const TermsPage: React.FC = () => {
       updatedAt="25 de noviembre de 2026"
     >
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">1. Elegibilidad (+18 años obligatorio)</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">1. Elegibilidad (+18 años obligatorio)</h2>
         <p>
           El acceso y creación de cuenta en Kuraly están estrictamente restringidos a personas mayores de{' '}
           <strong className="text-veyra-text">18 años</strong> con capacidad legal para contratar. Este requisito es
@@ -236,7 +236,7 @@ export const TermsPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">2. Cuenta y seguridad</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">2. Cuenta y seguridad</h2>
         <p>
           Eres responsable de mantener la confidencialidad de tus credenciales de acceso y de toda actividad realizada
           bajo tu cuenta. Debes proporcionar información veraz y no utilizar el servicio para distribuir contenido ilícito,
@@ -245,7 +245,7 @@ export const TermsPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">3. Propiedad del contenido</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">3. Propiedad del contenido</h2>
         <p>
           Conservas todos los derechos sobre las notas, recordatorios, archivos y documentos que creas o subes a Kuraly.
           Nos concedes únicamente una licencia técnica limitada y revocable para almacenar, sincronizar y procesar dicho
@@ -254,7 +254,7 @@ export const TermsPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">4. Funciones de Inteligencia Artificial y servicios externos</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">4. Funciones de Inteligencia Artificial y servicios externos</h2>
         <p>
           Las respuestas generadas mediante Google Gemini API tienen carácter asistencial y pueden contener imprecisiones;
           debes revisarlas antes de utilizarlas para decisiones críticas. Las integraciones opcionales con Google Drive
@@ -263,7 +263,7 @@ export const TermsPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">5. Cancelación y eliminación</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">5. Cancelación y eliminación</h2>
         <p>
           Puedes dejar de usar Kuraly y eliminar permanentemente tu cuenta en cualquier momento desde la aplicación o
           visitando{' '}
@@ -316,7 +316,7 @@ export const DeleteAccountPage: React.FC = () => {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-veyra-text">1. Cómo eliminar tu cuenta desde la aplicación (Web y Android)</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">1. Cómo eliminar tu cuenta desde la aplicación (Web y Android)</h2>
         <ol className="list-decimal pl-5 space-y-2">
           <li>Inicia sesión en <strong className="text-veyra-text">Kuraly</strong> (Web o aplicación móvil Android).</li>
           <li>Abre el menú de <strong className="text-veyra-text">Ajustes / Configuración</strong> (o <strong className="text-veyra-text">Mi Perfil</strong> en Android).</li>
@@ -326,7 +326,7 @@ export const DeleteAccountPage: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-veyra-text">2. Datos que se eliminan al confirmar</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">2. Datos que se eliminan al confirmar</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>Credenciales de autenticación (<code className="text-xs">auth.users</code>), perfil y registro de consentimientos.</li>
           <li>Todas tus notas, instantáneas Yjs, carpetas, recordatorios, etiquetas y eventos de calendario propios.</li>
@@ -336,7 +336,7 @@ export const DeleteAccountPage: React.FC = () => {
       </section>
 
       <section className="space-y-3 pt-2 border-t border-veyra-border">
-        <h2 className="text-base font-semibold text-veyra-text">3. Solicitar eliminación si no tienes acceso a la app</h2>
+        <h2 className="text-lg font-semibold text-veyra-text leading-snug">3. Solicitar eliminación si no tienes acceso a la app</h2>
         <p>
           Si ya desinstalaste la aplicación o no puedes iniciar sesión, completa este formulario para abrir una solicitud
           directa hacia nuestro equipo de privacidad (<strong className="text-veyra-text">soporte@kuraly.app</strong>).

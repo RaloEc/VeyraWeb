@@ -162,14 +162,14 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
             <circle cx="50" cy="40" r="6" fill="#fcfcfc" />
           </svg>
         </div>
-        <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-veyra-text">
+        <h2 className="font-display text-heading-4 font-bold text-veyra-text">
           {isForgotPassword
             ? 'Recuperar contraseña'
             : isSignUp
             ? 'Crear cuenta en Kuraly'
             : 'Bienvenido a Kuraly'}
         </h2>
-        <p className="text-xs text-veyra-muted mt-1">
+        <p className="text-sm text-veyra-muted mt-1 leading-snug">
           {isForgotPassword
             ? 'Te enviaremos las instrucciones a tu correo'
             : isSignUp
@@ -179,7 +179,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
       </div>
 
       {errorMsg && (
-        <div className="mb-4 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+        <div className="mb-4 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm leading-snug">
           {errorMsg}
         </div>
       )}
@@ -257,7 +257,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
                     setErrorMsg(null);
                     setInfoMsg(null);
                   }}
-                  className="text-[11px] text-veyra-muted hover:text-teal-400 transition-colors"
+                  className="text-xs text-veyra-muted hover:text-accent transition-colors"
                 >
                   ¿Olvidaste tu contraseña?
                 </button>
@@ -272,7 +272,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
                   type="checkbox"
                   checked={ageVerified}
                   onChange={(e) => setAgeVerified(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-veyra-border bg-veyra-elevated text-teal-500 focus:ring-teal-500/40 shrink-0"
+                  className="mt-0.5 h-4 w-4 rounded border-veyra-border bg-veyra-elevated text-accent focus:ring-accent/40 shrink-0"
                 />
                 <span className="text-xs text-veyra-text leading-snug">
                   Declaro ser mayor de 18 años.
@@ -284,7 +284,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
                   type="checkbox"
                   checked={termsAccepted}
                   onChange={(e) => setTermsAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-veyra-border bg-veyra-elevated text-teal-500 focus:ring-teal-500/40 shrink-0"
+                  className="mt-0.5 h-4 w-4 rounded border-veyra-border bg-veyra-elevated text-accent focus:ring-accent/40 shrink-0"
                 />
                 <span className="text-xs text-veyra-muted leading-snug">
                   Acepto los{' '}
@@ -292,7 +292,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
                     href="/terms"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-teal-400 hover:underline font-medium"
+                    className="text-accent hover:underline font-medium"
                   >
                     Términos de Servicio
                   </a>{' '}
@@ -301,7 +301,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
                     href="/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-teal-400 hover:underline font-medium"
+                    className="text-accent hover:underline font-medium"
                   >
                     Política de Privacidad
                   </a>
@@ -330,7 +330,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t border-veyra-border" />
             </div>
-            <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
+            <div className="relative flex justify-center text-xs uppercase tracking-wider">
               <span className="bg-veyra-card px-2.5 text-veyra-subtle font-medium">
                 o continúa con
               </span>
@@ -360,7 +360,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
                 setErrorMsg(null);
                 setInfoMsg(null);
               }}
-              className="text-xs text-veyra-muted hover:text-teal-400 transition-colors"
+              className="text-xs text-veyra-muted hover:text-accent transition-colors"
             >
               {isSignUp
                 ? '¿Ya tienes una cuenta? Inicia sesión'

@@ -1661,7 +1661,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       editorProps: {
         attributes: {
           class:
-            'prose dark:prose-invert max-w-none focus:outline-none min-h-[400px] p-0 text-veyra-text text-[14px] leading-[1.7]',
+            'prose dark:prose-invert max-w-none focus:outline-none min-h-[400px] p-0 text-veyra-text text-base leading-[1.6]',
         },
         handlePaste: (_view, event) => {
           const html = event.clipboardData?.getData('text/html') || '';
@@ -3872,7 +3872,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                           }}
                           containerClassName="mb-6"
                           inputClassName={cn(
-                            'w-full bg-transparent text-lg sm:text-xl font-medium tracking-tight focus:outline-none border-0 p-0 leading-snug transition-colors resize-none overflow-hidden',
+                            'w-full bg-transparent font-display text-heading-2 font-bold focus:outline-none border-0 p-0 transition-colors resize-none overflow-hidden',
                             isPaperLight
                               ? 'text-slate-900 placeholder:text-slate-400'
                               : isPaperDark

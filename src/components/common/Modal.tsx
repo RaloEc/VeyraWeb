@@ -65,16 +65,18 @@ export const Modal: React.FC<ModalProps> = ({
         <div className="flex items-start justify-between mb-3 shrink-0">
           <div>
             {title && (
-              <h3 className="text-lg font-semibold text-veyra-text tracking-tight">
+              <h3 className="text-heading-4 font-semibold text-veyra-text">
                 {title}
               </h3>
             )}
             {description && (
-              <p className="text-xs text-veyra-muted mt-0.5">{description}</p>
+              <p className="text-sm text-veyra-muted mt-0.5 leading-snug">{description}</p>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Cerrar diálogo"
             className="text-veyra-muted hover:text-veyra-text p-1.5 rounded-lg hover:bg-veyra-card transition-colors duration-180 cursor-pointer"
           >
             <X className="w-5 h-5" />

@@ -96,16 +96,16 @@ export const GreetingWidget: React.FC<GreetingWidgetProps> = ({
 
   return (
     <header className="flex flex-col gap-2 min-w-0">
-      <p className="text-xs font-medium text-veyra-muted capitalize truncate">
+      <p className="text-sm font-medium text-veyra-muted capitalize truncate">
         {formattedDate}
       </p>
 
-      <h1 className="font-display text-2xl xl:text-3xl 2xl:text-4xl font-bold text-veyra-text tracking-[-0.02em] truncate leading-tight">
+      <h1 className="font-display text-heading-2 font-bold text-veyra-text break-words">
         {greeting}, {displayName}
       </h1>
 
       {/* Clean single-line "Hoy" strip */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-xs text-veyra-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-sm text-veyra-muted">
         {primaryItem ? (
           <button
             type="button"
@@ -127,7 +127,7 @@ export const GreetingWidget: React.FC<GreetingWidgetProps> = ({
               <span className="font-medium text-veyra-text">{primaryItem.label}</span>
             </span>
             {remainingCount > 0 && (
-              <span className="text-[11px] text-veyra-muted shrink-0">
+              <span className="text-xs text-veyra-muted shrink-0">
                 (+{remainingCount} más)
               </span>
             )}

@@ -914,10 +914,10 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 onChange={(e) => setTitle(e.target.value)}
                 autoFocus
                 placeholder="Título del evento..."
-                className="text-xl md:text-2xl font-bold tracking-tight text-veyra-text leading-tight w-full bg-veyra-elevated border border-accent rounded-md px-2.5 py-1 focus:outline-none shadow-xs"
+                className="font-display text-heading-3 font-bold text-veyra-text w-full bg-veyra-elevated border border-accent rounded-md px-2.5 py-1 focus:outline-none shadow-xs"
               />
             ) : (
-              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-veyra-text leading-tight">
+              <h1 className="font-display text-heading-3 font-bold text-veyra-text break-words">
                 {event.title}
               </h1>
             )}
@@ -1131,12 +1131,12 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Añadir descripción o notas del evento..."
-                className="w-full bg-veyra-elevated border border-veyra-border rounded-md p-2.5 text-xs text-veyra-text placeholder:text-veyra-subtle/50 leading-relaxed font-sans focus:outline-none focus:border-accent resize-y"
+                className="w-full bg-veyra-elevated border border-veyra-border rounded-md p-2.5 text-sm text-veyra-text placeholder:text-veyra-subtle/50 leading-relaxed font-sans focus:outline-none focus:border-accent resize-y"
               />
             </div>
           ) : event.description ? (
-            <div className="p-3.5 rounded-lg bg-veyra-card/30 border border-veyra-border/60 text-xs text-veyra-muted leading-relaxed whitespace-pre-wrap">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-veyra-subtle mb-1">
+            <div className="p-3.5 rounded-lg bg-veyra-card/30 border border-veyra-border/60 text-sm text-veyra-muted leading-relaxed whitespace-pre-wrap">
+              <div className="text-xs font-semibold uppercase tracking-wider text-veyra-subtle mb-1">
                 Descripción
               </div>
               {event.description}

@@ -897,12 +897,12 @@ export const ReminderDetailView: React.FC<ReminderDetailViewProps> = ({
                     onChange={(e) => setTitle(e.target.value)}
                     autoFocus
                     placeholder="Título del recordatorio..."
-                    className="text-lg md:text-xl font-bold tracking-tight text-veyra-text leading-snug w-full bg-veyra-elevated border border-accent rounded-md px-2.5 py-1 focus:outline-none shadow-xs"
+                    className="font-display text-heading-3 font-bold text-veyra-text w-full bg-veyra-elevated border border-accent rounded-md px-2.5 py-1 focus:outline-none shadow-xs"
                   />
                 ) : (
                   <h1
                     className={cn(
-                      'text-lg md:text-xl font-bold tracking-tight text-veyra-text leading-snug',
+                      'font-display text-heading-3 font-bold text-veyra-text break-words',
                       isCompleted && 'line-through text-veyra-subtle opacity-70'
                     )}
                   >
@@ -914,26 +914,26 @@ export const ReminderDetailView: React.FC<ReminderDetailViewProps> = ({
 
             {/* Descripción */}
             {isEditing ? (
-              <div className="p-3.5 rounded-xl bg-veyra-card/50 border border-accent/50 text-xs text-veyra-muted leading-relaxed space-y-1.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-accent flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-veyra-card/50 border border-accent/50 text-sm text-veyra-muted leading-relaxed space-y-1.5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-accent flex items-center justify-between">
                   <span>Descripción</span>
-                  <span className="text-[9.5px] font-normal text-accent/80">Modo edición</span>
+                  <span className="text-xs font-normal text-accent/80">Modo edición</span>
                 </div>
                 <textarea
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Escribe detalles o notas adicionales aquí..."
-                  className="w-full bg-veyra-elevated border border-veyra-border rounded-md p-2.5 text-xs text-veyra-text placeholder:text-veyra-subtle/50 leading-relaxed font-sans focus:outline-none focus:border-accent resize-y"
+                  className="w-full bg-veyra-elevated border border-veyra-border rounded-md p-2.5 text-sm text-veyra-text placeholder:text-veyra-subtle/50 leading-relaxed font-sans focus:outline-none focus:border-accent resize-y"
                 />
               </div>
             ) : reminder.description ? (
-              <div className="p-3.5 rounded-xl bg-veyra-card/40 border border-veyra-border text-xs text-veyra-muted leading-relaxed">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-veyra-subtle mb-1">
+              <div className="p-3.5 rounded-xl bg-veyra-card/40 border border-veyra-border text-sm text-veyra-muted leading-relaxed">
+                <div className="text-xs font-semibold uppercase tracking-wider text-veyra-subtle mb-1">
                   Descripción
                 </div>
                 <div
-                  className="prose dark:prose-invert max-w-none text-xs"
+                  className="prose dark:prose-invert max-w-none text-sm leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: reminder.description }}
                 />
               </div>

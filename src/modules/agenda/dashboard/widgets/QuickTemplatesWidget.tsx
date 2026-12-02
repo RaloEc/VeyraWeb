@@ -104,7 +104,7 @@ export const QuickTemplatesWidget: React.FC<QuickTemplatesWidgetProps> = ({
                     ) : (
                       renderTemplateIcon(tpl.iconName)
                     )}
-                    <span className="text-[13px] font-medium text-veyra-text group-hover:text-accent transition-colors leading-snug">
+                    <span className="text-sm font-medium text-veyra-text group-hover:text-accent transition-colors leading-snug">
                       {tpl.title}
                     </span>
                   </span>

@@ -16,7 +16,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-xs font-medium text-veyra-muted mb-1.5"
+            className="block text-sm font-medium text-veyra-muted leading-snug mb-1.5"
           >
             {label}
           </label>
@@ -32,7 +32,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             type={type}
             className={cn(
-              'w-full bg-veyra-card border border-veyra-border text-veyra-text placeholder:text-veyra-subtle rounded-md px-3.5 py-2 text-sm transition-all duration-180',
+              'w-full bg-veyra-card border border-veyra-border text-veyra-text placeholder:text-veyra-subtle rounded-md px-3.5 py-2 text-base sm:text-sm leading-normal transition-all duration-180',
               'focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/50',
               icon && 'pl-9',
               error && 'border-red-500/50 focus:border-red-500 focus:ring-red-500/30',
@@ -41,7 +41,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
         </div>
-        {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
+        {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400 leading-snug">{error}</p>}
       </div>
     );
   }

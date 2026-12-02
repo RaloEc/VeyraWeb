@@ -14,20 +14,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-accent text-white hover:opacity-90 shadow-sm font-semibold',
+        'bg-accent text-white dark:text-[#0E0F11] hover:opacity-90 shadow-sm font-semibold',
       secondary:
         'bg-veyra-card text-veyra-text border border-veyra-border hover:bg-veyra-elevated hover:border-accent/40',
       ghost:
         'bg-transparent text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated/60',
       danger:
-        'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500/20',
+        'bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30 hover:bg-red-500/20',
     };
 
     const sizes = {
-      sm: 'text-xs px-2.5 py-1.5 h-8 gap-1.5',
-      md: 'text-sm px-3.5 py-2 h-9 gap-2',
-      lg: 'text-base px-5 py-2.5 h-11 gap-2.5',
-      icon: 'h-9 w-9 p-0',
+      sm: 'text-xs leading-snug px-2.5 py-1.5 min-h-8 gap-1.5',
+      md: 'text-sm leading-snug px-3.5 py-2 min-h-9 gap-2',
+      lg: 'text-base leading-snug px-5 py-2.5 min-h-11 gap-2.5',
+      icon: 'min-h-9 min-w-9 h-9 w-9 p-0',
     };
 
     return (

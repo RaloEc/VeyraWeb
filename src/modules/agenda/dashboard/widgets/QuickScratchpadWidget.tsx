@@ -146,18 +146,18 @@ export const QuickScratchpadWidget: React.FC<QuickScratchpadWidgetProps> = ({
           onChange={(e) => setContent(e.target.value)}
           placeholder="Escribe ideas rápidas, pendientes o fragmentos aquí... Se guardan automáticamente."
           style={{ backgroundColor: 'transparent', color: 'var(--text-main)' }}
-          className="w-full min-h-[120px] xl:min-h-[150px] 2xl:min-h-[175px] appearance-none bg-transparent border-0 p-4 xl:p-5 text-[13.5px] leading-relaxed text-veyra-text placeholder:text-veyra-muted/80 dark:placeholder:text-veyra-muted/60 focus:outline-none resize-none custom-scrollbar"
+          className="w-full min-h-[120px] xl:min-h-[150px] 2xl:min-h-[175px] appearance-none bg-transparent border-0 p-4 xl:p-5 text-sm leading-relaxed text-veyra-text placeholder:text-veyra-muted/80 dark:placeholder:text-veyra-muted/60 focus:outline-none resize-none custom-scrollbar"
         />
 
         {trimmedContent && (
-          <div className="px-4 pb-2.5 pt-1 flex items-center justify-between gap-2 text-[11px] text-veyra-muted shrink-0">
+          <div className="px-4 pb-2.5 pt-1 flex items-center justify-between gap-2 text-xs text-veyra-muted shrink-0">
             <div className="flex items-center gap-2 min-w-0 truncate">
               <span className="inline-flex items-center gap-1.5 truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                 <span className="truncate">Guardado</span>
               </span>
               <span className="text-veyra-subtle shrink-0">·</span>
-              <span className="font-mono text-[10.5px] shrink-0">
+              <span className="font-mono text-xs shrink-0">
                 {wordCount} {wordCount === 1 ? 'pal.' : 'pals.'} · {charCount} car.
               </span>
             </div>

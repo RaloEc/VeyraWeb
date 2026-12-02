@@ -45,11 +45,11 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
               </div>
             )}
             <div className="min-w-0 flex items-baseline gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-veyra-muted truncate leading-tight">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-veyra-muted truncate leading-snug">
                 {title}
               </h3>
               {subtitle && (
-                <span className="text-[11px] text-veyra-subtle truncate leading-tight hidden sm:inline">
+                <span className="text-xs text-veyra-subtle truncate leading-snug hidden sm:inline">
                   {subtitle}
                 </span>
               )}

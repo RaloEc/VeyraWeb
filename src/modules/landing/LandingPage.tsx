@@ -29,7 +29,7 @@ export const LOGIN_URL = '/?auth=1';
 
 function KuralyMark({ size = 26 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center gap-2 font-semibold text-[15px] tracking-tight">
+    <span className="inline-flex items-center gap-2 font-semibold text-base tracking-tight">
       <span
         className="grid place-items-center rounded-md"
         style={{ width: size, height: size, background: 'var(--vl-accent)' }}
@@ -742,12 +742,12 @@ export function LandingPage() {
                     >
                       {item.icon}
                     </div>
-                    <h3 className="text-base mb-1">{item.title}</h3>
-                    <p className="text-xs leading-relaxed" style={{ color: 'var(--vl-muted)' }}>
+                    <h3 className="text-lg font-semibold mb-1.5">{item.title}</h3>
+                    <p className="text-sm leading-relaxed" style={{ color: 'var(--vl-muted)' }}>
                       {item.desc}
                     </p>
                   </div>
-                  <div className="text-[11px] font-medium pt-3 border-t" style={{ color: 'var(--vl-muted)' }}>
+                  <div className="text-xs font-medium pt-3 border-t" style={{ color: 'var(--vl-muted)' }}>
                     {item.meta}
                   </div>
                 </div>
@@ -771,7 +771,7 @@ export function LandingPage() {
                     <h3 className="text-xl">Gratis</h3>
                     <span className="text-xl font-semibold">$0</span>
                   </div>
-                  <p className="text-xs mt-2" style={{ color: 'var(--vl-muted)' }}>
+                  <p className="text-sm leading-relaxed mt-2" style={{ color: 'var(--vl-muted)' }}>
                     Para organizar tus clases, tareas y notas personales sin límite de tiempo.
                   </p>
                   <Bullets items={[
@@ -795,7 +795,7 @@ export function LandingPage() {
                     <h3 className="text-xl">Pro</h3>
                     <span className="vl-pill accent">Más capacidad</span>
                   </div>
-                  <p className="text-xs mt-2" style={{ color: 'var(--vl-muted)' }}>
+                  <p className="text-sm leading-relaxed mt-2" style={{ color: 'var(--vl-muted)' }}>
                     Pensado para proyectos compartidos, documentos pesados y seguimiento avanzado.
                   </p>
                   <Bullets items={[
@@ -810,7 +810,7 @@ export function LandingPage() {
                 </a>
               </div>
             </div>
-            <p className="text-xs mt-4" style={{ color: 'var(--vl-muted)' }}>
+            <p className="text-sm mt-4" style={{ color: 'var(--vl-muted)' }}>
               No necesitas tarjeta de crédito para comenzar en el plan Gratis.
             </p>
           </div>
