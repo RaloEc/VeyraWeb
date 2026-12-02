@@ -10,7 +10,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', loading, children, disabled, ...props }, ref) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium rounded-md transition-all duration-180 focus:outline-none focus:ring-2 focus:ring-accent/50 disabled:opacity-50 disabled:pointer-events-none select-none active:scale-[0.98]';
+      'inline-flex items-center justify-center font-medium rounded-md transition-all duration-180 focus:outline-none focus:ring-2 focus:ring-accent/50 disabled:opacity-35 disabled:saturate-50 disabled:shadow-none disabled:pointer-events-none select-none active:scale-[0.98]';
 
     const variants = {
       primary:

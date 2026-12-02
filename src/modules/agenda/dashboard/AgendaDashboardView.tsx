@@ -61,7 +61,9 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
   const [isQuickAIModalOpen, setIsQuickAIModalOpen] = useState(false);
+  const [isQuickAIMinimized, setIsQuickAIMinimized] = useState(false);
   const [isQuickAIExpanded, setIsQuickAIExpanded] = useState(false);
+  const [isQuickModalWide, setIsQuickModalWide] = useState(false);
 
   const { sharedNotes } = useSharedNotes(currentUserId, allNotes);
 
@@ -185,49 +187,114 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
         </div>
       </main>
 
-      {/* Modals for new event & reminder */}
-      <EventModal
-        isOpen={isEventModalOpen}
-        onClose={() => setIsEventModalOpen(false)}
-        allNotes={allNotes}
-        onSave={handleSaveEvent}
-      />
-
-      <ReminderModal
-        isOpen={isReminderModalOpen}
-        onClose={() => setIsReminderModalOpen(false)}
-        events={events}
-        onSave={handleSaveReminder}
-      />
-
       <FloatingKuralyPanel
-        isOpen={isQuickAIModalOpen}
+        isOpen={isQuickAIModalOpen || isEventModalOpen || isReminderModalOpen}
+        isMinimized={isQuickAIMinimized}
         isExpanded={isQuickAIExpanded}
+        morphKey={
+          isEventModalOpen
+            ? 'event'
+            : isReminderModalOpen
+              ? 'reminder'
+              : 'assistant'
+        }
+        minimizedTitle={
+          isEventModalOpen
+            ? 'Nuevo Evento'
+            : isReminderModalOpen
+              ? 'Nuevo Recordatorio'
+              : 'Crear con Kuraly'
+        }
+        hasDraftIndicator={isEventModalOpen || isReminderModalOpen}
+        maxWidthClass={
+          isEventModalOpen || isReminderModalOpen
+            ? isQuickModalWide
+              ? 'sm:max-w-3xl'
+              : 'sm:max-w-[440px]'
+            : undefined
+        }
+        onRestore={() => setIsQuickAIMinimized(false)}
         onClose={() => {
           setIsQuickAIModalOpen(false);
+          setIsQuickAIMinimized(false);
           setIsQuickAIExpanded(false);
+          setIsEventModalOpen(false);
+          setIsReminderModalOpen(false);
+          setIsQuickModalWide(false);
         }}
       >
-        <CreateWithVeyraAssistant
-          variant="sidebar"
-          onClose={() => {
-            setIsQuickAIModalOpen(false);
-            setIsQuickAIExpanded(false);
-          }}
-          onHasProposalChange={setIsQuickAIExpanded}
-          onManualReminder={() => setIsReminderModalOpen(true)}
-          onManualEvent={() => setIsEventModalOpen(true)}
-          onManualNote={handleOpenNewNote}
-          onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
-          onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
-          onSaveNote={async (title, contentHtml) => {
-            const created = await onCreateNote(null, null, title, contentHtml);
-            if (created && typeof created === 'object' && 'id' in created && created.id) {
-              onSelectNote(created.id);
-            }
-          }}
-          autoFocus={true}
-        />
+        {isEventModalOpen ? (
+          <EventModal
+            isOpen={isEventModalOpen}
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            isMinimized={isQuickAIMinimized}
+            onClose={() => {
+              setIsEventModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+            }}
+            onCancel={() => {
+              setIsEventModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+              setIsQuickAIModalOpen(true);
+            }}
+            allNotes={allNotes}
+            onSave={handleSaveEvent}
+            placement="embedded"
+            onAdvancedChange={setIsQuickModalWide}
+          />
+        ) : isReminderModalOpen ? (
+          <ReminderModal
+            isOpen={isReminderModalOpen}
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            isMinimized={isQuickAIMinimized}
+            onClose={() => {
+              setIsReminderModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+            }}
+            onCancel={() => {
+              setIsReminderModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+              setIsQuickAIModalOpen(true);
+            }}
+            events={events}
+            onSave={handleSaveReminder}
+            placement="embedded"
+            onAdvancedChange={setIsQuickModalWide}
+          />
+        ) : (
+          <CreateWithVeyraAssistant
+            variant="sidebar"
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            onClose={() => {
+              setIsQuickAIModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickAIExpanded(false);
+            }}
+            onHasProposalChange={setIsQuickAIExpanded}
+            onManualReminder={() => {
+              setIsQuickAIMinimized(false);
+              setIsReminderModalOpen(true);
+            }}
+            onManualEvent={() => {
+              setIsQuickAIMinimized(false);
+              setIsEventModalOpen(true);
+            }}
+            onManualNote={handleOpenNewNote}
+            onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
+            onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
+            onSaveNote={async (title, contentHtml) => {
+              const created = await onCreateNote(null, null, title, contentHtml);
+              if (created && typeof created === 'object' && 'id' in created && created.id) {
+                onSelectNote(created.id);
+              }
+            }}
+            autoFocus={true}
+          />
+        )}
       </FloatingKuralyPanel>
     </div>
   );

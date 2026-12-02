@@ -64,6 +64,11 @@ export interface EventModalProps {
     attachments?: string | null;
   }) => Promise<string | undefined | void>;
   onDelete?: (id: string) => Promise<void> | void;
+  placement?: 'center' | 'floating-right' | 'embedded';
+  onAdvancedChange?: (isAdvanced: boolean) => void;
+  onCancel?: () => void;
+  onMinimize?: () => void;
+  isMinimized?: boolean;
 }
 
 const EVENT_COLORS = [
@@ -122,6 +127,11 @@ export const EventModal: React.FC<EventModalProps> = ({
   initialTimeStr,
   onSave,
   onDelete,
+  placement = 'center',
+  onAdvancedChange,
+  onCancel,
+  onMinimize,
+  isMinimized = false,
 }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -134,6 +144,10 @@ export const EventModal: React.FC<EventModalProps> = ({
 
   // Advanced options
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+
+  useEffect(() => {
+    onAdvancedChange?.(isOpen && isAdvancedOpen);
+  }, [isOpen, isAdvancedOpen, onAdvancedChange]);
   const [recurrence, setRecurrence] = useState<ExtendedRecurrence>('none');
   const [selectedDays, setSelectedDays] = useState<number[]>([1]);
   const [selectedOffsets, setSelectedOffsets] = useState<number[]>([15]); // default 15 min before
@@ -779,7 +793,7 @@ export const EventModal: React.FC<EventModalProps> = ({
             {currentColorObj.label}
           </span>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap px-1.5 py-1.5">
           {EVENT_COLORS.map((c) => {
             const isSelected = color.toLowerCase() === c.value.toLowerCase();
             return (
@@ -790,9 +804,14 @@ export const EventModal: React.FC<EventModalProps> = ({
                 onClick={() => setColor(c.value)}
                 style={{ backgroundColor: c.value }}
                 className={cn(
-                  'w-6 h-6 rounded-full transition-all cursor-pointer flex items-center justify-center border border-white/20',
+                  'w-6 h-6 rounded-full transition-all cursor-pointer flex items-center justify-center border border-white/15',
                   isSelected
-                    ? 'ring-2 ring-offset-2 ring-accent scale-110 shadow-md'
+                    ? cn(
+                        'ring-2 ring-offset-2 ring-accent scale-110 shadow-sm',
+                        placement === 'embedded'
+                          ? 'ring-offset-veyra-card'
+                          : 'ring-offset-veyra-elevated'
+                      )
                     : 'hover:scale-105 opacity-80 hover:opacity-100'
                 )}
               >
@@ -1169,9 +1188,12 @@ export const EventModal: React.FC<EventModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      onMinimize={onMinimize}
+      isMinimized={isMinimized}
       title={event ? 'Editar Evento' : 'Nuevo Evento'}
       description="Organiza tus reuniones, clases y agenda"
       maxWidth={isAdvancedOpen ? '4xl' : 'lg'}
+      placement={placement}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -1243,8 +1265,8 @@ export const EventModal: React.FC<EventModalProps> = ({
           </div>
         )}
 
-        {/* ─── FOOTER CON ACCIONES (Sticky, siempre accesible) ─── */}
-        <div className="sticky bottom-0 bg-veyra-elevated/95 backdrop-blur-xs pt-3 mt-4 border-t border-veyra-border flex items-center justify-between gap-3 z-10">
+        {/* ─── FOOTER CON ACCIONES ─── */}
+        <div className="pt-3.5 mt-4 border-t border-veyra-border/60 flex items-center justify-between gap-3">
           <div>
             {event && onDelete && !showDeleteConfirm && (
               <button
@@ -1280,7 +1302,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel ?? onClose}>
               Cancelar
             </Button>
             <Button

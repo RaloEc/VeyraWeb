@@ -59,6 +59,11 @@ export interface ReminderModalProps {
     offset_minutes?: number | null;
   }) => Promise<string | undefined | void>;
   onDelete?: (id: string) => Promise<void> | void;
+  placement?: 'center' | 'floating-right' | 'embedded';
+  onAdvancedChange?: (isAdvanced: boolean) => void;
+  onCancel?: () => void;
+  onMinimize?: () => void;
+  isMinimized?: boolean;
 }
 
 type RecurrenceType = 'none' | 'daily' | 'weekly' | 'weekdays' | 'monthly' | 'yearly';
@@ -84,6 +89,11 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   initialTimeStr,
   onSave,
   onDelete,
+  placement = 'center',
+  onAdvancedChange,
+  onCancel,
+  onMinimize,
+  isMinimized = false,
 }) => {
   const initialDefaultLevel: ReminderControlLevel = normalizeReminderControlLevel(defaultControlLevel);
 
@@ -98,6 +108,10 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
   // Advanced options state
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+
+  useEffect(() => {
+    onAdvancedChange?.(isOpen && isAdvancedOpen);
+  }, [isOpen, isAdvancedOpen, onAdvancedChange]);
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>('none');
   const [selectedDays, setSelectedDays] = useState<number[]>([1]); // Monday default for weekly
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
@@ -988,9 +1002,12 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      onMinimize={onMinimize}
+      isMinimized={isMinimized}
       title={reminder ? 'Editar Recordatorio' : 'Nuevo Recordatorio'}
       description="Sincronización en tiempo real con tu teléfono móvil"
       maxWidth={isAdvancedOpen ? '4xl' : 'lg'}
+      placement={placement}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -1064,8 +1081,8 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           </div>
         )}
 
-        {/* ─── FOOTER CON ACCIONES (Sticky, siempre accesible) ─── */}
-        <div className="sticky bottom-0 bg-veyra-elevated/95 backdrop-blur-xs pt-3 mt-4 border-t border-veyra-border flex items-center justify-between gap-3 z-10">
+        {/* ─── FOOTER CON ACCIONES ─── */}
+        <div className="pt-3.5 mt-4 border-t border-veyra-border/60 flex items-center justify-between gap-3">
           <div>
             {reminder && onDelete && !showDeleteConfirm && (
               <button
@@ -1101,7 +1118,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel ?? onClose}>
               Cancelar
             </Button>
             <Button

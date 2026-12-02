@@ -66,6 +66,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
   const [isQuickAIExpanded, setIsQuickAIExpanded] = useState(false);
   const [isQuickEventModalOpen, setIsQuickEventModalOpen] = useState(false);
   const [isQuickReminderModalOpen, setIsQuickReminderModalOpen] = useState(false);
+  const [isQuickModalWide, setIsQuickModalWide] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const {
     folders,
@@ -765,23 +766,32 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
         </div>
       </div>
 
-      <EventModal
-        isOpen={isQuickEventModalOpen}
-        onClose={() => setIsQuickEventModalOpen(false)}
-        onSave={async (payload) => await eventsHook?.createEvent(payload)}
-      />
-
-      <ReminderModal
-        isOpen={isQuickReminderModalOpen}
-        onClose={() => setIsQuickReminderModalOpen(false)}
-        events={eventsHook.events}
-        onSave={async (payload) => await remindersHook?.createReminder(payload)}
-      />
-
       <FloatingKuralyPanel
-        isOpen={isQuickAIModalOpen}
+        isOpen={isQuickAIModalOpen || isQuickEventModalOpen || isQuickReminderModalOpen}
         isMinimized={isQuickAIMinimized}
         isExpanded={isQuickAIExpanded}
+        morphKey={
+          isQuickEventModalOpen
+            ? 'event'
+            : isQuickReminderModalOpen
+              ? 'reminder'
+              : 'assistant'
+        }
+        minimizedTitle={
+          isQuickEventModalOpen
+            ? 'Nuevo Evento'
+            : isQuickReminderModalOpen
+              ? 'Nuevo Recordatorio'
+              : 'Crear con Kuraly'
+        }
+        hasDraftIndicator={isQuickEventModalOpen || isQuickReminderModalOpen}
+        maxWidthClass={
+          isQuickEventModalOpen || isQuickReminderModalOpen
+            ? isQuickModalWide
+              ? 'sm:max-w-3xl'
+              : 'sm:max-w-[440px]'
+            : undefined
+        }
         onOpen={() => {
           setIsQuickAIModalOpen(true);
           setIsQuickAIMinimized(false);
@@ -791,33 +801,85 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
           setIsQuickAIModalOpen(false);
           setIsQuickAIMinimized(false);
           setIsQuickAIExpanded(false);
+          setIsQuickEventModalOpen(false);
+          setIsQuickReminderModalOpen(false);
+          setIsQuickModalWide(false);
         }}
       >
-        <CreateWithVeyraAssistant
-          variant="sidebar"
-          onMinimize={() => setIsQuickAIMinimized(true)}
-          onClose={() => {
-            setIsQuickAIModalOpen(false);
-            setIsQuickAIMinimized(false);
-            setIsQuickAIExpanded(false);
-          }}
-          onHasProposalChange={setIsQuickAIExpanded}
-          onManualReminder={() => setIsQuickReminderModalOpen(true)}
-          onManualEvent={() => setIsQuickEventModalOpen(true)}
-          onManualNote={async () => {
-            const newNote = await createNote(null, null, 'Nota rápida');
-            if (newNote) handleSelectNote(newNote.id);
-          }}
-          onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
-          onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
-          onSaveNote={async (title, contentHtml) => {
-            const created = await createNote(null, null, title, contentHtml);
-            if (created && created.id) {
-              handleSelectNote(created.id);
-            }
-          }}
-          autoFocus={true}
-        />
+        {isQuickEventModalOpen ? (
+          <EventModal
+            isOpen={isQuickEventModalOpen}
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            isMinimized={isQuickAIMinimized}
+            onClose={() => {
+              setIsQuickEventModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+            }}
+            onCancel={() => {
+              setIsQuickEventModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+              setIsQuickAIModalOpen(true);
+            }}
+            onSave={async (payload) => await eventsHook?.createEvent(payload)}
+            placement="embedded"
+            onAdvancedChange={setIsQuickModalWide}
+          />
+        ) : isQuickReminderModalOpen ? (
+          <ReminderModal
+            isOpen={isQuickReminderModalOpen}
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            isMinimized={isQuickAIMinimized}
+            onClose={() => {
+              setIsQuickReminderModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+            }}
+            onCancel={() => {
+              setIsQuickReminderModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickModalWide(false);
+              setIsQuickAIModalOpen(true);
+            }}
+            events={eventsHook.events}
+            onSave={async (payload) => await remindersHook?.createReminder(payload)}
+            placement="embedded"
+            onAdvancedChange={setIsQuickModalWide}
+          />
+        ) : (
+          <CreateWithVeyraAssistant
+            variant="sidebar"
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            onClose={() => {
+              setIsQuickAIModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickAIExpanded(false);
+            }}
+            onHasProposalChange={setIsQuickAIExpanded}
+            onManualReminder={() => {
+              setIsQuickAIMinimized(false);
+              setIsQuickReminderModalOpen(true);
+            }}
+            onManualEvent={() => {
+              setIsQuickAIMinimized(false);
+              setIsQuickEventModalOpen(true);
+            }}
+            onManualNote={async () => {
+              const newNote = await createNote(null, null, 'Nota rápida');
+              if (newNote) handleSelectNote(newNote.id);
+            }}
+            onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
+            onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
+            onSaveNote={async (title, contentHtml) => {
+              const created = await createNote(null, null, title, contentHtml);
+              if (created && created.id) {
+                handleSelectNote(created.id);
+              }
+            }}
+            autoFocus={true}
+          />
+        )}
       </FloatingKuralyPanel>
 
       <GlobalSearchModal

@@ -2834,6 +2834,24 @@ html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.sel
   will-change: transform, opacity;
 }
 
+@keyframes kuraly-content-morph {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.975);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-kuraly-content-morph {
+  animation: kuraly-content-morph 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
 @keyframes veyra-ribbon-in-right {
   0% {
     opacity: 0;

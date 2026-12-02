@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Sparkles, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -6,6 +6,11 @@ export interface FloatingKuralyPanelProps {
   isOpen: boolean;
   isMinimized?: boolean;
   isExpanded: boolean;
+  morphKey?: string;
+  maxWidthClass?: string;
+  hideTrigger?: boolean;
+  minimizedTitle?: string;
+  hasDraftIndicator?: boolean;
   onOpen?: () => void;
   onRestore?: () => void;
   onClose: () => void;
@@ -20,6 +25,11 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
   isOpen,
   isMinimized = false,
   isExpanded,
+  morphKey,
+  maxWidthClass,
+  hideTrigger = false,
+  minimizedTitle,
+  hasDraftIndicator = false,
   onOpen,
   onRestore,
   onClose,
@@ -30,9 +40,22 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
   const [isMinimizing, setIsMinimizing] = useState(false);
   const [isPanelHidden, setIsPanelHidden] = useState(isMinimized);
 
+  const asideRef = useRef<HTMLElement | null>(null);
+  const lastHeightRef = useRef<number>(0);
+  const prevMorphKeyRef = useRef<string | undefined>(morphKey);
+  const isHeightAnimatingRef = useRef(false);
+  const heightTimerRef = useRef<number | null>(null);
+
   const closeTimerRef = useRef<number | null>(null);
   const minimizeTimerRef = useRef<number | null>(null);
   const prevMinimizedRef = useRef(isMinimized);
+
+  const clearHeightTimer = () => {
+    if (heightTimerRef.current !== null) {
+      window.clearTimeout(heightTimerRef.current);
+      heightTimerRef.current = null;
+    }
+  };
 
   const clearCloseTimer = () => {
     if (closeTimerRef.current !== null) {
@@ -96,8 +119,64 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
     return clearMinimizeTimer;
   }, [isMinimized, isOpen]);
 
+  useEffect(() => {
+    const el = asideRef.current;
+    if (!el || !isMounted || isPanelHidden || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver((entries) => {
+      if (isHeightAnimatingRef.current) return;
+      const entry = entries[0];
+      if (entry && entry.borderBoxSize?.length) {
+        lastHeightRef.current = entry.borderBoxSize[0].blockSize;
+      } else {
+        lastHeightRef.current = el.getBoundingClientRect().height;
+      }
+    });
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isMounted, isPanelHidden]);
+
+  useLayoutEffect(() => {
+    const prevKey = prevMorphKeyRef.current;
+    prevMorphKeyRef.current = morphKey;
+
+    if (!morphKey || prevKey === morphKey || !isMounted || isPanelHidden) return;
+
+    const el = asideRef.current;
+    const prevHeight = lastHeightRef.current;
+    if (!el || prevHeight <= 0) return;
+
+    clearHeightTimer();
+    isHeightAnimatingRef.current = true;
+
+    el.style.transition = 'none';
+    el.style.height = 'auto';
+    const targetHeight = Math.min(el.getBoundingClientRect().height, window.innerHeight - 32);
+
+    el.style.height = `${prevHeight}px`;
+    el.style.overflow = 'hidden';
+    void el.offsetHeight;
+
+    el.style.transition =
+      'height 320ms cubic-bezier(0.22, 1, 0.36, 1), max-width 320ms cubic-bezier(0.22, 1, 0.36, 1)';
+    el.style.height = `${targetHeight}px`;
+
+    const finish = () => {
+      clearHeightTimer();
+      isHeightAnimatingRef.current = false;
+      el.style.height = '';
+      el.style.overflow = '';
+      el.style.transition = '';
+      lastHeightRef.current = el.getBoundingClientRect().height;
+    };
+
+    heightTimerRef.current = window.setTimeout(finish, 340);
+    return clearHeightTimer;
+  }, [morphKey, isMounted, isPanelHidden]);
+
   if (!isMounted) {
-    if (!onOpen) return null;
+    if (!onOpen || hideTrigger) return null;
 
     return (
       <button
@@ -119,6 +198,7 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
   return (
     <>
       <aside
+        ref={asideRef}
         aria-label="Crear con Kuraly"
         onAnimationEnd={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -135,13 +215,21 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
           }
         }}
         className={cn(
-          'fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-full max-h-[calc(100vh-2rem)] origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-4 flex flex-col transition-[max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-          isExpanded ? 'sm:max-w-[560px]' : 'sm:max-w-[440px]',
+          'fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-4 flex flex-col transition-[max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          maxWidthClass || (isExpanded ? 'sm:max-w-[560px]' : 'sm:max-w-[440px]'),
           isExitingPanel ? 'animate-kuraly-float-out' : 'animate-kuraly-float-in',
           isPanelHidden && 'hidden'
         )}
       >
-        {children}
+        <div
+          key={morphKey || 'default'}
+          className={cn(
+            'flex flex-col flex-1 min-h-0',
+            morphKey && 'animate-kuraly-content-morph'
+          )}
+        >
+          {children}
+        </div>
       </aside>
 
       {showMinimizedBar && (
@@ -161,15 +249,15 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
           <button
             type="button"
             onClick={onRestore}
-            title="Restaurar Crear con Kuraly"
+            title={`Restaurar ${minimizedTitle || 'Crear con Kuraly'}`}
             className="flex items-center gap-2 text-xs font-semibold text-veyra-text hover:text-accent transition-colors cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span>Crear con Kuraly</span>
-            {isExpanded && (
+            <span>{minimizedTitle || 'Crear con Kuraly'}</span>
+            {(isExpanded || hasDraftIndicator) && (
               <span
                 className="w-2 h-2 rounded-full bg-accent animate-pulse"
-                title="Propuesta lista"
+                title={hasDraftIndicator ? 'Borrador guardado' : 'Propuesta lista'}
               />
             )}
           </button>
