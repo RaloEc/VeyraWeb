@@ -90,7 +90,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile: _profile, o
     if (typeof window === 'undefined') return false;
     // En móviles (< 768px), iniciar con el sidebar cerrado para dar protagonismo al contenido
     if (window.innerWidth < 768) return false;
-    const stored = localStorage.getItem('veyra_sidebar_open');
+    const stored = localStorage.getItem('kuraly_sidebar_open') ?? localStorage.getItem('veyra_sidebar_open');
     return stored !== null ? stored === 'true' : false; // Plegada por defecto en desktop
   });
 
@@ -149,7 +149,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ user, profile: _profile, o
     setIsSidebarOpen((prev) => {
       const next = !prev;
       if (typeof window !== 'undefined') {
-        localStorage.setItem('veyra_sidebar_open', String(next));
+        localStorage.setItem('kuraly_sidebar_open', String(next));
       }
       return next;
     });

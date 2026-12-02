@@ -32,7 +32,11 @@ import * as Y from 'yjs';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import { EditorBubbleMenu } from './EditorBubbleMenu';
 import { EditorImageBubbleMenu } from './EditorImageBubbleMenu';
-import { EditorTableBubbleMenu } from './EditorTableBubbleMenu';
+import { TableFormulaBar } from './EditorTableRibbon';
+import {
+  tableFormulaPluginKey,
+  type TableFormulaPluginState,
+} from './extensions/TableFormulaPlugin';
 import { EditorSlashMenu } from './EditorSlashMenu';
 import { AIPrompt } from './extensions/AIPromptNode';
 import { EditorListNumberTooltip } from './components/EditorListNumberTooltip';
@@ -255,11 +259,16 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     // 3. Prioridad: Caché local individual por ID de nota, o preferencia por defecto del usuario
     if (typeof window !== 'undefined') {
       try {
-        const perNote = localStorage.getItem(`veyra_note_page_format_${note.id}`);
+        const perNote =
+          localStorage.getItem(`kuraly_note_page_format_${note.id}`) ??
+          localStorage.getItem(`veyra_note_page_format_${note.id}`);
         if (perNote === 'a4' || perNote === 'infinite') {
           return perNote;
         }
-        return (localStorage.getItem('veyra_note_page_format') as 'infinite' | 'a4') || 'infinite';
+        return (
+          ((localStorage.getItem('kuraly_note_page_format') ??
+            localStorage.getItem('veyra_note_page_format')) as 'infinite' | 'a4') || 'infinite'
+        );
       } catch {
         return 'infinite';
       }
@@ -360,6 +369,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const [activeHeaderFooterSlot, setActiveHeaderFooterSlot] = useState<'left' | 'center' | 'right'>(
     'left'
   );
+  const [isInsideTable, setIsInsideTable] = useState(false);
+  const [tableFormulaState, setTableFormulaState] = useState<TableFormulaPluginState | null>(null);
+  const formulaBarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     a4HeaderFooterConfigRef.current = a4HeaderFooterConfig;
@@ -796,7 +808,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     } catch { }
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(`veyra_note_page_format_${note.id}`, next);
+        localStorage.setItem(`kuraly_note_page_format_${note.id}`, next);
       } catch { }
     }
     triggerAutoSaveRef.current?.();
@@ -1562,7 +1574,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         pageFormatRef.current = remoteFormat;
         if (typeof window !== 'undefined') {
           try {
-            localStorage.setItem(`veyra_note_page_format_${note.id}`, remoteFormat);
+            localStorage.setItem(`kuraly_note_page_format_${note.id}`, remoteFormat);
           } catch { }
         }
       }
@@ -1915,6 +1927,38 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     },
     [note.id, activePageId, fragmentName, awareness]
   );
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) {
+      setIsInsideTable(false);
+      setTableFormulaState(null);
+      return;
+    }
+
+    const syncTableContext = () => {
+      if (editor.isDestroyed) return;
+      const fState = tableFormulaPluginKey.getState(editor.state) ?? null;
+      setTableFormulaState(fState);
+
+      const nextInsideTable =
+        editor.isActive('table') ||
+        fState?.activeTablePos !== null ||
+        Boolean(fState?.editing);
+
+      setIsInsideTable(nextInsideTable);
+    };
+
+    syncTableContext();
+    editor.on('transaction', syncTableContext);
+    editor.on('focus', syncTableContext);
+    editor.on('blur', syncTableContext);
+
+    return () => {
+      editor.off('transaction', syncTableContext);
+      editor.off('focus', syncTableContext);
+      editor.off('blur', syncTableContext);
+    };
+  }, [editor]);
 
   // Keep editorRef in sync and log instance verification once editor is ready
   useEffect(() => {
@@ -2974,8 +3018,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             <button
               type="button"
               onClick={onOpenGlobalSearch}
-              title="Buscar en Veyra (Ctrl+K)"
-              aria-label="Buscar en Veyra (Ctrl+K)"
+              title="Buscar en Kuraly (Ctrl+K)"
+              aria-label="Buscar en Kuraly (Ctrl+K)"
               className="h-7 px-2 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
             >
               <Search className="w-3.5 h-3.5 text-accent shrink-0" />
@@ -3362,7 +3406,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
           'shrink-0 overflow-hidden transition-[max-height,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
           isFocusMode && !(pageFormat === 'a4' && activeHeaderFooterZone !== null)
             ? 'max-h-0 opacity-0 pointer-events-none'
-            : 'max-h-40 opacity-100',
+            : 'max-h-56 opacity-100',
           animPhase === 'closing'
             ? 'veyra-note-chrome-closing'
             : entryMode === 'open'
@@ -3412,20 +3456,47 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             onClose={() => setActiveHeaderFooterZone(null)}
           />
         ) : (
-          <EditorToolbar
-            editor={editor}
-            onUploadImage={handleUploadImage}
-            onAttachFromDrive={userRole !== 'viewer' ? handleAttachFromDrive : undefined}
-            isAttachingDrive={isAttachingDrive}
-            onOpenTemplates={() => setIsTemplatesModalOpen(true)}
-            showFormattingMarks={showFormattingMarks}
-            onToggleFormattingMarks={handleToggleFormattingMarks}
-            isFocusMode={isFocusMode}
-            onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
-            onOpenInNoteSearch={() => setIsFindReplaceOpen((prev) => !prev)}
-            isInNoteSearchOpen={isFindReplaceOpen}
-            onExportPdf={handleOpenExportPdf}
-          />
+          <>
+            <EditorToolbar
+              editor={editor}
+              onUploadImage={handleUploadImage}
+              onAttachFromDrive={userRole !== 'viewer' ? handleAttachFromDrive : undefined}
+              isAttachingDrive={isAttachingDrive}
+              onOpenTemplates={() => setIsTemplatesModalOpen(true)}
+              showFormattingMarks={showFormattingMarks}
+              onToggleFormattingMarks={handleToggleFormattingMarks}
+              isFocusMode={isFocusMode}
+              onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
+              onOpenInNoteSearch={() => setIsFindReplaceOpen((prev) => !prev)}
+              isInNoteSearchOpen={isFindReplaceOpen}
+              onExportPdf={handleOpenExportPdf}
+              isInsideTable={isInsideTable}
+              onSaveTableAsTemplate={handleOpenSaveTemplate}
+              onFocusFormulaBar={() => {
+                requestAnimationFrame(() => {
+                  const inputEl = formulaBarInputRef.current;
+                  if (inputEl) {
+                    inputEl.focus();
+                    const len = inputEl.value.length;
+                    inputEl.setSelectionRange(len, len);
+                  }
+                });
+              }}
+            />
+
+            <div
+              className={cn(
+                'overflow-hidden transition-[max-height,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                isInsideTable ? 'max-h-10 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+              )}
+            >
+              <TableFormulaBar
+                editor={editor}
+                formulaState={tableFormulaState}
+                inputRef={formulaBarInputRef}
+              />
+            </div>
+          </>
         )}
       </div>
 
@@ -3842,7 +3913,6 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                           currentUserId={currentUserIdRef.current}
                           noteId={note.id}
                         />
-                        <EditorTableBubbleMenu editor={editor} onSaveTableAsTemplate={handleOpenSaveTemplate} />
                         <EditorSlashMenu editor={editor} onOpenTemplates={() => setIsTemplatesModalOpen(true)} />
                         <EditorListNumberTooltip editor={editor} />
                       </div>
@@ -4184,11 +4254,15 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     let cachedFormat: 'infinite' | 'a4' = 'infinite';
     if (typeof window !== 'undefined') {
       try {
-        const perNote = localStorage.getItem(`veyra_note_page_format_${note.id}`);
+        const perNote =
+          localStorage.getItem(`kuraly_note_page_format_${note.id}`) ??
+          localStorage.getItem(`veyra_note_page_format_${note.id}`);
         if (perNote === 'a4' || perNote === 'infinite') {
           cachedFormat = perNote;
         } else {
-          const defFmt = localStorage.getItem('veyra_notes_default_page_format');
+          const defFmt =
+            localStorage.getItem('kuraly_notes_default_page_format') ??
+            localStorage.getItem('veyra_notes_default_page_format');
           if (defFmt === 'a4' || defFmt === 'infinite') cachedFormat = defFmt;
         }
       } catch {
@@ -4226,7 +4300,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
               <button
                 type="button"
                 onClick={onOpenGlobalSearch}
-                title="Buscar en Veyra (Ctrl+K)"
+                title="Buscar en Kuraly (Ctrl+K)"
                 className="h-7 px-2 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Search className="w-3.5 h-3.5 text-accent shrink-0" />

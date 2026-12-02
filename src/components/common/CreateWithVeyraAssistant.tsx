@@ -256,7 +256,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
         setExpandedEntryId(entries.length === 1 ? entries[0].id : null);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Error al procesar con Veyra IA.');
+      setErrorMsg(err?.message || 'Error al procesar con Kuraly IA.');
     } finally {
       setIsLoading(false);
     }
@@ -636,7 +636,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       }
 
       if (savedCount > 1) {
-        toast.success(`${savedCount} elementos creados con Veyra`);
+        toast.success(`${savedCount} elementos creados con Kuraly`);
       } else {
         const only = selectedEntries[0].item;
         const label =
@@ -672,7 +672,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-accent" />
-          <h3 className="text-sm font-bold tracking-tight">Crear con Veyra</h3>
+          <h3 className="font-display text-sm font-bold tracking-[-0.02em]">Crear con Kuraly</h3>
         </div>
         <div className="flex items-center gap-1.5">
           {onMinimize && (
@@ -681,7 +681,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
               onClick={onMinimize}
               title="Minimizar"
               aria-label="Minimizar"
-              className="w-8 h-8 rounded-full bg-veyra-elevated hover:bg-veyra-border/70 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+              className={cn(
+                'bg-veyra-elevated hover:bg-veyra-border/70 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer',
+                variant === 'sidebar' ? 'w-7 h-7 rounded-lg' : 'w-8 h-8 rounded-full'
+              )}
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -690,7 +693,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="w-8 h-8 rounded-full bg-veyra-elevated hover:bg-veyra-border/70 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+            className={cn(
+              'bg-veyra-elevated hover:bg-veyra-border/70 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer',
+              variant === 'sidebar' ? 'w-7 h-7 rounded-lg' : 'w-8 h-8 rounded-full'
+            )}
           >
             <X className="w-4 h-4" />
           </button>
@@ -703,7 +709,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           e.preventDefault();
           runAI();
         }}
-        className="rounded-full bg-veyra-canvas/80 border border-veyra-border p-1.5 pl-4 flex items-center gap-1.5 focus-within:border-accent/60 transition-colors"
+        className={cn(
+          'bg-veyra-canvas/80 border border-veyra-border p-1.5 flex items-center gap-1.5 focus-within:border-accent/60 transition-colors',
+          variant === 'sidebar' ? 'rounded-xl pl-3' : 'rounded-full pl-4'
+        )}
       >
         <input
           type="text"
@@ -729,7 +738,8 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           disabled={isLoading}
           title="Adjuntar imagen"
           className={cn(
-            'w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0',
+            'flex items-center justify-center transition-colors cursor-pointer shrink-0',
+            variant === 'sidebar' ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-full',
             attachedFile
               ? 'bg-accent/20 text-accent'
               : 'bg-veyra-elevated text-veyra-muted hover:text-veyra-text'
@@ -742,8 +752,11 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           <button
             type="submit"
             disabled={isLoading}
-            title="Procesar con Veyra"
-            className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0 disabled:opacity-50"
+            title="Procesar con Kuraly"
+            className={cn(
+              'bg-accent text-white flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0 disabled:opacity-50',
+              variant === 'sidebar' ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-full'
+            )}
           >
             {isLoading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -758,7 +771,8 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
             disabled={isLoading}
             title={isRecording ? 'Detener grabación' : 'Dictar por voz'}
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0',
+              'flex items-center justify-center transition-all cursor-pointer shrink-0',
+              variant === 'sidebar' ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-full',
               isRecording
                 ? 'bg-rose-500 text-white animate-pulse'
                 : 'bg-accent text-white hover:opacity-90'
@@ -816,8 +830,8 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       {proposalEntries.length > 0 && (
         <div
           className={cn(
-            'p-3 rounded-2xl bg-veyra-elevated/90 border border-accent/40 space-y-2.5 animate-veyra-proposal-reveal',
-            variant === 'sidebar' && 'flex-1 min-h-0 flex flex-col'
+            'p-3 bg-veyra-elevated/90 border border-accent/40 space-y-2.5 animate-veyra-proposal-reveal',
+            variant === 'sidebar' ? 'rounded-xl flex-1 min-h-0 flex flex-col' : 'rounded-2xl'
           )}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1531,7 +1545,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
                 setProposalEntries([]);
                 setExpandedEntryId(null);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-medium text-veyra-muted hover:text-veyra-text cursor-pointer transition-colors"
+              className={cn(
+                'px-3 py-1.5 text-xs font-medium text-veyra-muted hover:text-veyra-text cursor-pointer transition-colors',
+                variant === 'sidebar' ? 'rounded-lg' : 'rounded-full'
+              )}
             >
               Cancelar
             </button>
@@ -1539,7 +1556,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
               type="button"
               disabled={isConfirming || selectedEntries.length === 0}
               onClick={handleConfirmProposal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50 transition-opacity"
+              className={cn(
+                'flex items-center gap-1.5 px-3.5 py-1.5 bg-accent text-white text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50 transition-opacity',
+                variant === 'sidebar' ? 'rounded-lg' : 'rounded-full'
+              )}
             >
               {isConfirming ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1564,7 +1584,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
             onClose();
             onManualReminder();
           }}
-          className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full bg-veyra-elevated/80 hover:bg-veyra-elevated border border-veyra-border text-xs font-semibold text-veyra-text cursor-pointer transition-colors"
+          className={cn(
+            'flex items-center justify-center gap-1.5 py-2.5 px-2 bg-veyra-elevated/80 hover:bg-veyra-elevated border border-veyra-border text-xs font-semibold text-veyra-text cursor-pointer transition-colors',
+            variant === 'sidebar' ? 'rounded-lg' : 'rounded-full'
+          )}
         >
           <Clock className="w-3.5 h-3.5 text-rose-400 shrink-0" />
           <span className="truncate">Recordatorio</span>
@@ -1576,7 +1599,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
             onClose();
             onManualEvent();
           }}
-          className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full bg-veyra-elevated/80 hover:bg-veyra-elevated border border-veyra-border text-xs font-semibold text-veyra-text cursor-pointer transition-colors"
+          className={cn(
+            'flex items-center justify-center gap-1.5 py-2.5 px-2 bg-veyra-elevated/80 hover:bg-veyra-elevated border border-veyra-border text-xs font-semibold text-veyra-text cursor-pointer transition-colors',
+            variant === 'sidebar' ? 'rounded-lg' : 'rounded-full'
+          )}
         >
           <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
           <span className="truncate">Evento</span>
@@ -1588,7 +1614,10 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
             onClose();
             onManualNote();
           }}
-          className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full bg-veyra-elevated/80 hover:bg-veyra-elevated border border-veyra-border text-xs font-semibold text-veyra-text cursor-pointer transition-colors"
+          className={cn(
+            'flex items-center justify-center gap-1.5 py-2.5 px-2 bg-veyra-elevated/80 hover:bg-veyra-elevated border border-veyra-border text-xs font-semibold text-veyra-text cursor-pointer transition-colors',
+            variant === 'sidebar' ? 'rounded-lg' : 'rounded-full'
+          )}
         >
           <Notebook className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="truncate">Nota</span>

@@ -259,14 +259,12 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
     >
       {!isEditing ? (
         <div
-          onClick={handleOpenEdit}
           className={cn(
-            'p-3 sm:p-4 rounded-xl border border-transparent cursor-pointer transition-colors relative flex items-center justify-center min-h-[48px] overflow-x-auto scrollbar-thin',
+            'p-3 sm:p-4 rounded-xl border border-transparent transition-colors relative flex items-center justify-center min-h-[48px] overflow-x-auto scrollbar-thin',
             effectiveDark
               ? 'hover:border-white/10 hover:bg-white/[0.02]'
               : 'hover:border-black/10 hover:bg-black/[0.02]'
           )}
-          title="Clic para editar fórmula matemática"
         >
           {/* Contenido renderizado con KaTeX */}
           <div
@@ -278,11 +276,12 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
             dangerouslySetInnerHTML={{ __html: renderedContent.html }}
           />
 
-          {/* Barra de herramientas flotante al hacer hover */}
+          {/* Barra de herramientas flotante al hacer hover o seleccionar */}
           <div
             className={cn(
-              'absolute top-2 right-2 opacity-0 group-hover/mathblock:opacity-100 transition-opacity flex items-center gap-1 border shadow-md rounded-lg p-0.5 text-xs select-none',
-              effectiveDark
+              'absolute top-2 right-2 transition-opacity flex items-center gap-1 border shadow-md rounded-lg p-0.5 text-xs select-none',
+              selected ? 'opacity-100' : 'opacity-0 group-hover/mathblock:opacity-100',
+              isDark
                 ? 'bg-[#18181B] border-zinc-800'
                 : 'bg-white border-slate-200'
             )}
@@ -291,7 +290,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
             <div
               className={cn(
                 'flex items-center gap-0.5 border-r pr-1 mr-0.5',
-                effectiveDark ? 'border-zinc-800' : 'border-slate-200'
+                isDark ? 'border-zinc-800' : 'border-slate-200'
               )}
             >
               {MATH_SIZES.map((s) => (
@@ -307,8 +306,8 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                   className={cn(
                     'w-5 h-5 flex items-center justify-center text-[10px] font-semibold rounded transition-colors',
                     currentSize === s.key
-                      ? 'bg-accent text-white shadow-xs'
-                      : effectiveDark
+                      ? cn('bg-accent shadow-xs', isDark ? 'text-black' : 'text-white')
+                      : isDark
                         ? 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                         : 'text-slate-500 hover:text-slate-800 hover:bg-black/5'
                   )}
@@ -325,7 +324,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
               title="Editar fórmula"
               className={cn(
                 'p-1.5 rounded hover:text-accent transition-colors',
-                effectiveDark ? 'hover:bg-white/5 text-zinc-300' : 'hover:bg-black/5 text-slate-600'
+                isDark ? 'hover:bg-white/5 text-zinc-300' : 'hover:bg-black/5 text-slate-600'
               )}
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -337,7 +336,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
               title="Copiar código LaTeX"
               className={cn(
                 'p-1.5 rounded hover:text-accent transition-colors',
-                effectiveDark ? 'hover:bg-white/5 text-zinc-300' : 'hover:bg-black/5 text-slate-600'
+                isDark ? 'hover:bg-white/5 text-zinc-300' : 'hover:bg-black/5 text-slate-600'
               )}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -352,7 +351,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
               title="Eliminar fórmula"
               className={cn(
                 'p-1.5 rounded hover:text-red-500 transition-colors',
-                effectiveDark ? 'hover:bg-red-950/30 text-zinc-300' : 'hover:bg-red-50 text-slate-600'
+                isDark ? 'hover:bg-red-950/30 text-zinc-300' : 'hover:bg-red-50 text-slate-600'
               )}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -365,7 +364,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
           onClick={(e) => e.stopPropagation()}
           className={cn(
             'p-3.5 rounded-xl border shadow-xl text-xs space-y-3',
-            effectiveDark
+            isDark
               ? 'bg-[#18181B] border-zinc-800 text-zinc-200'
               : 'bg-white border-slate-200 text-slate-800'
           )}
@@ -373,13 +372,13 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
           <div
             className={cn(
               'flex items-center justify-between border-b pb-2',
-              effectiveDark ? 'border-zinc-800' : 'border-slate-100'
+              isDark ? 'border-zinc-800' : 'border-slate-100'
             )}
           >
             <span
               className={cn(
                 'font-semibold flex items-center gap-1.5',
-                effectiveDark ? 'text-zinc-200' : 'text-slate-800'
+                isDark ? 'text-zinc-200' : 'text-slate-800'
               )}
             >
               <Sparkles className="w-3.5 h-3.5 text-accent" />
@@ -390,7 +389,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
               <div
                 className={cn(
                   'flex items-center gap-0.5 p-0.5 rounded-md',
-                  effectiveDark ? 'bg-zinc-800' : 'bg-slate-100'
+                  isDark ? 'bg-zinc-800' : 'bg-slate-100'
                 )}
               >
                 {MATH_SIZES.map((s) => (
@@ -403,8 +402,8 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                     className={cn(
                       'px-1.5 py-0.5 text-[10px] font-semibold rounded transition-colors',
                       currentSize === s.key
-                        ? 'bg-accent text-white shadow-xs'
-                        : effectiveDark
+                        ? cn('bg-accent shadow-xs', isDark ? 'text-black' : 'text-white')
+                        : isDark
                           ? 'text-zinc-400 hover:text-zinc-200'
                           : 'text-slate-500 hover:text-slate-800'
                     )}
@@ -413,7 +412,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                   </button>
                 ))}
               </div>
-              <span className={cn('text-[10px] hidden sm:inline', effectiveDark ? 'text-zinc-500' : 'text-slate-400')}>
+              <span className={cn('text-[10px] hidden sm:inline', isDark ? 'text-zinc-400' : 'text-slate-500')}>
                 Ctrl + Enter para guardar
               </span>
             </div>
@@ -423,7 +422,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
           <div
             className={cn(
               'p-3 rounded-lg border min-h-[50px] flex items-center justify-center overflow-x-auto transition-[font-size] duration-150',
-              effectiveDark
+              isDark
                 ? 'bg-zinc-900/70 border-zinc-800/80 text-[#EDEDEF]'
                 : 'bg-slate-50 border-slate-200 text-slate-900'
             )}
@@ -438,7 +437,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
             <div
               className={cn(
                 'flex items-center gap-1 border-b pb-1.5 overflow-x-auto scrollbar-thin',
-                effectiveDark ? 'border-zinc-800' : 'border-slate-100'
+                isDark ? 'border-zinc-800' : 'border-slate-100'
               )}
             >
               {MATH_OPERATOR_CATEGORIES.map((cat) => (
@@ -451,7 +450,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                     'px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors shrink-0 cursor-pointer',
                     activeCategory === cat.id
                       ? 'bg-accent/15 text-accent font-semibold'
-                      : effectiveDark
+                      : isDark
                         ? 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   )}
@@ -467,7 +466,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                   'px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors shrink-0 cursor-pointer',
                   activeCategory === 'all'
                     ? 'bg-accent/15 text-accent font-semibold'
-                    : effectiveDark
+                    : isDark
                       ? 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 )}
@@ -480,7 +479,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
             <div
               className={cn(
                 'flex flex-wrap items-center gap-1 max-h-[88px] overflow-y-auto p-1 rounded-lg border scrollbar-thin',
-                effectiveDark
+                isDark
                   ? 'bg-zinc-900/60 border-zinc-800/80'
                   : 'bg-slate-50/70 border-slate-100'
               )}
@@ -494,7 +493,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                   title={op.title}
                   className={cn(
                     'min-w-[28px] h-7 px-2 flex items-center justify-center rounded border hover:border-accent/50 hover:bg-accent/10 hover:text-accent text-xs font-serif transition-colors shadow-2xs cursor-pointer shrink-0',
-                    effectiveDark
+                    isDark
                       ? 'bg-zinc-800 border-zinc-700/80 text-zinc-200'
                       : 'bg-white border-slate-200 text-slate-700'
                   )}
@@ -522,8 +521,8 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
             placeholder="Ejemplo: \\frac{Q_1 - Q_0}{Q_0} \\times 100"
             rows={3}
             className={cn(
-              'w-full p-2.5 rounded-lg border focus:outline-none focus:border-accent font-mono text-xs resize-y',
-              effectiveDark
+              'veyra-math-editor-textarea w-full p-2.5 rounded-lg border focus:outline-none focus:border-accent font-mono text-xs resize-y',
+              isDark
                 ? 'bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-500'
                 : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400'
             )}
@@ -536,7 +535,7 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
               onClick={deleteNode}
               className={cn(
                 'px-2.5 py-1.5 rounded-lg text-red-500 font-medium transition-colors cursor-pointer flex items-center gap-1',
-                effectiveDark ? 'hover:bg-red-950/30' : 'hover:bg-red-50'
+                isDark ? 'hover:bg-red-950/30' : 'hover:bg-red-50'
               )}
             >
               <Trash2 className="w-3 h-3" />
@@ -549,8 +548,8 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
                 onClick={handleCancel}
                 className={cn(
                   'px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer flex items-center gap-1',
-                  effectiveDark
-                    ? 'text-zinc-400 hover:bg-zinc-800'
+                  isDark
+                    ? 'text-zinc-300 hover:bg-zinc-800'
                     : 'text-slate-600 hover:bg-slate-100'
                 )}
               >
@@ -560,7 +559,10 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
               <button
                 type="button"
                 onClick={handleSave}
-                className="px-3.5 py-1.5 rounded-lg bg-accent text-white font-medium hover:bg-accent/90 transition-colors cursor-pointer shadow-sm flex items-center gap-1"
+                className={cn(
+                  'px-3.5 py-1.5 rounded-lg bg-accent font-semibold hover:bg-accent/90 transition-colors cursor-pointer shadow-sm flex items-center gap-1',
+                  isDark ? 'text-black' : 'text-white'
+                )}
               >
                 <Check className="w-3 h-3 stroke-[3]" />
                 <span>Listo</span>

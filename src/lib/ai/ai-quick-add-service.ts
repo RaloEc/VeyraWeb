@@ -54,7 +54,7 @@ function buildSystemPrompt(): string {
   const weekday = now.toLocaleDateString('es-ES', { weekday: 'long' });
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-  return `Eres el asistente inteligente de creación rápida "Crear con Veyra" en una app de productividad con Recordatorios, Eventos y Notas.
+  return `Eres el asistente inteligente de creación rápida "Crear con Kuraly" en una app de productividad con Recordatorios, Eventos y Notas.
 Contexto temporal actual del usuario:
 - Fecha hoy: ${y}-${m}-${d} (${weekday})
 - Hora actual: ${hh}:${mm}
@@ -249,7 +249,7 @@ export async function parseQuickAddWithAI(params: {
   } catch (err: any) {
     clearTimeout(timeoutId);
     if (err?.name === 'AbortError') {
-      throw new Error('Tiempo de espera agotado al conectar con Veyra IA.');
+      throw new Error('Tiempo de espera agotado al conectar con Kuraly IA.');
     }
     throw err;
   }

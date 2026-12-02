@@ -953,12 +953,12 @@ export const EventModal: React.FC<EventModalProps> = ({
 
       <div className="h-px bg-veyra-border/60" />
 
-      {/* 5.3 VINCULAR NOTA DE VEYRA NOTES */}
+      {/* 5.3 VINCULAR NOTA DE KURALY NOTES */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <label className="text-xs font-medium text-veyra-muted flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-accent" />
-            <span>Vincular Nota de Veyra</span>
+            <span>Vincular Nota de Kuraly</span>
           </label>
           {linkedNoteId && (
             <button

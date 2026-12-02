@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import { Copy, Check, Trash2, ChevronDown, Search, WrapText } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,7 +32,13 @@ export const CodeBlockNodeView: React.FC<NodeViewProps> = ({
   const [copied, setCopied] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const [langSearch, setLangSearch] = useState('');
+  const [menuPosition, setMenuPosition] = useState<{
+    top: number;
+    left: number;
+    openUpward: boolean;
+  } | null>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
+  const portalMenuRef = useRef<HTMLDivElement>(null);
 
   const currentLangValue = node.attrs.language || 'auto';
   const currentLangObj = LANGUAGES.find((l) => l.value === currentLangValue) || LANGUAGES[0];
@@ -42,20 +49,46 @@ export const CodeBlockNodeView: React.FC<NodeViewProps> = ({
     setIsWrapped(Boolean(node.attrs.wrap));
   }, [node.attrs.wrap]);
 
-  // Cerrar el menú al hacer clic fuera
+  const updateMenuPosition = useCallback(() => {
+    if (!langMenuRef.current) return;
+    const rect = langMenuRef.current.getBoundingClientRect();
+    const estimatedHeight = 250;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+
+    setMenuPosition({
+      top: openUpward ? rect.top - 4 : rect.bottom + 4,
+      left: Math.min(rect.left, window.innerWidth - 188),
+      openUpward,
+    });
+  }, []);
+
+  // Cerrar el menú al hacer clic fuera y mantener posición sincronizada
   useEffect(() => {
     if (!isLangMenuOpen) return;
+    updateMenuPosition();
+
     const handleClickOutside = (e: MouseEvent) => {
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const clickedInsideTrigger = langMenuRef.current?.contains(target);
+      const clickedInsidePortal = portalMenuRef.current?.contains(target);
+      if (!clickedInsideTrigger && !clickedInsidePortal) {
         setIsLangMenuOpen(false);
         setLangSearch('');
       }
     };
+
+    const handleReposition = () => updateMenuPosition();
+
     document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('resize', handleReposition);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
     };
-  }, [isLangMenuOpen]);
+  }, [isLangMenuOpen, updateMenuPosition]);
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -101,7 +134,7 @@ export const CodeBlockNodeView: React.FC<NodeViewProps> = ({
       {/* Barra superior minimalista */}
       <div
         contentEditable={false}
-        className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100 dark:border-white/[0.05] bg-slate-50/50 dark:bg-white/[0.015] select-none text-xs"
+        className="veyra-code-block-header flex items-center justify-between px-3 py-1.5 border-b border-slate-100 dark:border-white/[0.05] bg-slate-50/50 dark:bg-white/[0.015] select-none text-xs"
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
@@ -129,65 +162,76 @@ export const CodeBlockNodeView: React.FC<NodeViewProps> = ({
             />
           </button>
 
-          {/* Menú flotante de lenguajes */}
-          {isLangMenuOpen && (
-            <div
-              className="absolute top-full left-0 mt-1 w-44 max-h-60 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200/90 dark:border-zinc-800 shadow-lg z-50 overflow-hidden flex flex-col py-1 text-xs text-slate-800 dark:text-zinc-200 animate-in fade-in zoom-in-95 duration-100"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-              }}
-            >
-              {/* Buscador */}
-              <div className="px-2 py-1 border-b border-slate-100 dark:border-zinc-800 flex items-center gap-1.5 text-slate-400 dark:text-zinc-500">
-                <Search className="w-3 h-3 shrink-0" />
-                <input
-                  type="text"
-                  value={langSearch}
-                  onChange={(e) => setLangSearch(e.target.value)}
-                  placeholder="Buscar lenguaje..."
-                  autoFocus
-                  className="w-full bg-transparent text-[11px] text-slate-800 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 outline-none"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      setIsLangMenuOpen(false);
-                    }
-                  }}
-                />
-              </div>
+          {/* Menú flotante de lenguajes (Portal para no recortarse con overflow-hidden) */}
+          {isLangMenuOpen &&
+            menuPosition &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div
+                ref={portalMenuRef}
+                style={{
+                  position: 'fixed',
+                  top: menuPosition.top,
+                  left: menuPosition.left,
+                  transform: menuPosition.openUpward ? 'translateY(-100%)' : undefined,
+                  zIndex: 9999,
+                }}
+                className="w-48 max-h-64 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200/90 dark:border-zinc-800 shadow-xl overflow-hidden flex flex-col py-1 text-xs text-slate-800 dark:text-zinc-200 animate-in fade-in zoom-in-95 duration-100"
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                {/* Buscador */}
+                <div className="px-2 py-1.5 border-b border-slate-100 dark:border-zinc-800 flex items-center gap-1.5 text-slate-400 dark:text-zinc-500">
+                  <Search className="w-3 h-3 shrink-0" />
+                  <input
+                    type="text"
+                    value={langSearch}
+                    onChange={(e) => setLangSearch(e.target.value)}
+                    placeholder="Buscar lenguaje..."
+                    autoFocus
+                    className="w-full bg-transparent text-[11px] text-slate-800 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 outline-none"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setIsLangMenuOpen(false);
+                      }
+                    }}
+                  />
+                </div>
 
-              {/* Lista */}
-              <div className="overflow-y-auto max-h-44 py-0.5">
-                {filteredLanguages.length === 0 ? (
-                  <div className="px-3 py-2 text-[11px] text-slate-400 text-center">
-                    Sin resultados
-                  </div>
-                ) : (
-                  filteredLanguages.map((lang) => {
-                    const isSelected = lang.value === currentLangValue;
-                    return (
-                      <button
-                        key={lang.value}
-                        type="button"
-                        onClick={() => handleSelectLanguage(lang.value)}
-                        className={`w-full flex items-center justify-between px-2.5 py-1 text-left text-[11.5px] transition-colors ${
-                          isSelected
-                            ? 'bg-accent/15 text-accent font-medium'
-                            : 'hover:bg-slate-100 dark:hover:bg-zinc-800/60 text-slate-600 dark:text-zinc-400'
-                        }`}
-                      >
-                        <span>{lang.label}</span>
-                        {isSelected && <Check className="w-3 h-3 text-accent shrink-0" />}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
+                {/* Lista */}
+                <div className="overflow-y-auto max-h-52 py-0.5 custom-scrollbar">
+                  {filteredLanguages.length === 0 ? (
+                    <div className="px-3 py-2 text-[11px] text-slate-400 text-center">
+                      Sin resultados
+                    </div>
+                  ) : (
+                    filteredLanguages.map((lang) => {
+                      const isSelected = lang.value === currentLangValue;
+                      return (
+                        <button
+                          key={lang.value}
+                          type="button"
+                          onClick={() => handleSelectLanguage(lang.value)}
+                          className={`w-full flex items-center justify-between px-2.5 py-1.5 text-left text-[11.5px] transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-accent/15 text-accent font-medium'
+                              : 'hover:bg-slate-100 dark:hover:bg-zinc-800/60 text-slate-700 dark:text-zinc-300'
+                          }`}
+                        >
+                          <span>{lang.label}</span>
+                          {isSelected && <Check className="w-3 h-3 text-accent shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
 
         {/* Acciones del bloque */}

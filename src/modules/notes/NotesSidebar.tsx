@@ -778,7 +778,8 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   const [sortMode, setSortMode] = useState<ExplorerSortMode>(() => {
     try {
       return (
-        (localStorage.getItem('veyra_explorer_sort_mode') as ExplorerSortMode) ||
+        ((localStorage.getItem('kuraly_explorer_sort_mode') ||
+          localStorage.getItem('veyra_explorer_sort_mode')) as ExplorerSortMode) ||
         'alphabetical'
       );
     } catch {
@@ -788,7 +789,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
 
   const [customFolderOrder, setCustomFolderOrder] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('veyra_folder_order');
+      const saved = localStorage.getItem('kuraly_folder_order') ?? localStorage.getItem('veyra_folder_order');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -797,7 +798,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
 
   const [customNoteOrder, setCustomNoteOrder] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('veyra_note_order');
+      const saved = localStorage.getItem('kuraly_note_order') ?? localStorage.getItem('veyra_note_order');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -844,14 +845,14 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
     if (sortMode === 'manual') {
       setSortMode('alphabetical');
       try {
-        localStorage.setItem('veyra_explorer_sort_mode', 'alphabetical');
+        localStorage.setItem('kuraly_explorer_sort_mode', 'alphabetical');
       } catch (e) {
         console.error(e);
       }
     } else {
       setSortMode('manual');
       try {
-        localStorage.setItem('veyra_explorer_sort_mode', 'manual');
+        localStorage.setItem('kuraly_explorer_sort_mode', 'manual');
       } catch (e) {
         console.error(e);
       }
@@ -1098,8 +1099,8 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
     setCustomFolderOrder(filtered);
     setSortMode('manual');
     try {
-      localStorage.setItem('veyra_folder_order', JSON.stringify(filtered));
-      localStorage.setItem('veyra_explorer_sort_mode', 'manual');
+      localStorage.setItem('kuraly_folder_order', JSON.stringify(filtered));
+      localStorage.setItem('kuraly_explorer_sort_mode', 'manual');
     } catch (e) {
       console.error(e);
     }
@@ -1135,8 +1136,8 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
     setCustomNoteOrder(filtered);
     setSortMode('manual');
     try {
-      localStorage.setItem('veyra_note_order', JSON.stringify(filtered));
-      localStorage.setItem('veyra_explorer_sort_mode', 'manual');
+      localStorage.setItem('kuraly_note_order', JSON.stringify(filtered));
+      localStorage.setItem('kuraly_explorer_sort_mode', 'manual');
     } catch (e) {
       console.error(e);
     }
@@ -1974,10 +1975,10 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
       <div className="h-12 px-3 flex items-center justify-between gap-2 border-b border-veyra-border shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center font-bold text-white text-xs shadow-sm shrink-0">
-            V
+            K
           </div>
-          <span className="font-bold text-sm tracking-wider text-veyra-text truncate">
-            VEYRA
+          <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text truncate">
+            Kuraly
           </span>
         </div>
 

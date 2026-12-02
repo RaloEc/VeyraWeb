@@ -86,7 +86,7 @@ export function initPWAInstallListeners(): void {
       isInstalled: true,
       deferredPrompt: null,
     });
-    toast.success('¡Veyra se ha instalado como aplicación!');
+    toast.success('¡Kuraly se ha instalado como aplicación!');
   });
 }
 
@@ -170,8 +170,8 @@ export function registerServiceWorkerPrompt(): Promise<void> {
       let lastUpdateCheckAt = Date.now();
 
       wb.addEventListener('waiting', () => {
-        toast('Nueva versión de Veyra disponible', {
-          id: 'veyra-pwa-update',
+        toast('Nueva versión de Kuraly disponible', {
+          id: 'kuraly-pwa-update',
           description: 'Actualiza para obtener las últimas funciones y mejoras.',
           duration: Infinity,
           action: {

@@ -242,10 +242,10 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
           className="flex items-center gap-2.5 group cursor-pointer"
         >
           <div className="w-8 h-8 rounded-md bg-accent flex items-center justify-center font-bold text-white shadow-sm">
-            V
+            K
           </div>
-          <span className="font-bold text-sm tracking-wider text-veyra-text group-hover:text-accent transition-colors">
-            VEYRA <span className="text-[10px] text-veyra-muted font-normal ml-1">WEB</span>
+          <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text group-hover:text-accent transition-colors">
+            Kuraly <span className="text-[10px] text-veyra-muted font-sans font-normal tracking-normal ml-1">Web</span>
           </span>
         </button>
 
@@ -291,7 +291,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
             </div>
             <h3 className="text-base font-semibold text-veyra-text">Verificando invitación...</h3>
             <p className="text-xs text-veyra-muted mt-1.5">
-              Consultando detalles y permisos en Veyra Cloud
+              Consultando detalles y permisos en Kuraly Cloud
             </p>
           </div>
         ) : errorMsg ? (
@@ -326,7 +326,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
                 onClick={() => navigateTo('/')}
                 className="w-full text-xs"
               >
-                Volver a Veyra
+                Volver a Kuraly
               </Button>
             </div>
           </div>
@@ -494,7 +494,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
 
       {/* Footer */}
       <footer className="relative z-10 text-center text-xs text-veyra-subtle py-2">
-        <p>Veyra — Colaboración Segura en Tiempo Real</p>
+        <p>Kuraly — Colaboración Segura en Tiempo Real</p>
       </footer>
     </div>
   );

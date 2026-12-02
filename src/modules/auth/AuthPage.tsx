@@ -15,7 +15,7 @@ export const AuthPage: React.FC = () => {
         onClick={() => {
           const next = isDark ? 'light' : 'dark';
           void updateSetting('themeMode', next);
-          try { localStorage.setItem('veyra_landing_theme', next); } catch { /* noop */ }
+          try { localStorage.setItem('kuraly_landing_theme', next); } catch { /* noop */ }
         }}
         aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
         className="fixed top-4 right-4 z-20 w-10 h-10 rounded-full bg-surface border border-veyra-border grid place-items-center text-veyra-text hover:bg-veyra-hover transition-colors cursor-pointer"
@@ -31,7 +31,7 @@ export const AuthPage: React.FC = () => {
       </main>
 
       <footer className="relative z-10 mt-8 text-center text-xs text-veyra-subtle space-y-2">
-        <p>Veyra — Notas, Recordatorios y Agenda en Tiempo Real</p>
+        <p>Kuraly — Notas, Recordatorios y Agenda en Tiempo Real</p>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-veyra-muted">
           <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-teal-400 transition-colors">
             Política de Privacidad

@@ -56,6 +56,7 @@ import {
   HighlightColorPopover,
 } from './components/EditorColorPopovers';
 import type { NumberingStyle } from './extensions/CustomOrderedList';
+import { EditorTableRibbonSection } from './EditorTableRibbon';
 
 interface NumberingOption {
   id: NumberingStyle | 'none';
@@ -91,6 +92,9 @@ export interface EditorToolbarProps {
   onOpenInNoteSearch?: () => void;
   isInNoteSearchOpen?: boolean;
   onExportPdf?: () => void;
+  isInsideTable?: boolean;
+  onSaveTableAsTemplate?: () => void;
+  onFocusFormulaBar?: () => void;
 }
 
 const NOOP_EDITOR = {
@@ -110,6 +114,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onOpenInNoteSearch,
   isInNoteSearchOpen = false,
   onExportPdf,
+  isInsideTable = false,
+  onSaveTableAsTemplate,
+  onFocusFormulaBar,
 }) => {
   const isEditorReady = Boolean(editorProp);
   const editor = editorProp ?? NOOP_EDITOR;
@@ -156,6 +163,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const toolbarContainerRef = useRef<HTMLDivElement>(null);
   const toolbarTrackRef = useRef<HTMLDivElement>(null);
   const extendedContentRef = useRef<HTMLDivElement>(null);
+  const extendedScrollRef = useRef<HTMLDivElement>(null);
+  const tableSectionRef = useRef<HTMLDivElement>(null);
+  const prevInsideTableRef = useRef(false);
   const overflowBtnRef = useRef<HTMLButtonElement>(null);
   const overflowMenuRef = useRef<HTMLDivElement>(null);
   const itemWidthsRef = useRef<Map<string, number>>(new Map());
@@ -482,7 +492,53 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [toolbarMode, editor, hasTemplates, hasUploadImage, hasAttachFromDrive, hasFormattingMarks]);
+  }, [toolbarMode, editor, hasTemplates, hasUploadImage, hasAttachFromDrive, hasFormattingMarks, isInsideTable]);
+
+  useEffect(() => {
+    const wasInside = prevInsideTableRef.current;
+    prevInsideTableRef.current = isInsideTable;
+
+    if (toolbarMode !== 'extended') return;
+    const scroller = extendedScrollRef.current;
+    if (!scroller) return;
+
+    if (isInsideTable && !wasInside) {
+      const raf = requestAnimationFrame(() => {
+        const target = tableSectionRef.current;
+        if (!target || !extendedScrollRef.current) return;
+        const container = extendedScrollRef.current;
+        const targetRight = target.offsetLeft + target.offsetWidth;
+        if (targetRight > container.clientWidth) {
+          container.scrollTo({
+            left: Math.max(0, target.offsetLeft - 16),
+            behavior: 'smooth',
+          });
+        }
+      });
+      return () => cancelAnimationFrame(raf);
+    } else if (!isInsideTable && wasInside) {
+      scroller.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+  }, [isInsideTable, toolbarMode]);
+
+  useEffect(() => {
+    if (toolbarMode !== 'extended') return;
+    const scroller = extendedScrollRef.current;
+    if (!scroller) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (scroller.scrollWidth <= scroller.clientWidth) return;
+      if (event.deltaY !== 0 && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+        event.preventDefault();
+        scroller.scrollLeft += event.deltaY;
+      }
+    };
+
+    scroller.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      scroller.removeEventListener('wheel', handleWheel);
+    };
+  }, [toolbarMode, editor]);
 
   // Cerrar popovers al hacer click fuera o al redimensionar/desplazar la ventana
   useEffect(() => {
@@ -1706,6 +1762,33 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               </div>
             )}
 
+            {isInsideTable && isEditorReady && (
+              <div className="flex items-center shrink-0 pl-1 border-l border-veyra-border/70">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    handleToggleToolbarMode();
+                    requestAnimationFrame(() => {
+                      const target = tableSectionRef.current;
+                      const scroller = extendedScrollRef.current;
+                      if (target && scroller && target.offsetLeft + target.offsetWidth > scroller.clientWidth) {
+                        scroller.scrollTo({
+                          left: Math.max(0, target.offsetLeft - 16),
+                          behavior: 'smooth',
+                        });
+                      }
+                    });
+                  }}
+                  title="Ver herramientas de tabla en la cinta"
+                  className="h-7 px-2 rounded-md bg-accent/15 text-accent hover:bg-accent/25 transition-colors flex items-center gap-1 cursor-pointer shrink-0 text-[11px] font-semibold animate-veyra-ribbon-in-right"
+                >
+                  <Table className="w-3.5 h-3.5" />
+                  <span>Tabla</span>
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center shrink-0 pl-1 border-l border-veyra-border/70">
               <button
                 type="button"
@@ -1727,7 +1810,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               hasToggledModeRef.current && 'animate-veyra-toolbar-expand'
             )}
           >
-            <div className="flex-1 min-w-0 flex items-stretch overflow-x-auto scrollbar-thin px-2.5 sm:px-3 pt-1.5 pb-1">
+            <div
+              ref={extendedScrollRef}
+              className="flex-1 min-w-0 flex items-stretch overflow-x-auto scrollbar-thin px-2.5 sm:px-3 pt-1.5 pb-1"
+            >
               {/* Sección: Historial */}
               <div className="flex flex-col justify-between shrink-0 pr-2.5">
                 <div className="flex-1 flex flex-col justify-center gap-0.5">
@@ -2018,6 +2104,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                   IA / Utilidades
                 </div>
               </div>
+
+              {isInsideTable && isEditorReady && (
+                <EditorTableRibbonSection
+                  editor={editor}
+                  sectionRef={tableSectionRef}
+                  onSaveTableAsTemplate={onSaveTableAsTemplate}
+                  onFocusFormulaBar={onFocusFormulaBar}
+                />
+              )}
             </div>
 
             {/* Botón para contraer a vista compacta (estilo Word esquina inferior derecha) */}
@@ -2170,7 +2265,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             <div className="h-[1px] bg-slate-200 dark:bg-zinc-800 my-1.5" />
 
             <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
-              Estilos y Diseños Veyra
+              Estilos y Diseños Kuraly
             </div>
             {NOTE_FONTS.filter((f) => f.group !== 'apa').map((font) => {
               const isSelected = activeFontOption?.id === font.id;

@@ -64,6 +64,7 @@ export interface MobileSettingsPageProps {
 }
 
 const ACCENT_LABELS: Record<AccentTheme, string> = {
+  teal: 'Teal',
   blue: 'Azul',
   purple: 'Púrpura',
   green: 'Verde',
@@ -165,9 +166,10 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
       : amoledEnabled
       ? 'Oscuro (AMOLED)'
       : 'Oscuro'
-  } · ${ACCENT_LABELS[accentTheme] || 'Azul'}`;
+  } · ${ACCENT_LABELS[accentTheme] || 'Teal'}`;
 
   const availableAccents: { theme: AccentTheme; label: string; hex: string }[] = [
+    { theme: 'teal', label: 'Teal', hex: ACCENT_PALETTES.teal[isDark ? 'dark' : 'light'].primary },
     { theme: 'blue', label: 'Azul', hex: ACCENT_PALETTES.blue[isDark ? 'dark' : 'light'].primary },
     { theme: 'purple', label: 'Púrpura', hex: ACCENT_PALETTES.purple[isDark ? 'dark' : 'light'].primary },
     { theme: 'green', label: 'Verde', hex: ACCENT_PALETTES.green[isDark ? 'dark' : 'light'].primary },
@@ -698,16 +700,16 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
             <div className="p-4 rounded-2xl bg-veyra-card border border-veyra-border space-y-3">
               <div className="flex items-center gap-2.5">
                 <Download className="w-4 h-4 text-accent" />
-                <p className="text-xs font-bold text-veyra-text">Instalar Veyra como App (PWA)</p>
+                <p className="text-xs font-bold text-veyra-text">Instalar Kuraly como App (PWA)</p>
               </div>
               {isInstalled ? (
                 <p className="text-xs text-emerald-400">
-                  Veyra ya está instalada en este dispositivo.
+                  Kuraly ya está instalada en este dispositivo.
                 </p>
               ) : isIOS ? (
                 <p className="text-xs text-veyra-muted leading-relaxed">
                   En Safari de iOS, toca el botón <strong>Compartir</strong> y selecciona{' '}
-                  <strong>Añadir a la pantalla de inicio</strong> para usar Veyra como aplicación
+                  <strong>Añadir a la pantalla de inicio</strong> para usar Kuraly como aplicación
                   independiente y activar notificaciones Push.
                 </p>
               ) : isInstallable ? (

@@ -1,4 +1,4 @@
-export type AccentTheme = 'purple' | 'blue' | 'red' | 'green' | 'amber' | 'pink';
+export type AccentTheme = 'teal' | 'blue' | 'purple' | 'red' | 'green' | 'amber' | 'pink';
 
 export interface AccentPalette {
   primary: string;
@@ -6,7 +6,13 @@ export interface AccentPalette {
   primaryBg: string;
 }
 
+export const DEFAULT_ACCENT_THEME: AccentTheme = 'teal';
+
 export const ACCENT_PALETTES: Record<AccentTheme, { light: AccentPalette; dark: AccentPalette }> = {
+  teal: {
+    light: { primary: '#0D9488', primaryMuted: '#5EEAD4', primaryBg: 'rgba(13, 148, 136, 0.08)' },
+    dark:  { primary: '#2DD4BF', primaryMuted: '#0F766E', primaryBg: 'rgba(45, 212, 191, 0.12)' },
+  },
   purple: {
     light: { primary: '#8B5CF6', primaryMuted: '#C4B5FD', primaryBg: 'rgba(139, 92, 246, 0.08)' },
     dark:  { primary: '#A78BFA', primaryMuted: '#7C3AED', primaryBg: 'rgba(167, 139, 250, 0.12)' },

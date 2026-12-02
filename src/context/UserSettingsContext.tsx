@@ -50,7 +50,7 @@ export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
   userName: '',
   defaultControlLevel: 'normal',
 
-  accentTheme: 'blue',
+  accentTheme: 'teal',
   themeMode: 'dark',
   amoledEnabled: false,
   notePaperMode: 'auto',
@@ -84,27 +84,40 @@ interface UserSettingsContextType {
 
 const UserSettingsContext = createContext<UserSettingsContextType | null>(null);
 
-const STORAGE_KEY = 'veyra_user_settings_cache_v1';
+const STORAGE_KEY = 'kuraly_user_settings_cache_v1';
+const LEGACY_STORAGE_KEY = 'veyra_user_settings_cache_v1';
+
+const readMigratedKey = (newKey: string, legacyKey: string): string | null => {
+  const value = localStorage.getItem(newKey);
+  if (value !== null) return value;
+  const legacy = localStorage.getItem(legacyKey);
+  if (legacy !== null) {
+    try {
+      localStorage.setItem(newKey, legacy);
+    } catch { /* noop */ }
+  }
+  return legacy;
+};
 
 const normalizeControlLevel = (raw?: string | null): ControlLevel => {
   return raw?.toLowerCase() === 'critical' ? 'critical' : 'normal';
 };
 
 export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode } = useTheme();
+  const { accentTheme: activeThemeAccent, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode } = useTheme();
 
   // 1. Inicializar desde caché local instantánea (sin delay)
   const [settings, setSettings] = useState<GlobalUserSettings>(() => {
     if (typeof window === 'undefined') return DEFAULT_USER_SETTINGS;
     try {
-      const cached = localStorage.getItem(STORAGE_KEY);
+      const cached = readMigratedKey(STORAGE_KEY, LEGACY_STORAGE_KEY);
       const parsed = cached ? JSON.parse(cached) : {};
 
       // Respaldo de claves históricas de localStorage si aún no existía la caché unificada
-      const legacyNoteFormat = localStorage.getItem('veyra_note_page_format') as NotePageFormat | null;
-      const legacySort = localStorage.getItem('veyra_explorer_sort_mode') as ExplorerSortMode | null;
-      const legacyPaper = localStorage.getItem('veyra_note_paper_mode') as 'auto' | 'light' | 'dark' | null;
-      const webThemeMode = localStorage.getItem('veyra_web_theme_mode') as 'dark' | 'light' | 'system' | null;
+      const legacyNoteFormat = readMigratedKey('kuraly_note_page_format', 'veyra_note_page_format') as NotePageFormat | null;
+      const legacySort = readMigratedKey('kuraly_explorer_sort_mode', 'veyra_explorer_sort_mode') as ExplorerSortMode | null;
+      const legacyPaper = readMigratedKey('kuraly_note_paper_mode', 'veyra_note_paper_mode') as 'auto' | 'light' | 'dark' | null;
+      const webThemeMode = readMigratedKey('kuraly_web_theme_mode', 'veyra_web_theme_mode') as 'dark' | 'light' | 'system' | null;
 
       return {
         ...DEFAULT_USER_SETTINGS,
@@ -141,9 +154,10 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   // Sincronizar hacia fuentes locales de compatibilidad (ej: notas, temas)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem('veyra_note_page_format', settings.notePageFormat);
-    localStorage.setItem('veyra_explorer_sort_mode', settings.explorerSortMode);
-    localStorage.setItem('veyra_note_paper_mode', settings.notePaperMode);
+    localStorage.setItem('kuraly_note_page_format', settings.notePageFormat);
+    localStorage.setItem('kuraly_explorer_sort_mode', settings.explorerSortMode);
+    localStorage.setItem('kuraly_note_paper_mode', settings.notePaperMode);
+    window.dispatchEvent(new CustomEvent('kuraly_note_page_format_changed', { detail: settings.notePageFormat }));
     window.dispatchEvent(new CustomEvent('veyra_note_page_format_changed', { detail: settings.notePageFormat }));
   }, [settings.notePageFormat, settings.explorerSortMode, settings.notePaperMode]);
 
@@ -153,6 +167,13 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setNotePaperMode(settings.notePaperMode);
     setMode(settings.themeMode);
   }, [settings.amoledEnabled, settings.notePaperMode, settings.themeMode, setAmoledEnabled, setNotePaperMode, setMode]);
+
+  // Mantener settings.accentTheme sincronizado con ThemeProvider (fuente de verdad visual)
+  useEffect(() => {
+    setSettings((prev) =>
+      prev.accentTheme === activeThemeAccent ? prev : { ...prev, accentTheme: activeThemeAccent }
+    );
+  }, [activeThemeAccent]);
 
   // 2. Cargar ajustes desde Supabase al autenticarse y suscribirse a Realtime
   useEffect(() => {
@@ -201,7 +222,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
             defaultControlLevel: normalizeControlLevel(
               profileRow?.default_control_level || remoteSettings.defaultControlLevel || prev.defaultControlLevel
             ),
-            accentTheme: remoteSettings.accentTheme || prev.accentTheme,
+            accentTheme: remoteSettings.accentTheme || DEFAULT_USER_SETTINGS.accentTheme,
             // themeMode es independiente por dispositivo (Web vs Móvil)
             themeMode: prev.themeMode,
             amoledEnabled: Boolean(resolvedAmoled),

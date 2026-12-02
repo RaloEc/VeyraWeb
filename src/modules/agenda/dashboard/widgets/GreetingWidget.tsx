@@ -100,7 +100,7 @@ export const GreetingWidget: React.FC<GreetingWidgetProps> = ({
         {formattedDate}
       </p>
 
-      <h1 className="text-2xl xl:text-3xl 2xl:text-4xl font-bold text-veyra-text tracking-tight truncate leading-tight">
+      <h1 className="font-display text-2xl xl:text-3xl 2xl:text-4xl font-bold text-veyra-text tracking-[-0.02em] truncate leading-tight">
         {greeting}, {displayName}
       </h1>
 
@@ -123,7 +123,7 @@ export const GreetingWidget: React.FC<GreetingWidgetProps> = ({
               style={{ backgroundColor: primaryItem.color || 'var(--accent-primary)' }}
             />
             <span className="truncate">
-              <span className="text-veyra-muted">Hoy {primaryItem.timeLabel} · </span>
+              <span className="text-veyra-muted tabular-nums">Hoy {primaryItem.timeLabel} · </span>
               <span className="font-medium text-veyra-text">{primaryItem.label}</span>
             </span>
             {remainingCount > 0 && (

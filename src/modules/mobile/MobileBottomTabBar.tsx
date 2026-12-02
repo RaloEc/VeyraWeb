@@ -282,7 +282,7 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeMorph('create')}
-                  aria-label="Crear con Veyra"
+                  aria-label="Crear con Kuraly"
                   className="w-[54px] h-[54px] rounded-full bg-accent text-white flex items-center justify-center ring-4 ring-veyra-card shadow-[0_8px_22px_-4px_color-mix(in_srgb,var(--accent-primary)_65%,transparent),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
                 >
                   <Plus className="w-6 h-6 stroke-[2.5]" />

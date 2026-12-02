@@ -162,12 +162,12 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         // ignore localDB delete error
       }
 
-      // Eliminar todas las bases IndexedDB locales de Yjs (veyra-yjs-*)
+      // Eliminar todas las bases IndexedDB locales de Yjs (kuraly-yjs-* / veyra-yjs-*)
       if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
         try {
           const dbs = typeof indexedDB.databases === 'function' ? await indexedDB.databases() : [];
           for (const dbInfo of dbs) {
-            if (dbInfo.name && dbInfo.name.startsWith('veyra-yjs-')) {
+            if (dbInfo.name && (dbInfo.name.startsWith('veyra-yjs-') || dbInfo.name.startsWith('kuraly-yjs-'))) {
               await new Promise<void>((resolve) => {
                 const req = indexedDB.deleteDatabase(dbInfo.name!);
                 req.onsuccess = () => resolve();
@@ -439,6 +439,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   };
 
   const availableAccents: { theme: AccentTheme; label: string; hex: string }[] = [
+    { theme: 'teal', label: 'Teal', hex: ACCENT_PALETTES.teal[isDark ? 'dark' : 'light'].primary },
     { theme: 'blue', label: 'Azul', hex: ACCENT_PALETTES.blue[isDark ? 'dark' : 'light'].primary },
     { theme: 'purple', label: 'Púrpura', hex: ACCENT_PALETTES.purple[isDark ? 'dark' : 'light'].primary },
     { theme: 'green', label: 'Verde', hex: ACCENT_PALETTES.green[isDark ? 'dark' : 'light'].primary },
@@ -557,7 +558,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   return (
     <div
       role="region"
-      aria-label="Ajustes de Veyra"
+      aria-label="Ajustes de Kuraly"
       className="flex-1 min-w-0 w-full h-full bg-veyra-canvas text-veyra-text flex flex-col overflow-hidden"
     >
       {/* Horizontal Minimalist Tab Bar */}
@@ -1473,7 +1474,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
-                    Permiso concedido para mostrar avisos mientras Veyra está abierta. Este navegador no soporta notificaciones Push en segundo plano.
+                    Permiso concedido para mostrar avisos mientras Kuraly está abierta. Este navegador no soporta notificaciones Push en segundo plano.
                   </div>
                 ))}
 
@@ -1580,7 +1581,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-emerald-300/90 mt-0.5">
-                        Veyra se está ejecutando como aplicación instalada en este dispositivo.
+                        Kuraly se está ejecutando como aplicación instalada en este dispositivo.
                       </p>
                     </div>
                   </div>
@@ -1594,7 +1595,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className="font-semibold text-xs text-veyra-text">Instalar Veyra en la web (PWA)</p>
+                          <p className="font-semibold text-xs text-veyra-text">Instalar Kuraly en la web (PWA)</p>
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-accent/20 text-accent">
                             Lista para instalar
                           </span>
@@ -1621,7 +1622,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-semibold text-xs text-veyra-text">Instalar Veyra en iPhone / iPad</p>
+                      <p className="font-semibold text-xs text-veyra-text">Instalar Kuraly en iPhone / iPad</p>
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-veyra-elevated text-veyra-muted border border-veyra-border">
                         Safari iOS
                       </span>
@@ -1646,7 +1647,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     </div>
                     <p className="text-[11px] text-veyra-muted mt-0.5 leading-relaxed">
                       {isSecureContext
-                        ? 'Puedes instalar Veyra desde el ícono de instalar en la barra de direcciones o desde el menú del navegador (Instalar Veyra / Guardar y compartir → Instalar página como aplicación).'
+                        ? 'Puedes instalar Kuraly desde el ícono de instalar en la barra de direcciones o desde el menú del navegador (Instalar Kuraly / Guardar y compartir → Instalar página como aplicación).'
                         : 'La instalación PWA directa requiere abrir la web mediante HTTPS o localhost.'}
                     </p>
                   </div>

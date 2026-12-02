@@ -134,7 +134,7 @@ self.addEventListener('push', (event) => {
       return;
     }
 
-    const title = payload.title || 'Veyra';
+    const title = payload.title || 'Kuraly';
     const isCritical = payload.level === 'critical';
 
     const options: NotificationOptions & {
@@ -145,7 +145,7 @@ self.addEventListener('push', (event) => {
       body: payload.body || 'Tienes un recordatorio pendiente.',
       icon: '/pwa-192x192.png',
       badge: '/pwa-badge-96x96.png',
-      tag: payload.tag || (payload.reminderId ? `reminder-${payload.reminderId}` : 'veyra-notification'),
+      tag: payload.tag || (payload.reminderId ? `reminder-${payload.reminderId}` : 'kuraly-notification'),
       requireInteraction: isCritical,
       renotify: true,
       silent: Boolean(payload.silent),
@@ -169,7 +169,7 @@ self.addEventListener('push', (event) => {
     console.error('[SW] Error handling push event:', err);
     // Fallback simple notification if JSON parsing fails
     event.waitUntil(
-      self.registration.showNotification('Veyra', {
+      self.registration.showNotification('Kuraly', {
         body: event.data.text() || 'Tienes una nueva notificación.',
         icon: '/pwa-192x192.png',
         badge: '/pwa-badge-96x96.png',

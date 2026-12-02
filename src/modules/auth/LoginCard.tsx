@@ -154,7 +154,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
           <svg className="w-7 h-7" viewBox="0 0 100 100" fill="none">
             <path
               d="M28 32 L50 72 L72 32"
-              stroke="hsl(180, 49%, 45%)"
+              stroke="var(--accent-primary, #0D9488)"
               strokeWidth="11"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -162,19 +162,19 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess }) => {
             <circle cx="50" cy="40" r="6" fill="#fcfcfc" />
           </svg>
         </div>
-        <h2 className="text-xl font-bold tracking-tight text-veyra-text">
+        <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-veyra-text">
           {isForgotPassword
             ? 'Recuperar contraseña'
             : isSignUp
-            ? 'Crear cuenta en Veyra'
-            : 'Bienvenido a Veyra'}
+            ? 'Crear cuenta en Kuraly'
+            : 'Bienvenido a Kuraly'}
         </h2>
         <p className="text-xs text-veyra-muted mt-1">
           {isForgotPassword
             ? 'Te enviaremos las instrucciones a tu correo'
             : isSignUp
             ? 'Regístrate para organizar tu espacio de trabajo'
-            : 'Inicia sesión con tu cuenta de Veyra'}
+            : 'Inicia sesión con tu cuenta de Kuraly'}
         </p>
       </div>
 

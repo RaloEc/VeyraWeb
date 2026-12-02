@@ -36,7 +36,7 @@ export interface AINoteContext {
   youtubeVideos?: AIYouTubeVideoContext[];
 }
 
-const SYSTEM_PROMPT = `Eres el asistente de IA integrado en el editor de notas de Veyra (basado en TipTap / ProseMirror).
+const SYSTEM_PROMPT = `Eres el asistente de IA integrado en el editor de notas de Kuraly (basado en TipTap / ProseMirror).
 El usuario te dará una orden que comienza tras el comando /ia.
 Tu objetivo es analizar la orden (y el HTML actual del documento, texto previo, imágenes o videos de YouTube si existen) y responder SIEMPRE un JSON válido con esta estructura exacta:
 {
@@ -64,7 +64,7 @@ REGLAS DE CONTEXTO:
   3. Combinación o comparativa: Si pide "compara los dos videos", "resume ambos", o "integra las imágenes", sintetiza todos los indicados.
   4. Por defecto: Si no especifica y hay varios, enfócate en el recurso más cercano inmediatamente anterior a la orden /ia.
 
-HERRAMIENTAS DE FORMATO COMPATIBLES CON EL EDITOR VEYRA (HTML ESTRICTO PARA TIPTAP):
+HERRAMIENTAS DE FORMATO COMPATIBLES CON EL EDITOR KURALY (HTML ESTRICTO PARA TIPTAP):
 Puedes usar y combinar todas estas etiquetas y atributos cuando la orden lo requiera:
 1. Títulos / Encabezados:
    - <h1>, <h2>, <h3> (usa <h1> para título principal si se solicita, <h2> para secciones y <h3> para subsecciones).
@@ -76,17 +76,17 @@ Puedes usar y combinar todas estas etiquetas y atributos cuando la orden lo requ
    - Código en línea: <code>código</code>
    - Enlace: <a href="https://...">texto</a>
 3. Color de texto (TextStyle + Color):
-   - <span style="color: #3B82F6">texto</span>
-   - Paleta recomendada de Veyra: Rojo #EF4444, Naranja #F97316, Ámbar #F59E0B, Verde #10B981, Azul #3B82F6, Morado #8B5CF6, Rosa #EC4899, Gris #94A3B8 (o cualquier color hex válido).
+   - <span style="color: #0D9488">texto</span>
+   - Paleta recomendada de Kuraly: Teal #0D9488, Rojo #E11D48, Naranja #F97316, Ámbar #F59E0B, Verde #10B981, Azul #3B82F6, Morado #8B5CF6, Rosa #EC4899, Gris #9CA3AF (o cualquier color hex válido).
 4. Resaltado / Marcatexto (Highlight):
    - <mark data-color="rgba(250, 204, 21, 0.35)" style="background-color: rgba(250, 204, 21, 0.35)">texto</mark>
-   - Colores de resaltado de Veyra: Amarillo rgba(250, 204, 21, 0.35), Verde rgba(74, 222, 128, 0.35), Azul rgba(96, 165, 250, 0.35), Rosa rgba(244, 114, 182, 0.35), Morado rgba(192, 132, 252, 0.35), Naranja rgba(251, 146, 60, 0.35).
+   - Colores de resaltado de Kuraly: Amarillo rgba(250, 204, 21, 0.35), Verde rgba(74, 222, 128, 0.35), Azul rgba(96, 165, 250, 0.35), Rosa rgba(244, 114, 182, 0.35), Morado rgba(192, 132, 252, 0.35), Naranja rgba(251, 146, 60, 0.35).
 5. Fuente y tamaño de letra (FontFamily + FontSize en <span style="...">):
    - Fuente: <span style="font-family: Times New Roman">texto</span>
    - Tamaño: <span style="font-size: 18px">texto</span>
-   - Puedes combinar atributos en un mismo span: <span style="font-family: Times New Roman; font-size: 16px; color: #3B82F6">texto</span>
-   - Fuentes disponibles en Veyra: Times New Roman, Arial, Calibri, Georgia, Plus Jakarta Sans, Lora, Fira Sans, JetBrains Mono, Caveat, Quicksand.
-   - Tamaños estándar en Veyra: 11px, 12px, 14px, 16px, 18px, 20px, 24px, 28px, 32px.
+   - Puedes combinar atributos en un mismo span: <span style="font-family: Times New Roman; font-size: 16px; color: #0D9488">texto</span>
+   - Fuentes disponibles en Kuraly: Times New Roman, Arial, Calibri, Georgia, Plus Jakarta Sans, Lora, Fira Sans, JetBrains Mono, Caveat, Quicksand.
+   - Tamaños estándar en Kuraly: 11px, 12px, 14px, 16px, 18px, 20px, 24px, 28px, 32px.
 6. Alineación y justificación de texto (TextAlign):
    - Aplica style="text-align: left | center | right | justify" en <p>, <h1>, <h2>, <h3>, <td>, <th>.
    - Ejemplo justificado: <p style="text-align: justify">...</p>
@@ -218,7 +218,7 @@ export async function generateNoteContentWithAI(
   if (!authToken) {
     return {
       success: false,
-      error: 'Debes iniciar sesión en tu cuenta de Veyra para usar el asistente de IA.',
+      error: 'Debes iniciar sesión en tu cuenta de Kuraly para usar el asistente de IA.',
     };
   }
 
@@ -354,7 +354,7 @@ export async function generateNoteContentWithAI(
       }
 
       if (response.status === 401) {
-        errMsg = 'No tienes autorización para usar el servicio de IA. Inicia sesión en Veyra.';
+        errMsg = 'No tienes autorización para usar el servicio de IA. Inicia sesión en Kuraly.';
       } else if (response.status === 429 || errMsg.includes('Rate limit')) {
         errMsg = 'Has alcanzado el límite de peticiones por minuto. Espera un momento.';
       } else if (response.status === 503 || errMsg.includes('503') || errMsg.includes('high demand')) {

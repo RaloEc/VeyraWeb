@@ -5,18 +5,18 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --accent-primary: #60A5FA;
-    --accent-muted: #2563EB;
-    --accent-bg: rgba(96, 165, 250, 0.12);
-    --bg-main: #0B0B0C;
-    --bg-surface: #111113;
-    --bg-elevated: #18181B;
+    --accent-primary: #2DD4BF;
+    --accent-muted: #0F766E;
+    --accent-bg: rgba(45, 212, 191, 0.12);
+    --bg-main: #0E0F11;
+    --bg-surface: #16181C;
+    --bg-elevated: #1E2026;
     --bg-hover: rgba(255, 255, 255, 0.04);
-    --border-main: rgba(255, 255, 255, 0.06);
-    --border-subtle: rgba(255, 255, 255, 0.03);
-    --text-main: #EDEDEF;
-    --text-muted: #8A8A93;
-    --text-subtle: #52525B;
+    --border-main: rgba(255, 255, 255, 0.10);
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --text-main: #F3F4F6;
+    --text-muted: #9CA3AF;
+    --text-subtle: #6B7280;
     --shadow-elevated: 0 4px 16px rgba(0, 0, 0, 0.12);
   }
 
@@ -27,7 +27,7 @@
 
   body {
     background-color: var(--bg-main);
-    color: var(--text-main, #EDEDEF);
+    color: var(--text-main, #F3F4F6);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 14px;
     overflow-x: hidden;
@@ -46,8 +46,10 @@
 
 .amoled {
   --bg-main: #000000 !important;
-  --bg-surface: #0A0A0A !important;
-  --bg-elevated: #141414 !important;
+  --bg-surface: #0C0D10 !important;
+  --bg-elevated: #14161A !important;
+  --border-main: rgba(255, 255, 255, 0.16) !important;
+  --border-subtle: rgba(255, 255, 255, 0.10) !important;
 }
 
 /* KaTeX math adjustments */
@@ -131,12 +133,12 @@ html:not(.dark)::-webkit-scrollbar-thumb:hover,
 
 /* Regla global base: tono suave translúcido adaptativo */
 ::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 30%, transparent);
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 30%, transparent);
   color: inherit;
 }
 
 ::-moz-selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 30%, transparent);
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 30%, transparent);
   color: inherit;
 }
 
@@ -146,13 +148,13 @@ html:not(.dark) ::selection,
 .sheet-light-mode *::selection,
 .a4-page-mode.sheet-light-mode ::selection,
 .a4-page-mode.sheet-light-mode *::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #3B82F6) 26%, transparent) !important;
-  color: #0f172a !important;
+  background-color: color-mix(in srgb, var(--accent-primary, #0D9488) 26%, transparent) !important;
+  color: #111827 !important;
 }
 
 /* Modo oscuro general */
 html.dark:not(.sheet-light-mode) ::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 34%, transparent);
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 34%, transparent);
   color: inherit;
 }
 
@@ -161,8 +163,8 @@ html.dark .tiptap:not(.sheet-light-mode) ::selection,
 html.dark .tiptap:not(.sheet-light-mode) *::selection,
 html.dark .ProseMirror:not(.sheet-light-mode) ::selection,
 html.dark .ProseMirror:not(.sheet-light-mode) *::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 36%, transparent);
-  color: #f8fafc;
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 36%, transparent);
+  color: #F3F4F6;
 }
 
 /* Editor TipTap / ProseMirror en modo claro u hoja A4 blanca */
@@ -174,21 +176,21 @@ html:not(.dark) .ProseMirror *::selection,
 .sheet-light-mode .tiptap *::selection,
 .sheet-light-mode .ProseMirror ::selection,
 .sheet-light-mode .ProseMirror *::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #3B82F6) 26%, transparent) !important;
-  color: #0f172a !important;
+  background-color: color-mix(in srgb, var(--accent-primary, #0D9488) 26%, transparent) !important;
+  color: #111827 !important;
 }
 
-/* Tablas Veyra: selección de texto en celdas y cabeceras */
+/* Tablas Kuraly: selección de texto en celdas y cabeceras */
 .veyra-table ::selection,
 .veyra-table *::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 28%, transparent);
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 28%, transparent);
 }
 
 .sheet-light-mode .veyra-table ::selection,
 .sheet-light-mode .veyra-table *::selection,
 html:not(.dark) .veyra-table ::selection,
 html:not(.dark) .veyra-table *::selection {
-  color: #0f172a !important;
+  color: #111827 !important;
 }
 
 /* Bloques de código pre y code: preservar colores de sintaxis */
@@ -196,14 +198,14 @@ html:not(.dark) .veyra-table *::selection {
 .tiptap code ::selection,
 pre ::selection,
 code ::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 35%, transparent) !important;
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 35%, transparent) !important;
   color: inherit !important;
 }
 
 /* Campos de entrada (inputs y textareas) */
 input::selection,
 textarea::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 32%, transparent);
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 32%, transparent);
   color: inherit;
 }
 
@@ -212,14 +214,14 @@ textarea::selection {
 .ProseMirror,
 input,
 textarea {
-  caret-color: var(--accent-primary, #60A5FA);
+  caret-color: var(--accent-primary, #2DD4BF);
 }
 
-/* Tiptap Editor & TaskList styling matching Veyra */
+/* Tiptap Editor & TaskList styling matching Kuraly */
 .tiptap {
   outline: none;
   min-height: 250px;
-  color: var(--text-main, #EDEDEF);
+  color: var(--text-main, #F3F4F6);
 }
 
 .tiptap>*:first-child {
@@ -281,7 +283,7 @@ textarea {
   padding: 0.45rem 0.85rem 0.45rem 1rem;
   margin: 0.85rem 0;
   font-style: italic;
-  color: var(--text-muted, #8A8A93);
+  color: var(--text-muted, #9CA3AF);
   background: rgba(255, 255, 255, 0.02);
   border-radius: 0 6px 6px 0;
 }
@@ -302,23 +304,23 @@ textarea {
 }
 
 .tiptap blockquote strong {
-  color: var(--text-main, #EDEDEF);
+  color: var(--text-main, #F3F4F6);
 }
 
 html:not(.dark) .tiptap blockquote strong,
 html.dark .sheet-light-mode .tiptap blockquote strong {
-  color: #0f172a !important;
+  color: #111827 !important;
 }
 
 /* Code block (pre + code) */
 .tiptap pre {
-  background-color: #0d0d0e;
-  border: 1px solid var(--border-main, rgba(255, 255, 255, 0.08));
+  background-color: #0E0F11;
+  border: 1px solid var(--border-main, rgba(255, 255, 255, 0.10));
   border-radius: 8px;
   padding: 0.85rem 1.1rem;
   margin: 0.85rem 0;
   overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 13px;
   line-height: 1.6;
   color: #e2e8f0;
@@ -328,6 +330,25 @@ html.dark .sheet-light-mode .tiptap blockquote strong {
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
+  --code-fg: #e2e8f0;
+  --code-keyword: #c586c0;
+  --code-function: #dcdcaa;
+  --code-property: #4ec9b0;
+  --code-string: #ce9178;
+  --code-number: #b5cea8;
+  --code-literal: #569cd6;
+  --code-comment: #6a9955;
+  --code-type: #4ec9b0;
+  --code-tag: #808080;
+  --code-name: #569cd6;
+  --code-operator: #d4d4d4;
+  --code-variable: #9cdcfe;
+  --code-regexp: #d16969;
+  --code-meta: #9cdcfe;
+  --code-deletion-bg: rgba(244, 63, 94, 0.2);
+  --code-deletion-fg: #fda4af;
+  --code-addition-bg: rgba(74, 222, 128, 0.2);
+  --code-addition-fg: #86efac;
 }
 
 .veyra-code-block-wrapper pre {
@@ -339,7 +360,7 @@ html.dark .sheet-light-mode .tiptap blockquote strong {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace !important;
   font-size: 13px !important;
   line-height: 1.65 !important;
-  color: #9cdcfe !important; /* Variables e identificadores por defecto estilo VS Code Dark+ */
+  color: var(--code-fg) !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
@@ -366,97 +387,87 @@ html.dark .sheet-light-mode .tiptap blockquote strong {
   overflow-x: hidden !important;
 }
 
-/* ─── Resaltado de Sintaxis Pro (Estilo VS Code Dark+) ─── */
-/* Palabras clave (const, if, return, import, export, def, class, for, while) */
+/* ─── Resaltado de Sintaxis Pro (Variables adaptativas Claro / Oscuro) ─── */
 .tiptap pre .hljs-keyword,
 .tiptap pre .hljs-selector-tag {
-  color: #c586c0 !important; /* Magenta/Púrpura VS Code */
+  color: var(--code-keyword) !important;
   font-weight: 500;
 }
 
-/* Nombres de funciones y métodos llamados (useEffect, on, off, handleUpdate, calculate) */
 .tiptap pre .hljs-title.function_,
 .tiptap pre .hljs-title.class_,
 .tiptap pre .hljs-title {
-  color: #dcdcaa !important; /* Amarillo funciones VS Code */
+  color: var(--code-function) !important;
   font-weight: 500;
 }
 
-/* Propiedades de objetos (.state, .selection, .empty, .current) y claves de objetos (from:, to:) */
 .tiptap pre .hljs-property,
 .tiptap pre .hljs-attr,
 .tiptap pre .hljs-attribute {
-  color: #4ec9b0 !important; /* Cyan / Verde azulado propiedades VS Code */
+  color: var(--code-property) !important;
 }
 
-/* Cadenas de texto / Strings ('transaction', "hola") */
 .tiptap pre .hljs-string,
 .tiptap pre .hljs-doctag {
-  color: #ce9178 !important; /* Salmón cálido / Terracota strings VS Code */
+  color: var(--code-string) !important;
 }
 
-/* Números y valores booleanos / literales (0, 100, true, false, null, undefined) */
 .tiptap pre .hljs-number {
-  color: #b5cea8 !important; /* Verde menta números VS Code */
+  color: var(--code-number) !important;
 }
 
 .tiptap pre .hljs-literal,
 .tiptap pre .hljs-boolean {
-  color: #569cd6 !important; /* Azul literales VS Code */
+  color: var(--code-literal) !important;
 }
 
-/* Comentarios */
 .tiptap pre .hljs-comment,
 .tiptap pre .hljs-quote {
-  color: #6a9955 !important; /* Verde comentarios VS Code */
+  color: var(--code-comment) !important;
   font-style: italic;
 }
 
-/* Tipos nativos y clases (Promise, Array, String, number, boolean, void) */
 .tiptap pre .hljs-type,
 .tiptap pre .hljs-built_in,
 .tiptap pre .hljs-builtin-name {
-  color: #4ec9b0 !important; /* Turquesa tipos VS Code */
+  color: var(--code-type) !important;
 }
 
-/* Etiquetas HTML / JSX y nombres de etiquetas (<div, <span, </button>) */
 .tiptap pre .hljs-tag {
-  color: #808080 !important;
+  color: var(--code-tag) !important;
 }
 .tiptap pre .hljs-name {
-  color: #569cd6 !important; /* Azul de etiqueta */
+  color: var(--code-name) !important;
 }
 
-/* Operadores y puntuación (=, =>, &&, ||, +, -, etc.) */
 .tiptap pre .hljs-operator,
 .tiptap pre .hljs-punctuation {
-  color: #d4d4d4 !important;
+  color: var(--code-operator) !important;
 }
 
-/* Variables explícitas y parámetros */
 .tiptap pre .hljs-variable,
 .tiptap pre .hljs-template-variable,
 .tiptap pre .hljs-params {
-  color: #9cdcfe !important; /* Celeste variables VS Code */
+  color: var(--code-variable) !important;
 }
 
 .tiptap pre .hljs-regexp,
 .tiptap pre .hljs-link {
-  color: #d16969 !important;
+  color: var(--code-regexp) !important;
 }
 
 .tiptap pre .hljs-meta {
-  color: #9cdcfe !important;
+  color: var(--code-meta) !important;
 }
 
 .tiptap pre .hljs-deletion {
-  background: rgba(244, 63, 94, 0.2);
-  color: #fda4af;
+  background: var(--code-deletion-bg);
+  color: var(--code-deletion-fg);
 }
 
 .tiptap pre .hljs-addition {
-  background: rgba(74, 222, 128, 0.2);
-  color: #86efac;
+  background: var(--code-addition-bg);
+  color: var(--code-addition-fg);
 }
 
 .tiptap pre .hljs-emphasis {
@@ -467,58 +478,28 @@ html.dark .sheet-light-mode .tiptap blockquote strong {
   font-weight: bold;
 }
 
-/* Modo Claro (Estilo VS Code Light+) */
-html:not(.dark) .veyra-code-block-wrapper pre {
-  color: #001080 !important; /* Variables / Identificadores en azul marino oscuro */
-}
-
-html:not(.dark) .tiptap pre .hljs-keyword,
-html:not(.dark) .tiptap pre .hljs-selector-tag {
-  color: #af00db !important; /* Púrpura */
-  font-weight: 500;
-}
-
-html:not(.dark) .tiptap pre .hljs-title.function_,
-html:not(.dark) .tiptap pre .hljs-title.class_,
-html:not(.dark) .tiptap pre .hljs-title {
-  color: #795e26 !important; /* Ocre / amarillo oscuro funciones */
-  font-weight: 500;
-}
-
-html:not(.dark) .tiptap pre .hljs-property,
-html:not(.dark) .tiptap pre .hljs-attr,
-html:not(.dark) .tiptap pre .hljs-attribute {
-  color: #0070c1 !important; /* Azul propiedad */
-}
-
-html:not(.dark) .tiptap pre .hljs-string,
-html:not(.dark) .tiptap pre .hljs-doctag {
-  color: #a31515 !important; /* Rojo vino strings */
-}
-
-html:not(.dark) .tiptap pre .hljs-number {
-  color: #098658 !important; /* Verde numérico */
-}
-
-html:not(.dark) .tiptap pre .hljs-literal,
-html:not(.dark) .tiptap pre .hljs-boolean {
-  color: #0000ff !important; /* Azul */
-}
-
-html:not(.dark) .tiptap pre .hljs-comment,
-html:not(.dark) .tiptap pre .hljs-quote {
-  color: #008000 !important; /* Verde comentarios */
-  font-style: italic;
-}
-
-html:not(.dark) .tiptap pre .hljs-type,
-html:not(.dark) .tiptap pre .hljs-built_in,
-html:not(.dark) .tiptap pre .hljs-builtin-name {
-  color: #267f99 !important; /* Teal */
-}
-
-html:not(.dark) .tiptap pre .hljs-name {
-  color: #800000 !important;
+/* Modo Claro (Estilo VS Code Light+ — también cuando la hoja es blanca en modo oscuro) */
+html:not(.dark) .veyra-code-block-wrapper,
+html.dark .sheet-light-mode .veyra-code-block-wrapper {
+  --code-fg: #1e293b;
+  --code-keyword: #af00db;
+  --code-function: #795e26;
+  --code-property: #0070c1;
+  --code-string: #a31515;
+  --code-number: #098658;
+  --code-literal: #0000ff;
+  --code-comment: #008000;
+  --code-type: #267f99;
+  --code-tag: #64748b;
+  --code-name: #800000;
+  --code-operator: #334155;
+  --code-variable: #001080;
+  --code-regexp: #b91c1c;
+  --code-meta: #0369a1;
+  --code-deletion-bg: rgba(244, 63, 94, 0.12);
+  --code-deletion-fg: #be123c;
+  --code-addition-bg: rgba(34, 197, 94, 0.14);
+  --code-addition-fg: #15803d;
 }
 
 .tiptap pre code {
@@ -537,7 +518,7 @@ html:not(.dark) .tiptap pre .hljs-name {
   padding: 0.15rem 0.375rem;
   border-radius: 4px;
   font-size: 0.875em;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 /* Bullet Lists */
@@ -671,7 +652,7 @@ html:not(.dark) .tiptap pre .hljs-name {
 }
 
 .tiptap ol li:hover::marker {
-  color: var(--accent-primary, #60A5FA);
+  color: var(--accent-primary, #2DD4BF);
 }
 
 /* Text Alignments */
@@ -710,24 +691,24 @@ html:not(.dark) .tiptap pre .hljs-name {
 
 /* Modo claro: asegurar que todo el texto y encabezados se adapten con contraste nítido */
 html:not(.dark) .tiptap {
-  color: #18181B !important;
+  color: #111827 !important;
 }
 
 html:not(.dark) .tiptap blockquote {
-  color: #475569 !important;
+  color: #4B5563 !important;
   background: rgba(0, 0, 0, 0.03);
   border-left-color: var(--accent-primary);
 }
 
 html:not(.dark) .tiptap pre {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
-  color: #0f172a;
+  background-color: #F3F4F6;
+  border-color: rgba(0, 0, 0, 0.10);
+  color: #111827;
 }
 
 html:not(.dark) .tiptap :not(pre)>code {
   background-color: rgba(0, 0, 0, 0.06);
-  color: #0284c7;
+  color: #0D9488;
 }
 
 html:not(.dark) .tiptap p,
@@ -740,7 +721,7 @@ html:not(.dark) .tiptap h6,
 html:not(.dark) .tiptap li,
 html:not(.dark) .tiptap td,
 html:not(.dark) .tiptap th {
-  color: #18181B !important;
+  color: #111827 !important;
 }
 
 /* En modo claro, anular colores de texto blanco/gris claro guardados en dark mode */
@@ -768,24 +749,27 @@ html:not(.dark) .tiptap [style*="rgb(209" i] {
 
 /* En modo oscuro, asegurar que el texto sea claro y anular colores oscuros guardados en light mode */
 html.dark .tiptap {
-  color: #EDEDEF !important;
+  color: #F3F4F6 !important;
 }
 
 html.dark .tiptap [style*="#18181B" i],
+html.dark .tiptap [style*="#111827" i],
 html.dark .tiptap [style*="#000000" i],
 html.dark .tiptap [style*="#111113" i],
 html.dark .tiptap [style*="#0B0B0C" i],
+html.dark .tiptap [style*="#0E0F11" i],
 html.dark .tiptap [style*="#27272A" i],
 html.dark .tiptap [style*="#3F3F46" i],
 html.dark .tiptap [style*="color: black" i],
 html.dark .tiptap [style*="color:black" i],
 html.dark .tiptap [style*="rgb(24, 24, 27)" i],
 html.dark .tiptap [style*="rgb(24,24,27)" i],
+html.dark .tiptap [style*="rgb(17, 24, 39)" i],
 html.dark .tiptap [style*="rgb(0, 0, 0)" i],
 html.dark .tiptap [style*="rgb(0,0,0)" i],
 html.dark .tiptap [style*="rgb(17, 17, 19)" i],
 html.dark .tiptap [style*="rgb(11, 11, 12)" i] {
-  color: #EDEDEF !important;
+  color: #F3F4F6 !important;
 }
 
 /* ==========================================================================
@@ -799,23 +783,23 @@ html.dark .sheet-light-mode {
 }
 
 html.dark .sheet-light-mode .prose {
-  --tw-prose-body: #18181b !important;
-  --tw-prose-headings: #18181b !important;
-  --tw-prose-lead: #3f3f46 !important;
-  --tw-prose-links: var(--accent-primary, #3b82f6) !important;
-  --tw-prose-bold: #18181b !important;
-  --tw-prose-counters: #71717a !important;
-  --tw-prose-bullets: #a1a1aa !important;
+  --tw-prose-body: #111827 !important;
+  --tw-prose-headings: #111827 !important;
+  --tw-prose-lead: #4B5563 !important;
+  --tw-prose-links: var(--accent-primary, #0D9488) !important;
+  --tw-prose-bold: #111827 !important;
+  --tw-prose-counters: #4B5563 !important;
+  --tw-prose-bullets: #9CA3AF !important;
   --tw-prose-hr: #e4e4e7 !important;
   --tw-prose-quotes: #27272a !important;
-  --tw-prose-quote-borders: var(--accent-primary, #3b82f6) !important;
-  --tw-prose-captions: #71717a !important;
-  --tw-prose-code: #0f172a !important;
-  --tw-prose-pre-code: #0f172a !important;
-  --tw-prose-pre-bg: #f8fafc !important;
+  --tw-prose-quote-borders: var(--accent-primary, #0D9488) !important;
+  --tw-prose-captions: #4B5563 !important;
+  --tw-prose-code: #111827 !important;
+  --tw-prose-pre-code: #111827 !important;
+  --tw-prose-pre-bg: #F3F4F6 !important;
   --tw-prose-th-borders: #cbd5e1 !important;
   --tw-prose-td-borders: #cbd5e1 !important;
-  color: #18181B !important;
+  color: #111827 !important;
 }
 
 html.dark .sheet-light-mode .tiptap {
@@ -911,7 +895,7 @@ html.dark .sheet-light-mode .veyra-table[data-table-style="striped"] tr:nth-chil
 }
 
 html.dark .sheet-light-mode input,
-html.dark .sheet-light-mode textarea {
+html.dark .sheet-light-mode textarea:not(.veyra-math-editor-textarea) {
   color: #18181B !important;
 }
 
@@ -924,7 +908,7 @@ html.dark .sheet-light-mode .veyra-inline-prompt {
 
 html.dark .sheet-light-mode .veyra-inline-prompt input.veyra-inline-prompt-input {
   color: #f4f4f5 !important;
-  caret-color: var(--accent-primary, #60A5FA) !important;
+  caret-color: var(--accent-primary, #2DD4BF) !important;
 }
 
 html.dark .sheet-light-mode .veyra-inline-prompt input.veyra-inline-prompt-input::placeholder {
@@ -932,8 +916,11 @@ html.dark .sheet-light-mode .veyra-inline-prompt input.veyra-inline-prompt-input
 }
 
 html.dark .sheet-light-mode .tiptap .veyra-inline-prompt input.veyra-inline-prompt-input::selection,
-html.dark .sheet-light-mode .ProseMirror .veyra-inline-prompt input.veyra-inline-prompt-input::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 45%, transparent) !important;
+html.dark .sheet-light-mode .ProseMirror .veyra-inline-prompt input.veyra-inline-prompt-input::selection,
+html.dark .sheet-light-mode .tiptap textarea.veyra-math-editor-textarea::selection,
+html.dark .sheet-light-mode .ProseMirror textarea.veyra-math-editor-textarea::selection,
+html.dark textarea.veyra-math-editor-textarea::selection {
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 45%, transparent) !important;
   color: #ffffff !important;
 }
 
@@ -1010,9 +997,9 @@ html.dark .sheet-light-mode [data-bookmark-card] .veyra-bookmark-domain {
    Modo Papel Oscuro en la Hoja (Interfaz clara con Hoja oscura)
    ========================================================================== */
 html:not(.dark) .sheet-dark-mode {
-  background-color: #161619 !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  color: #EDEDEF !important;
+  background-color: #16181C !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #F3F4F6 !important;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.25) !important;
   color-scheme: dark;
 }
@@ -1023,32 +1010,32 @@ html:not(.dark) .sheet-dark-mode ::-webkit-scrollbar-thumb {
 
 html:not(.dark) .sheet-dark-mode ::selection,
 html:not(.dark) .sheet-dark-mode *::selection {
-  background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 34%, transparent) !important;
-  color: #EDEDEF !important;
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 34%, transparent) !important;
+  color: #F3F4F6 !important;
 }
 
 html:not(.dark) .sheet-dark-mode .prose {
-  --tw-prose-body: #EDEDEF !important;
+  --tw-prose-body: #F3F4F6 !important;
   --tw-prose-headings: #FFFFFF !important;
-  --tw-prose-lead: #A1A1AA !important;
-  --tw-prose-links: var(--accent-primary, #60A5FA) !important;
+  --tw-prose-lead: #9CA3AF !important;
+  --tw-prose-links: var(--accent-primary, #2DD4BF) !important;
   --tw-prose-bold: #FFFFFF !important;
-  --tw-prose-counters: #8A8A93 !important;
-  --tw-prose-bullets: #71717A !important;
-  --tw-prose-hr: rgba(255, 255, 255, 0.1) !important;
+  --tw-prose-counters: #9CA3AF !important;
+  --tw-prose-bullets: #6B7280 !important;
+  --tw-prose-hr: rgba(255, 255, 255, 0.10) !important;
   --tw-prose-quotes: #E4E4E7 !important;
-  --tw-prose-quote-borders: var(--accent-primary, #60A5FA) !important;
-  --tw-prose-captions: #8A8A93 !important;
-  --tw-prose-code: #EDEDEF !important;
-  --tw-prose-pre-code: #EDEDEF !important;
-  --tw-prose-pre-bg: #111113 !important;
+  --tw-prose-quote-borders: var(--accent-primary, #2DD4BF) !important;
+  --tw-prose-captions: #9CA3AF !important;
+  --tw-prose-code: #F3F4F6 !important;
+  --tw-prose-pre-code: #F3F4F6 !important;
+  --tw-prose-pre-bg: #0E0F11 !important;
   --tw-prose-th-borders: rgba(255, 255, 255, 0.12) !important;
   --tw-prose-td-borders: rgba(255, 255, 255, 0.08) !important;
-  color: #EDEDEF !important;
+  color: #F3F4F6 !important;
 }
 
 html:not(.dark) .sheet-dark-mode .tiptap {
-  color: #EDEDEF !important;
+  color: #F3F4F6 !important;
 }
 
 html:not(.dark) .sheet-dark-mode .tiptap p,
@@ -1065,7 +1052,7 @@ html:not(.dark) .sheet-dark-mode .tiptap strong,
 html:not(.dark) .sheet-dark-mode .tiptap b,
 html:not(.dark) .sheet-dark-mode .tiptap em,
 html:not(.dark) .sheet-dark-mode .tiptap i {
-  color: #EDEDEF !important;
+  color: #F3F4F6 !important;
 }
 
 html:not(.dark) .sheet-dark-mode .tiptap [style*="color:"] strong,
@@ -1293,7 +1280,7 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
 /* Contorno en selección */
 .veyra-youtube-node.is-selected .veyra-youtube-wrapper,
 .veyra-youtube-node[data-selected="true"] .veyra-youtube-wrapper {
-  outline: 1px solid var(--accent-primary, #60A5FA);
+  outline: 1px solid var(--accent-primary, #2DD4BF);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -1461,17 +1448,17 @@ html.dark .sheet-light-mode .veyra-youtube-node[data-embed="false"] a {
   text-align: right;
 }
 
-/* Sonner Toast Styling conforming to Veyra Design System */
+/* Sonner Toast Styling conforming to Kuraly Design System */
 [data-sonner-toaster] {
   --normal-bg: var(--bg-surface);
   --normal-text: var(--text-main);
   --normal-border: var(--border-main);
   --success-bg: var(--bg-surface);
   --success-text: var(--text-main);
-  --success-border: #22c55e;
+  --success-border: #10B981;
   --error-bg: var(--bg-surface);
   --error-text: var(--text-main);
-  --error-border: #ef4444;
+  --error-border: #E11D48;
   --border-radius: 8px;
 }
 
@@ -1482,11 +1469,11 @@ html.dark .sheet-light-mode .veyra-youtube-node[data-embed="false"] a {
 }
 
 [data-sonner-toast][data-type="error"] {
-  border-left-color: #ef4444;
+  border-left-color: #E11D48;
 }
 
 [data-sonner-toast][data-type="success"] {
-  border-left-color: #22c55e;
+  border-left-color: #10B981;
 }
 
 /* Inline Image Node Canonical Classes (Web & Mobile Shared Specification) */
@@ -1604,7 +1591,7 @@ figcaption,
 }
 
 /* ==========================================================================
-   Tablas TipTap (Veyra Tables)
+   Tablas TipTap (Kuraly Tables)
    ========================================================================== */
 
 .tableWrapper {
@@ -1788,8 +1775,128 @@ figcaption,
   right: 0;
   top: 0;
   bottom: 0;
-  background: color-mix(in srgb, var(--accent-primary, #60A5FA) 18%, transparent);
+  background: color-mix(in srgb, var(--accent-primary, #2DD4BF) 18%, transparent);
   pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FÓRMULAS TIPO EXCEL EN TABLAS (Guías A1, indicador fx, referencias)
+   ═══════════════════════════════════════════════════════════════ */
+.veyra-table-coords-active [data-col-label]::before {
+  content: attr(data-col-label);
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.03em;
+  color: rgba(100, 116, 139, 0.72);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.dark .veyra-table-coords-active [data-col-label]::before,
+html:not(.dark) .sheet-dark-mode .veyra-table-coords-active [data-col-label]::before {
+  color: rgba(161, 161, 170, 0.72);
+}
+
+html.dark .sheet-light-mode .veyra-table-coords-active [data-col-label]::before {
+  color: rgba(100, 116, 139, 0.72);
+}
+
+.veyra-table-coords-active [data-row-label]:not(.selectedCell)::after {
+  content: attr(data-row-label);
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: rgba(100, 116, 139, 0.72);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.dark .veyra-table-coords-active [data-row-label]:not(.selectedCell)::after,
+html:not(.dark) .sheet-dark-mode .veyra-table-coords-active [data-row-label]:not(.selectedCell)::after {
+  color: rgba(161, 161, 170, 0.72);
+}
+
+html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.selectedCell)::after {
+  color: rgba(100, 116, 139, 0.72);
+}
+
+.veyra-table .veyra-formula-cell {
+  background-image: linear-gradient(225deg, var(--accent-primary, #2DD4BF) 6px, transparent 6px);
+  background-size: 8px 8px;
+  background-position: top right;
+  background-repeat: no-repeat;
+}
+
+.veyra-table .veyra-formula-error {
+  color: #ef4444 !important;
+  font-weight: 600;
+}
+
+.veyra-table .veyra-formula-editing-cell {
+  box-shadow: inset 0 0 0 2px var(--accent-primary, #2DD4BF) !important;
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 10%, transparent) !important;
+}
+
+.veyra-table-formula-mode [data-cell-coord]:not(.veyra-formula-editing-cell) {
+  cursor: cell !important;
+}
+
+.veyra-table-formula-mode [data-cell-coord]:not(.veyra-formula-editing-cell):hover {
+  outline: 1.5px dashed var(--accent-primary, #2DD4BF);
+  outline-offset: -2px;
+}
+
+.veyra-table-formula-mode [data-cell-coord]:not(.veyra-formula-editing-cell):not([data-col-label]):hover::before {
+  content: attr(data-cell-coord);
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--accent-primary, #2DD4BF);
+  color: #09090b;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.veyra-table .veyra-formula-ref-color-0 {
+  box-shadow: inset 0 0 0 2px #3b82f6 !important;
+  background-color: rgba(59, 130, 246, 0.12) !important;
+}
+.veyra-table .veyra-formula-ref-color-1 {
+  box-shadow: inset 0 0 0 2px #10b981 !important;
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+.veyra-table .veyra-formula-ref-color-2 {
+  box-shadow: inset 0 0 0 2px #f59e0b !important;
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+.veyra-table .veyra-formula-ref-color-3 {
+  box-shadow: inset 0 0 0 2px #ec4899 !important;
+  background-color: rgba(236, 72, 153, 0.12) !important;
+}
+.veyra-table .veyra-formula-ref-color-4 {
+  box-shadow: inset 0 0 0 2px #8b5cf6 !important;
+  background-color: rgba(139, 92, 246, 0.12) !important;
+}
+.veyra-table .veyra-formula-ref-color-5 {
+  box-shadow: inset 0 0 0 2px #06b6d4 !important;
+  background-color: rgba(6, 182, 212, 0.12) !important;
 }
 
 .veyra-table .column-resize-handle {
@@ -2248,9 +2355,9 @@ figcaption,
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    color-mix(in srgb, var(--accent-primary, #60A5FA) 10%, transparent) 60%,
-    color-mix(in srgb, var(--accent-primary, #60A5FA) 28%, transparent) 90%,
-    color-mix(in srgb, var(--accent-primary, #60A5FA) 68%, transparent) 97%,
+    color-mix(in srgb, var(--accent-primary, #2DD4BF) 10%, transparent) 60%,
+    color-mix(in srgb, var(--accent-primary, #2DD4BF) 28%, transparent) 90%,
+    color-mix(in srgb, var(--accent-primary, #2DD4BF) 68%, transparent) 97%,
     transparent 100%
   );
   -webkit-mask-image: linear-gradient(
@@ -2466,7 +2573,7 @@ figcaption,
   animation: veyra-drag-stack-in 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Create with Veyra AI Proposal Reveal & Stagger Animations */
+/* Create with Kuraly AI Proposal Reveal & Stagger Animations */
 @keyframes veyra-proposal-reveal {
   from {
     opacity: 0;
@@ -2542,16 +2649,16 @@ figcaption,
 
 @keyframes veyra-search-pulse {
   0% {
-    background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 16%, transparent);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary, #60A5FA) 45%, transparent);
+    background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 16%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary, #2DD4BF) 45%, transparent);
   }
   45% {
-    background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 42%, transparent);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary, #60A5FA) 22%, transparent);
+    background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 42%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary, #2DD4BF) 22%, transparent);
   }
   100% {
-    background-color: color-mix(in srgb, var(--accent-primary, #60A5FA) 14%, transparent);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary, #60A5FA) 0%, transparent);
+    background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 14%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary, #2DD4BF) 0%, transparent);
   }
 }
 
@@ -2629,6 +2736,95 @@ figcaption,
 
 .animate-veyra-sheet-up {
   animation: veyra-sheet-slide-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes kuraly-float-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.32, 0.22);
+    filter: blur(4px);
+  }
+  45% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    filter: blur(0);
+  }
+}
+
+@keyframes kuraly-float-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.32, 0.22);
+    filter: blur(3px);
+  }
+}
+
+@keyframes kuraly-fab-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-kuraly-float-in {
+  animation: kuraly-float-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.animate-kuraly-float-out {
+  animation: kuraly-float-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  will-change: transform, opacity, filter;
+  pointer-events: none;
+}
+
+.animate-kuraly-fab-in {
+  animation: kuraly-fab-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes veyra-ribbon-in-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(12px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes veyra-ribbon-in-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-veyra-ribbon-in-right {
+  animation: veyra-ribbon-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-veyra-ribbon-in-left {
+  animation: veyra-ribbon-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
 }
 
 

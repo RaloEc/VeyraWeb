@@ -74,7 +74,7 @@ export const ResetPasswordPage: React.FC = () => {
               <svg className="w-7 h-7" viewBox="0 0 100 100" fill="none">
                 <path
                   d="M28 32 L50 72 L72 32"
-                  stroke="hsl(180, 49%, 45%)"
+                  stroke="var(--accent-primary, #0D9488)"
                   strokeWidth="11"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -82,11 +82,11 @@ export const ResetPasswordPage: React.FC = () => {
                 <circle cx="50" cy="40" r="6" fill="#fcfcfc" />
               </svg>
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-veyra-text">
+            <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-veyra-text">
               Restablecer Contraseña
             </h2>
             <p className="text-xs text-veyra-muted mt-1">
-              Ingresa tu nueva contraseña para acceder a Veyra
+              Ingresa tu nueva contraseña para acceder a Kuraly
             </p>
           </div>
 

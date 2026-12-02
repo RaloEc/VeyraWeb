@@ -48,7 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const userInitial = (user?.email?.[0] || 'V').toUpperCase();
+  const userInitial = (user?.email?.[0] || 'K').toUpperCase();
   const displayName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || 'Usuario';
 
   useEffect(() => {
@@ -62,6 +62,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, []);
 
   const availableAccents: { theme: AccentTheme; label: string; hex: string }[] = [
+    { theme: 'teal', label: 'Teal', hex: ACCENT_PALETTES.teal[isDark ? 'dark' : 'light'].primary },
     { theme: 'blue', label: 'Azul', hex: ACCENT_PALETTES.blue[isDark ? 'dark' : 'light'].primary },
     { theme: 'purple', label: 'Púrpura', hex: ACCENT_PALETTES.purple[isDark ? 'dark' : 'light'].primary },
     { theme: 'green', label: 'Verde', hex: ACCENT_PALETTES.green[isDark ? 'dark' : 'light'].primary },
@@ -89,7 +90,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <svg className="w-6 h-6" viewBox="0 0 100 100" fill="none">
             <path
               d="M28 32 L50 72 L72 32"
-              stroke="var(--accent-primary, #60A5FA)"
+              stroke="var(--accent-primary, #2DD4BF)"
               strokeWidth="11"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -195,7 +196,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <div className="text-[10px] font-semibold text-veyra-subtle uppercase tracking-wider mb-2">
                   Color de Acento
                 </div>
-                <div className="grid grid-cols-6 gap-1.5">
+                <div className="grid grid-cols-7 gap-1.5">
                   {availableAccents.map((item) => (
                     <button
                       key={item.theme}

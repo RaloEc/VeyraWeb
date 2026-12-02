@@ -65,6 +65,7 @@ export function useAuth() {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           if (typeof window !== 'undefined') {
             try {
+              localStorage.removeItem('kuraly_web_auth_token');
               localStorage.removeItem('veyra_web_auth_token');
             } catch (_) {}
           }
@@ -135,7 +136,7 @@ export function useAuth() {
           });
           if (typeof window !== 'undefined') {
             try {
-              localStorage.setItem(`veyra_prompt_notifications_${userId}`, '1');
+              localStorage.setItem(`kuraly_prompt_notifications_${userId}`, '1');
             } catch (_) {}
           }
           supabase
@@ -171,7 +172,7 @@ export function useAuth() {
         }
         if (typeof window !== 'undefined') {
           try {
-            localStorage.setItem(`veyra_prompt_notifications_${userId}`, '1');
+            localStorage.setItem(`kuraly_prompt_notifications_${userId}`, '1');
           } catch (_) {}
         }
       } else if (error) {

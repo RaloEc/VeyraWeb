@@ -125,7 +125,7 @@ export const QuickScratchpadWidget: React.FC<QuickScratchpadWidgetProps> = ({
             type="button"
             disabled={isConverting}
             onClick={handleConvertToNote}
-            title="Convertir este apunte en una nota en Veyra"
+            title="Convertir este apunte en una nota en Kuraly"
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-veyra-card dark:bg-veyra-card/80 border border-black/[0.08] hover:border-black/[0.15] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-transparent dark:shadow-none dark:hover:bg-veyra-card text-veyra-text text-xs font-medium transition-all disabled:opacity-40 cursor-pointer shrink-0"
           >
             {isConverting ? (

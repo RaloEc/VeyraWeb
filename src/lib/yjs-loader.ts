@@ -280,6 +280,11 @@ function appendTableElement(container: Y.XmlFragment | Y.XmlElement, tableEl: HT
         yCell.setAttribute('backgroundColor', bgColor);
       }
 
+      const formulaAttr = cellEl.getAttribute('data-formula');
+      if (formulaAttr) {
+        yCell.setAttribute('formula', formulaAttr);
+      }
+
       yRow.push([yCell]);
       insertDomNodesIntoContainer(yCell, Array.from(cellEl.childNodes));
 
@@ -1035,6 +1040,16 @@ export function yElementToHtml(el: Y.XmlElement | Y.XmlText): string {
         const safeBg = String(bg).replace(/"/g, '&quot;');
         cellAttrs.push(`data-background-color="${safeBg}"`);
         cellAttrs.push(`style="background-color: ${safeBg};"`);
+      }
+      const formula = el.getAttribute('formula');
+      if (formula) {
+        const safeFormula = String(formula)
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        cellAttrs.push(`data-formula="${safeFormula}"`);
+        cellAttrs.push('data-is-formula="true"');
       }
       const attrStr = cellAttrs.length > 0 ? ` ${cellAttrs.join(' ')}` : '';
       return `<${tag}${attrStr}>${childrenHtml}</${tag}>`;

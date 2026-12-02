@@ -4,6 +4,7 @@ import { selectedRect, CellSelection, mergeCells, TableMap } from '@tiptap/pm/ta
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { toast } from 'sonner';
+import { createTableFormulaPlugin } from './TableFormulaPlugin';
 
 export const CustomTableCell = TableCell.extend({
   addAttributes() {
@@ -20,6 +21,19 @@ export const CustomTableCell = TableCell.extend({
           return {
             style: `background-color: ${attributes.backgroundColor};`,
             'data-background-color': attributes.backgroundColor,
+          };
+        },
+      },
+      formula: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-formula') || null,
+        renderHTML: (attributes: Record<string, any>) => {
+          if (!attributes.formula) {
+            return {};
+          }
+          return {
+            'data-formula': attributes.formula,
+            'data-is-formula': 'true',
           };
         },
       },
@@ -42,6 +56,19 @@ export const CustomTableHeader = TableHeader.extend({
           return {
             style: `background-color: ${attributes.backgroundColor};`,
             'data-background-color': attributes.backgroundColor,
+          };
+        },
+      },
+      formula: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-formula') || null,
+        renderHTML: (attributes: Record<string, any>) => {
+          if (!attributes.formula) {
+            return {};
+          }
+          return {
+            'data-formula': attributes.formula,
+            'data-is-formula': 'true',
           };
         },
       },
@@ -313,6 +340,7 @@ export const CustomTable = Table.extend({
   },
   addProseMirrorPlugins() {
     return [
+      createTableFormulaPlugin(),
       ...(this.parent?.() || []),
       createRowResizingPlugin(),
     ];

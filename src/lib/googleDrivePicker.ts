@@ -117,7 +117,7 @@ async function getAccessTokenOrThrow(): Promise<string> {
     error,
   } = await supabase.auth.getSession();
   if (error || !session?.access_token) {
-    throw new Error('Tu sesión de Veyra expiró. Inicia sesión de nuevo para adjuntar desde Drive.');
+    throw new Error('Tu sesión de Kuraly expiró. Inicia sesión de nuevo para adjuntar desde Drive.');
   }
   return session.access_token;
 }

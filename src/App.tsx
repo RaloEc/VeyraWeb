@@ -68,10 +68,13 @@ function AuthenticatedAppContent({
 
   useEffect(() => {
     if (loading || !userId || typeof window === 'undefined') return;
-    const promptKey = `veyra_prompt_notifications_${userId}`;
+    const promptKey = `kuraly_prompt_notifications_${userId}`;
+    const legacyPromptKey = `veyra_prompt_notifications_${userId}`;
     try {
-      if (localStorage.getItem(promptKey) !== '1') return;
+      const hasPrompt = localStorage.getItem(promptKey) === '1' || localStorage.getItem(legacyPromptKey) === '1';
+      if (!hasPrompt) return;
       localStorage.removeItem(promptKey);
+      localStorage.removeItem(legacyPromptKey);
     } catch {
       return;
     }
@@ -79,7 +82,7 @@ function AuthenticatedAppContent({
     if (!('Notification' in window) || Notification.permission === 'granted') return;
 
     toast.info('Activa las notificaciones', {
-      id: 'veyra-enable-notifications-prompt',
+      id: 'kuraly-enable-notifications-prompt',
       description: 'Habilita los avisos para recibir alertas de tus recordatorios y eventos a tiempo.',
       duration: 12000,
       action: {
@@ -169,16 +172,16 @@ function AuthenticatedAppContent({
           <svg className="w-8 h-8" viewBox="0 0 100 100" fill="none">
             <path
               d="M28 32 L50 72 L72 32"
-              stroke="var(--accent-primary, #60A5FA)"
+              stroke="var(--accent-primary, #2DD4BF)"
               strokeWidth="11"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <circle cx="50" cy="40" r="6" fill="#fcfcfc" />
+            <circle cx="50" cy="40" r="6" fill="#F3F4F6" />
           </svg>
         </div>
         <p className="text-xs font-medium text-veyra-muted tracking-wider uppercase">
-          Iniciando Veyra...
+          Iniciando Kuraly...
         </p>
       </div>
     );

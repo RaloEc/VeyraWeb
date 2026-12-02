@@ -24,8 +24,10 @@ interface PomodoroSyncPayload extends StoredPomodoroState {
   senderId: string;
 }
 
-const STORAGE_KEY = 'veyra_pomodoro_state_v1';
-const DURATIONS_STORAGE_KEY = 'veyra_pomodoro_durations_v1';
+const STORAGE_KEY = 'kuraly_pomodoro_state_v1';
+const LEGACY_STORAGE_KEY = 'veyra_pomodoro_state_v1';
+const DURATIONS_STORAGE_KEY = 'kuraly_pomodoro_durations_v1';
+const LEGACY_DURATIONS_STORAGE_KEY = 'veyra_pomodoro_durations_v1';
 
 function clampMinutes(mins: number): number {
   if (!Number.isFinite(mins)) return 25;
@@ -37,7 +39,7 @@ function loadInitialDurations(): Record<PomodoroMode, number> {
     return { ...POMODORO_DURATIONS };
   }
   try {
-    const raw = localStorage.getItem(DURATIONS_STORAGE_KEY);
+    const raw = localStorage.getItem(DURATIONS_STORAGE_KEY) ?? localStorage.getItem(LEGACY_DURATIONS_STORAGE_KEY);
     if (!raw) return { ...POMODORO_DURATIONS };
     const parsed = JSON.parse(raw) as Partial<Record<PomodoroMode, number>>;
     const sanitize = (val: unknown, fallbackSeconds: number) =>
@@ -57,7 +59,12 @@ function loadInitialDurations(): Record<PomodoroMode, number> {
 function loadInitialState(initialDurations: Record<PomodoroMode, number>): StoredPomodoroState {
   const legacyCompleted =
     typeof window !== 'undefined'
-      ? parseInt(localStorage.getItem('veyra_pomodoro_completed') || '0', 10) || 0
+      ? parseInt(
+          localStorage.getItem('kuraly_pomodoro_completed') ??
+            localStorage.getItem('veyra_pomodoro_completed') ??
+            '0',
+          10
+        ) || 0
       : 0;
 
   if (typeof window === 'undefined') {
@@ -72,7 +79,7 @@ function loadInitialState(initialDurations: Record<PomodoroMode, number>): Store
   }
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) {
       return {
         mode: 'work',
@@ -278,7 +285,7 @@ export const PomodoroProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (typeof window === 'undefined') return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      localStorage.setItem('veyra_pomodoro_completed', String(state.completedSessions));
+      localStorage.setItem('kuraly_pomodoro_completed', String(state.completedSessions));
     } catch {
       // ignore storage quota errors
     }

@@ -32,12 +32,12 @@ export default {
           canvas: cssVarColor('--bg-main'),
           card: cssVarColor('--bg-surface'),
           elevated: cssVarColor('--bg-elevated'),
-          hover: cssVarColor('--bg-hover', '#191919'),
-          border: cssVarColor('--border-main', '#2b2b2b'),
-          borderSubtle: cssVarColor('--border-subtle', '#232323'),
-          text: cssVarColor('--text-main', '#fcfcfc'),
-          muted: cssVarColor('--text-muted', '#a6a6a6'),
-          subtle: cssVarColor('--text-subtle', '#666666'),
+          hover: cssVarColor('--bg-hover', 'rgba(255, 255, 255, 0.04)'),
+          border: cssVarColor('--border-main', 'rgba(255, 255, 255, 0.10)'),
+          borderSubtle: cssVarColor('--border-subtle', 'rgba(255, 255, 255, 0.06)'),
+          text: cssVarColor('--text-main', '#F3F4F6'),
+          muted: cssVarColor('--text-muted', '#9CA3AF'),
+          subtle: cssVarColor('--text-subtle', '#6B7280'),
           teal: {
             DEFAULT: cssVarColor('--accent-primary'),
             hover: cssVarColor('--accent-muted'),
@@ -45,9 +45,9 @@ export default {
             subtle: 'var(--accent-bg)',
           },
           priority: {
-            normal: '#3ab0b0',
-            strict: '#f59e0b',
-            critical: '#ef4444',
+            normal: '#0D9488',
+            strict: '#F59E0B',
+            critical: '#E11D48',
           }
         }
       },
@@ -59,7 +59,9 @@ export default {
         'pill': '9999px',
       },
       fontFamily: {
+        display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       transitionDuration: {
         DEFAULT: '150ms',

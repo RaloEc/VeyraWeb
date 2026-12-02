@@ -12,6 +12,7 @@ import { useSharedNotes } from './useSharedNotes';
 import { EventModal } from '../EventModal';
 import { ReminderModal } from '../../reminders/ReminderModal';
 import { CreateWithVeyraAssistant } from '../../../components/common/CreateWithVeyraAssistant';
+import { FloatingKuralyPanel } from '../../../components/common/FloatingKuralyPanel';
 
 export interface AgendaDashboardViewProps {
   eventsHook?: ReturnType<typeof useEvents>;
@@ -199,35 +200,35 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
         onSave={handleSaveReminder}
       />
 
-      {isQuickAIModalOpen && (
-        <aside
-          aria-label="Crear con Veyra"
-          className={`fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-full max-h-[calc(100vh-2rem)] rounded-[24px] bg-veyra-card border border-veyra-border shadow-2xl p-5 flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200 transition-[max-width] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isQuickAIExpanded ? 'sm:max-w-[560px]' : 'sm:max-w-[440px]'
-          }`}
-        >
-          <CreateWithVeyraAssistant
-            variant="sidebar"
-            onClose={() => {
-              setIsQuickAIModalOpen(false);
-              setIsQuickAIExpanded(false);
-            }}
-            onHasProposalChange={setIsQuickAIExpanded}
-            onManualReminder={() => setIsReminderModalOpen(true)}
-            onManualEvent={() => setIsEventModalOpen(true)}
-            onManualNote={handleOpenNewNote}
-            onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
-            onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
-            onSaveNote={async (title, contentHtml) => {
-              const created = await onCreateNote(null, null, title, contentHtml);
-              if (created && typeof created === 'object' && 'id' in created && created.id) {
-                onSelectNote(created.id);
-              }
-            }}
-            autoFocus={true}
-          />
-        </aside>
-      )}
+      <FloatingKuralyPanel
+        isOpen={isQuickAIModalOpen}
+        isExpanded={isQuickAIExpanded}
+        onClose={() => {
+          setIsQuickAIModalOpen(false);
+          setIsQuickAIExpanded(false);
+        }}
+      >
+        <CreateWithVeyraAssistant
+          variant="sidebar"
+          onClose={() => {
+            setIsQuickAIModalOpen(false);
+            setIsQuickAIExpanded(false);
+          }}
+          onHasProposalChange={setIsQuickAIExpanded}
+          onManualReminder={() => setIsReminderModalOpen(true)}
+          onManualEvent={() => setIsEventModalOpen(true)}
+          onManualNote={handleOpenNewNote}
+          onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
+          onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
+          onSaveNote={async (title, contentHtml) => {
+            const created = await onCreateNote(null, null, title, contentHtml);
+            if (created && typeof created === 'object' && 'id' in created && created.id) {
+              onSelectNote(created.id);
+            }
+          }}
+          autoFocus={true}
+        />
+      </FloatingKuralyPanel>
     </div>
   );
 };

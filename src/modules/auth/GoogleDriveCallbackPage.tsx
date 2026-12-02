@@ -149,7 +149,7 @@ export const GoogleDriveCallbackPage: React.FC<GoogleDriveCallbackPageProps> = (
         </div>
 
         <Button onClick={handleCloseOrReturn} variant="secondary" size="md" className="w-full">
-          {status === 'done' ? 'Cerrar ventana' : 'Volver a Veyra'}
+          {status === 'done' ? 'Cerrar ventana' : 'Volver a Kuraly'}
         </Button>
       </div>
     </div>

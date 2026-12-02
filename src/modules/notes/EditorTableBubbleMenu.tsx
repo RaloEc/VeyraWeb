@@ -21,6 +21,7 @@ import {
   Copy,
   CopyPlus,
   BookmarkPlus,
+  X,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../lib/utils';
@@ -31,6 +32,16 @@ import {
   copyTableToClipboard,
   duplicateTable,
 } from './extensions/TableExtensions';
+import {
+  cancelCellFormula,
+  commitCellFormula,
+  getSmartAutoSumRange,
+  previewFormulaInActiveTable,
+  startCellFormulaEdit,
+  tableFormulaPluginKey,
+  updateDraftFormulaFromBar,
+  type TableFormulaPluginState,
+} from './extensions/TableFormulaPlugin';
 
 export interface EditorTableBubbleMenuProps {
   editor: Editor | null;
@@ -67,6 +78,17 @@ const BORDER_COLORS = [
   { label: 'Rojo suave', value: '#fca5a5', bgClass: 'bg-rose-300' },
 ];
 
+const FORMULA_PRESETS = [
+  { id: 'sum', label: 'SUMA', syntax: '=SUM(A1:A5)', desc: 'Suma celdas o rangos', snippet: '=SUM(' },
+  { id: 'avg', label: 'PROMEDIO', syntax: '=PROMEDIO(A1:A5)', desc: 'Media aritmética', snippet: '=PROMEDIO(' },
+  { id: 'sub', label: 'RESTA', syntax: '=RESTA(A1, B1)', desc: 'Resta valores en orden', snippet: '=RESTA(' },
+  { id: 'min', label: 'MIN', syntax: '=MIN(A1:A5)', desc: 'Valor mínimo', snippet: '=MIN(' },
+  { id: 'max', label: 'MAX', syntax: '=MAX(A1:A5)', desc: 'Valor máximo', snippet: '=MAX(' },
+  { id: 'count', label: 'CONTAR', syntax: '=CONTAR(A1:A5)', desc: 'Cuenta celdas numéricas', snippet: '=CONTAR(' },
+  { id: 'if', label: 'SI', syntax: '=SI(A1>0, "OK", "No")', desc: 'Condición lógica', snippet: '=SI(' },
+  { id: 'custom', label: 'Escribir fórmula (=)', syntax: '=A1+B1', desc: 'Expresión libre con clics', snippet: '=' },
+];
+
 export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
   editor,
   onSaveTableAsTemplate,
@@ -80,6 +102,10 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
   const [isMergeMenuOpen, setIsMergeMenuOpen] = useState(false);
   const [mergeCoords, setMergeCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
+  const [isFxMenuOpen, setIsFxMenuOpen] = useState(false);
+  const [fxCoords, setFxCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [formulaState, setFormulaState] = useState<TableFormulaPluginState | null>(null);
+
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number; isSticky: boolean } | null>(null);
@@ -91,6 +117,10 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
   const styleMenuRef = useRef<HTMLDivElement>(null);
   const mergeBtnRef = useRef<HTMLButtonElement>(null);
   const mergeMenuRef = useRef<HTMLDivElement>(null);
+  const fxBtnRef = useRef<HTMLButtonElement>(null);
+  const fxMenuRef = useRef<HTMLDivElement>(null);
+  const formulaBarRef = useRef<HTMLDivElement>(null);
+  const formulaInputRef = useRef<HTMLInputElement>(null);
   const deleteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isColorMenuOpenRef = useRef(isColorMenuOpen);
@@ -99,6 +129,8 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
   isStyleMenuOpenRef.current = isStyleMenuOpen;
   const isMergeMenuOpenRef = useRef(isMergeMenuOpen);
   isMergeMenuOpenRef.current = isMergeMenuOpen;
+  const isFxMenuOpenRef = useRef(isFxMenuOpen);
+  isFxMenuOpenRef.current = isFxMenuOpen;
 
   const updateColorPosition = useCallback(() => {
     if (!colorBtnRef.current) return;
@@ -151,6 +183,23 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
     });
   }, []);
 
+  const updateFxPosition = useCallback(() => {
+    if (!fxBtnRef.current) return;
+    const rect = fxBtnRef.current.getBoundingClientRect();
+    const popoverWidth = 244;
+    const margin = 10;
+    let left = rect.left;
+    if (left + popoverWidth > window.innerWidth - margin) {
+      left = window.innerWidth - popoverWidth - margin;
+    }
+    if (left < margin) left = margin;
+
+    setFxCoords({
+      top: rect.bottom + 6,
+      left,
+    });
+  }, []);
+
   /**
    * Calcula la posición flotante del menú:
    * - En reposo: arriba de la tabla.
@@ -160,21 +209,30 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
   const updateMenuPosition = useCallback(() => {
     if (!editor || editor.isDestroyed) {
       setMenuPos(null);
+      setFormulaState(null);
       return;
     }
 
+    const currentFormulaState = tableFormulaPluginKey.getState(editor.state) ?? null;
+    setFormulaState(currentFormulaState);
+
     const isSubmenuOpen =
-      isColorMenuOpenRef.current || isStyleMenuOpenRef.current || isMergeMenuOpenRef.current;
+      isColorMenuOpenRef.current ||
+      isStyleMenuOpenRef.current ||
+      isMergeMenuOpenRef.current ||
+      isFxMenuOpenRef.current;
     const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
     const isFocusInsideTableMenu = Boolean(
       activeEl &&
         (menuRef.current?.contains(activeEl) ||
           colorMenuRef.current?.contains(activeEl) ||
           styleMenuRef.current?.contains(activeEl) ||
-          mergeMenuRef.current?.contains(activeEl))
+          mergeMenuRef.current?.contains(activeEl) ||
+          fxMenuRef.current?.contains(activeEl) ||
+          formulaBarRef.current?.contains(activeEl))
     );
 
-    if (!editor.isFocused && !isSubmenuOpen && !isFocusInsideTableMenu) {
+    if (!editor.isFocused && !isSubmenuOpen && !isFocusInsideTableMenu && !currentFormulaState?.editing) {
       setMenuPos(null);
       return;
     }
@@ -313,7 +371,18 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
     if (isColorMenuOpen) updateColorPosition();
     if (isStyleMenuOpen) updateStylePosition();
     if (isMergeMenuOpen) updateMergePosition();
-  }, [menuPos, isColorMenuOpen, isStyleMenuOpen, isMergeMenuOpen, updateColorPosition, updateStylePosition, updateMergePosition]);
+    if (isFxMenuOpen) updateFxPosition();
+  }, [
+    menuPos,
+    isColorMenuOpen,
+    isStyleMenuOpen,
+    isMergeMenuOpen,
+    isFxMenuOpen,
+    updateColorPosition,
+    updateStylePosition,
+    updateMergePosition,
+    updateFxPosition,
+  ]);
 
   // Cierra menús desplegables al hacer clic fuera
   useEffect(() => {
@@ -343,20 +412,29 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
       ) {
         setIsMergeMenuOpen(false);
       }
+      if (
+        fxMenuRef.current &&
+        !fxMenuRef.current.contains(target) &&
+        fxBtnRef.current &&
+        !fxBtnRef.current.contains(target)
+      ) {
+        setIsFxMenuOpen(false);
+      }
     };
-    if (isColorMenuOpen || isStyleMenuOpen || isMergeMenuOpen) {
+    if (isColorMenuOpen || isStyleMenuOpen || isMergeMenuOpen || isFxMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isColorMenuOpen, isStyleMenuOpen, isMergeMenuOpen]);
+  }, [isColorMenuOpen, isStyleMenuOpen, isMergeMenuOpen, isFxMenuOpen]);
 
   const handleToggleColorMenu = () => {
     if (!isColorMenuOpen) {
       updateColorPosition();
       setIsStyleMenuOpen(false);
       setIsMergeMenuOpen(false);
+      setIsFxMenuOpen(false);
       setIsColorMenuOpen(true);
     } else {
       setIsColorMenuOpen(false);
@@ -368,6 +446,7 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
       updateStylePosition();
       setIsColorMenuOpen(false);
       setIsMergeMenuOpen(false);
+      setIsFxMenuOpen(false);
       setIsStyleMenuOpen(true);
     } else {
       setIsStyleMenuOpen(false);
@@ -379,10 +458,44 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
       updateMergePosition();
       setIsColorMenuOpen(false);
       setIsStyleMenuOpen(false);
+      setIsFxMenuOpen(false);
       setIsMergeMenuOpen(true);
     } else {
       setIsMergeMenuOpen(false);
     }
+  };
+
+  const handleToggleFxMenu = () => {
+    if (!isFxMenuOpen) {
+      updateFxPosition();
+      setIsColorMenuOpen(false);
+      setIsStyleMenuOpen(false);
+      setIsMergeMenuOpen(false);
+      setIsFxMenuOpen(true);
+    } else {
+      setIsFxMenuOpen(false);
+    }
+  };
+
+  const handleApplyFormulaPreset = (presetId: string, snippet: string) => {
+    if (!editor) return;
+    let initial = snippet;
+    if (presetId === 'sum') {
+      const smartRange = getSmartAutoSumRange(editor);
+      if (smartRange) {
+        initial = `=SUM(${smartRange})`;
+      }
+    }
+    setIsFxMenuOpen(false);
+    startCellFormulaEdit(editor, initial, 'bar');
+    requestAnimationFrame(() => {
+      const inputEl = formulaInputRef.current;
+      if (inputEl) {
+        inputEl.focus();
+        const len = inputEl.value.length;
+        inputEl.setSelectionRange(len, len);
+      }
+    });
   };
 
   const handleSetCellColor = (color: string | null) => {
@@ -500,6 +613,23 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
     duplicateTable(editor);
   };
 
+  const activeEditing = formulaState?.editing ?? null;
+  const activeCoord = activeEditing?.cellCoord ?? formulaState?.activeCellCoord ?? null;
+  const activeBarValue = activeEditing
+    ? activeEditing.draftFormula
+    : formulaState?.activeCellFormula ?? '';
+  const showFormulaBar = Boolean(activeEditing || formulaState?.activeCellFormula);
+  const liveFormulaPreview =
+    activeEditing && activeBarValue.trim().startsWith('=')
+      ? previewFormulaInActiveTable(editor, activeBarValue)
+      : null;
+
+  useEffect(() => {
+    if (!menuPos) return;
+    const raf = requestAnimationFrame(() => updateMenuPosition());
+    return () => cancelAnimationFrame(raf);
+  }, [showFormulaBar, updateMenuPosition]);
+
   if (!editor) return null;
 
   return (
@@ -514,11 +644,14 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
               left: `${menuPos.left}px`,
               zIndex: 40,
             }}
-            className={cn(
-              'flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 shadow-xl text-slate-800 dark:text-zinc-100 text-xs select-none transition-all duration-75',
-              menuPos.isSticky && 'border-accent/50 shadow-2xl ring-1 ring-accent/20'
-            )}
+            className="flex flex-col items-start gap-1.5"
           >
+            <div
+              className={cn(
+                'flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 shadow-xl text-slate-800 dark:text-zinc-100 text-xs select-none transition-all duration-75',
+                menuPos.isSticky && 'border-accent/50 shadow-2xl ring-1 ring-accent/20'
+              )}
+            >
         {/* Botón Combinar Celdas */}
         {tableInfo.canMergeSelection ? (
           // Estado A: Varias celdas seleccionadas -> Botón primario sólido, perfecto y unificado
@@ -841,6 +974,31 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
 
         <div className="w-[1px] h-4 bg-veyra-border mx-0.5 shrink-0" />
 
+        {/* Botón de Fórmulas (fx) */}
+        <button
+          ref={fxBtnRef}
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleToggleFxMenu}
+          title="Insertar o editar fórmula tipo Excel (=SUM, =PROMEDIO, =A1+B1...)"
+          className={cn(
+            'h-7 px-2 rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0 font-serif italic font-semibold text-xs',
+            isFxMenuOpen || showFormulaBar
+              ? 'bg-accent/15 text-accent'
+              : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+          )}
+        >
+          <span>fx</span>
+          <ChevronDown
+            className={cn(
+              'w-3 h-3 opacity-70 transition-transform duration-150 not-italic',
+              isFxMenuOpen && 'rotate-180'
+            )}
+          />
+        </button>
+
+        <div className="w-[1px] h-4 bg-veyra-border mx-0.5 shrink-0" />
+
         {/* Eliminar tabla con confirmación */}
         <button
           type="button"
@@ -857,9 +1015,147 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
           <Trash2 className="w-3.5 h-3.5" />
           {confirmDelete && <span className="text-[10px]">¿Eliminar?</span>}
         </button>
-      </div>,
-      document.body
-    )}
+            </div>
+
+            {/* Barra de fórmula compacta cuando editas o seleccionas celda con fórmula */}
+            {showFormulaBar && (
+              <div
+                ref={formulaBarRef}
+                className="w-full min-w-[320px] max-w-[600px] flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 shadow-lg text-xs text-slate-800 dark:text-zinc-100"
+              >
+                {activeCoord && (
+                  <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent font-mono text-[11px] font-bold shrink-0">
+                    {activeCoord}
+                  </span>
+                )}
+                <span className="font-serif italic font-semibold text-veyra-muted text-xs shrink-0 select-none">
+                  fx
+                </span>
+                <input
+                  ref={formulaInputRef}
+                  data-formula-bar-input="true"
+                  type="text"
+                  value={activeBarValue}
+                  placeholder="=SUM(A1:A5) o haz clic en celdas..."
+                  onFocus={() => {
+                    if (!activeEditing) {
+                      startCellFormulaEdit(
+                        editor,
+                        formulaState?.activeCellFormula || '=',
+                        'bar'
+                      );
+                    }
+                  }}
+                  onChange={(e) => {
+                    updateDraftFormulaFromBar(editor, e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitCellFormula(editor, e.currentTarget.value);
+                      editor.commands.focus();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelCellFormula(editor);
+                    }
+                  }}
+                  className="flex-1 min-w-0 bg-transparent font-mono text-[11.5px] text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none"
+                />
+
+                {liveFormulaPreview !== null && (
+                  <span
+                    className={cn(
+                      'px-1.5 py-0.5 rounded font-mono text-[10.5px] font-semibold shrink-0 max-w-[110px] truncate',
+                      liveFormulaPreview.startsWith('#')
+                        ? 'bg-rose-500/15 text-rose-500'
+                        : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300'
+                    )}
+                    title={`Vista previa: ${liveFormulaPreview}`}
+                  >
+                    = {liveFormulaPreview}
+                  </span>
+                )}
+
+                {activeEditing && (
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        commitCellFormula(editor, formulaInputRef.current?.value);
+                        editor.commands.focus();
+                      }}
+                      title="Confirmar fórmula (Enter)"
+                      className="w-6 h-6 rounded-md bg-accent text-white dark:text-black flex items-center justify-center hover:opacity-90 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => cancelCellFormula(editor)}
+                      title="Cancelar (Esc)"
+                      className="w-6 h-6 rounded-md text-veyra-muted hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
+
+      {/* Popover menú de funciones (fx) */}
+      {isFxMenuOpen &&
+        createPortal(
+          <div
+            ref={fxMenuRef}
+            style={{
+              position: 'fixed',
+              top: `${fxCoords.top}px`,
+              left: `${fxCoords.left}px`,
+              zIndex: 9999,
+            }}
+            className="p-2 w-[244px] rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 shadow-xl text-xs space-y-1 text-slate-800 dark:text-zinc-100 select-none animate-in fade-in zoom-in-95 duration-100"
+          >
+            <div className="px-2 pt-0.5 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider flex items-center justify-between">
+              <span>Funciones de tabla</span>
+              {activeCoord && (
+                <span className="font-mono text-[10px] text-veyra-muted">{activeCoord}</span>
+              )}
+            </div>
+            <div className="space-y-0.5">
+              {FORMULA_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleApplyFormulaPreset(preset.id, preset.snippet)}
+                  className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-semibold text-slate-800 dark:text-zinc-100 leading-tight">
+                      {preset.label}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-tight mt-0.5 truncate">
+                      {preset.desc}
+                    </div>
+                  </div>
+                  <code className="text-[10px] font-mono text-accent ml-2 shrink-0">
+                    {preset.syntax}
+                  </code>
+                </button>
+              ))}
+            </div>
+            <div className="h-[1px] bg-veyra-border my-1" />
+            <div className="px-2 py-0.5 text-[10px] text-veyra-muted leading-snug">
+              Tip: escribe <code className="font-mono text-accent">=</code> en cualquier celda y haz clic o arrastra sobre otras celdas para calcular.
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Popover menú de combinación de celdas */}
       {isMergeMenuOpen &&

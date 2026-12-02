@@ -24,11 +24,24 @@ export interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
+function readMigratedStorage(newKey: string, legacyKey: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const current = localStorage.getItem(newKey);
+  if (current !== null) return current;
+  const legacy = localStorage.getItem(legacyKey);
+  if (legacy !== null) {
+    try {
+      localStorage.setItem(newKey, legacy);
+    } catch { /* noop */ }
+  }
+  return legacy;
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // 1. Modo Claro / Oscuro: INDEPENDIENTE para la Web (guardado en localStorage web)
   const [mode, setModeState] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark';
-    return (localStorage.getItem('veyra_web_theme_mode') as ThemeMode) || 'dark';
+    return (readMigratedStorage('kuraly_web_theme_mode', 'veyra_web_theme_mode') as ThemeMode) || 'dark';
   });
   const modeRef = useRef<ThemeMode>(mode);
   modeRef.current = mode;
@@ -36,26 +49,27 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // 1.0.1 Modo AMOLED (Negro puro #000000 en modo oscuro)
   const [amoledEnabled, setAmoledEnabledState] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return localStorage.getItem('veyra_web_amoled_enabled') === 'true';
+    return readMigratedStorage('kuraly_web_amoled_enabled', 'veyra_web_amoled_enabled') === 'true';
   });
 
   const setAmoledEnabled = useCallback((enabled: boolean) => {
     setAmoledEnabledState(enabled);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('veyra_web_amoled_enabled', String(Boolean(enabled)));
+      localStorage.setItem('kuraly_web_amoled_enabled', String(Boolean(enabled)));
     }
   }, []);
 
   // 1.1 Apariencia de la hoja en Modo Oscuro (auto = oscura como el tema, light = hoja blanca)
   const [notePaperMode, setNotePaperModeState] = useState<NotePaperMode>(() => {
     if (typeof window === 'undefined') return 'auto';
-    return (localStorage.getItem('veyra_note_paper_mode') as NotePaperMode) || 'auto';
+    return (readMigratedStorage('kuraly_note_paper_mode', 'veyra_note_paper_mode') as NotePaperMode) || 'auto';
   });
 
   const setNotePaperMode = useCallback((newMode: NotePaperMode) => {
     setNotePaperModeState(newMode);
     if (typeof window !== 'undefined') {
-      localStorage.setItem('veyra_note_paper_mode', newMode);
+      localStorage.setItem('kuraly_note_paper_mode', newMode);
+      window.dispatchEvent(new CustomEvent('kuraly_note_paper_mode_changed', { detail: newMode }));
       window.dispatchEvent(new CustomEvent('veyra_note_paper_mode_changed', { detail: newMode }));
     }
   }, []);
@@ -70,9 +84,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const applyThemeToDom = useCallback(
     (targetIsDark: boolean, targetIsAmoled: boolean, targetPalette: AccentPalette) => {
       const root = document.documentElement;
+      const resolvedBg =
+        targetIsAmoled && targetPalette.primaryBg.includes('0.12)')
+          ? targetPalette.primaryBg.replace('0.12)', '0.16)')
+          : targetPalette.primaryBg;
+
       root.style.setProperty('--accent-primary', targetPalette.primary);
       root.style.setProperty('--accent-muted', targetPalette.primaryMuted);
-      root.style.setProperty('--accent-bg', targetPalette.primaryBg);
+      root.style.setProperty('--accent-bg', resolvedBg);
 
       if (targetIsDark) {
         root.classList.add('dark');
@@ -82,41 +101,41 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           root.classList.remove('amoled');
         }
         root.style.colorScheme = 'dark';
-        root.style.setProperty('--bg-main', targetIsAmoled ? '#000000' : '#0B0B0C');
-        root.style.setProperty('--bg-surface', targetIsAmoled ? '#0A0A0A' : '#111113');
-        root.style.setProperty('--bg-elevated', targetIsAmoled ? '#141414' : '#18181B');
+        root.style.setProperty('--bg-main', targetIsAmoled ? '#000000' : '#0E0F11');
+        root.style.setProperty('--bg-surface', targetIsAmoled ? '#0C0D10' : '#16181C');
+        root.style.setProperty('--bg-elevated', targetIsAmoled ? '#14161A' : '#1E2026');
         root.style.setProperty('--bg-hover', 'rgba(255, 255, 255, 0.04)');
-        root.style.setProperty('--border-main', 'rgba(255, 255, 255, 0.06)');
-        root.style.setProperty('--border-subtle', 'rgba(255, 255, 255, 0.03)');
-        root.style.setProperty('--text-main', '#EDEDEF');
-        root.style.setProperty('--text-muted', '#8A8A93');
-        root.style.setProperty('--text-subtle', '#52525B');
+        root.style.setProperty('--border-main', targetIsAmoled ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.10)');
+        root.style.setProperty('--border-subtle', targetIsAmoled ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.06)');
+        root.style.setProperty('--text-main', '#F3F4F6');
+        root.style.setProperty('--text-muted', '#9CA3AF');
+        root.style.setProperty('--text-subtle', '#6B7280');
       } else {
         root.classList.remove('dark', 'amoled');
         root.style.colorScheme = 'light';
         root.style.setProperty('--bg-main', '#FAFAFA');
         root.style.setProperty('--bg-surface', '#FFFFFF');
-        root.style.setProperty('--bg-elevated', '#F4F4F5');
+        root.style.setProperty('--bg-elevated', '#F3F4F6');
         root.style.setProperty('--bg-hover', 'rgba(0, 0, 0, 0.04)');
-        root.style.setProperty('--border-main', 'rgba(0, 0, 0, 0.08)');
-        root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.04)');
-        root.style.setProperty('--text-main', '#18181B');
-        root.style.setProperty('--text-muted', '#71717A');
-        root.style.setProperty('--text-subtle', '#A1A1AA');
+        root.style.setProperty('--border-main', 'rgba(0, 0, 0, 0.10)');
+        root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.06)');
+        root.style.setProperty('--text-main', '#111827');
+        root.style.setProperty('--text-muted', '#4B5563');
+        root.style.setProperty('--text-subtle', '#9CA3AF');
       }
     },
     []
   );
 
   // 2. Color de acento: Sincronizado en tiempo real con el móvil
-  const [accentTheme, setAccentThemeState] = useState<AccentTheme>('blue');
+  const [accentTheme, setAccentThemeState] = useState<AccentTheme>('teal');
   const [userId, setUserId] = useState<string | null>(null);
 
   const setMode = useCallback(
     (newMode: ThemeMode, options?: { animate?: boolean }) => {
       const updateStorage = () => {
         if (typeof window !== 'undefined') {
-          localStorage.setItem('veyra_web_theme_mode', newMode);
+          localStorage.setItem('kuraly_web_theme_mode', newMode);
         }
       };
 
@@ -135,7 +154,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
       const nextIsDark = resolveIsDark(newMode);
       const nextIsAmoled = Boolean(nextIsDark && amoledEnabled);
-      const nextPalette = (ACCENT_PALETTES[accentTheme] || ACCENT_PALETTES.blue)[nextIsDark ? 'dark' : 'light'];
+      const nextPalette = (ACCENT_PALETTES[accentTheme] || ACCENT_PALETTES.teal)[nextIsDark ? 'dark' : 'light'];
 
       const docWithVT = document as Document & {
         startViewTransition: (cb: () => void) => { finished: Promise<void> };
@@ -165,9 +184,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (cloudAccent && ACCENT_PALETTES[cloudAccent as AccentTheme]) {
         setAccentThemeState(cloudAccent as AccentTheme);
       }
-      if (typeof user.user_metadata?.settings?.amoledEnabled === 'boolean' && localStorage.getItem('veyra_web_amoled_enabled') === null) {
+      if (
+        typeof user.user_metadata?.settings?.amoledEnabled === 'boolean' &&
+        localStorage.getItem('kuraly_web_amoled_enabled') === null &&
+        localStorage.getItem('veyra_web_amoled_enabled') === null
+      ) {
         setAmoledEnabledState(user.user_metadata.settings.amoledEnabled);
-        localStorage.setItem('veyra_web_amoled_enabled', String(user.user_metadata.settings.amoledEnabled));
+        localStorage.setItem('kuraly_web_amoled_enabled', String(user.user_metadata.settings.amoledEnabled));
       }
 
       // Canal WebSocket compartido con el móvil (collab_sync_${userId})
@@ -221,7 +244,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const isAmoled = Boolean(isDark && amoledEnabled);
 
-  const palette = (ACCENT_PALETTES[accentTheme] || ACCENT_PALETTES.blue)[isDark ? 'dark' : 'light'];
+  const palette = (ACCENT_PALETTES[accentTheme] || ACCENT_PALETTES.teal)[isDark ? 'dark' : 'light'];
 
   // Inyectar variables CSS en el DOM
   useEffect(() => {

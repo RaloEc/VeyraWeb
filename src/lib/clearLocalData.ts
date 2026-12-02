@@ -16,7 +16,7 @@ export async function clearAllWebLocalData(): Promise<void> {
     try {
       const dbs = typeof indexedDB.databases === 'function' ? await indexedDB.databases() : [];
       for (const dbInfo of dbs) {
-        if (dbInfo.name && dbInfo.name.startsWith('veyra-yjs-')) {
+        if (dbInfo.name && (dbInfo.name.startsWith('veyra-yjs-') || dbInfo.name.startsWith('kuraly-yjs-'))) {
           await new Promise<void>((resolve) => {
             const req = indexedDB.deleteDatabase(dbInfo.name!);
             req.onsuccess = () => resolve();
