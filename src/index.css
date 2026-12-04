@@ -40,6 +40,7 @@
     /* Lectura editorial del editor de notas (separada de la UI) */
     --note-reading-size: 1rem;
     --note-reading-leading: 1.6;
+    --code-font-size: 13px;
 
     /* Alturas de línea normalizadas */
     --leading-heading: 1.2;
@@ -349,7 +350,7 @@ html.dark .sheet-light-mode .tiptap blockquote strong {
   margin: 0.85rem 0;
   overflow-x: auto;
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size: 0.8125rem;
+  font-size: var(--code-font-size, 0.8125rem);
   line-height: 1.6;
   color: #e2e8f0;
 }
@@ -386,7 +387,7 @@ html.dark .sheet-light-mode .tiptap blockquote strong {
   margin: 0 !important;
   border-radius: 0 !important;
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace !important;
-  font-size: 0.8125rem !important;
+  font-size: var(--code-font-size, 0.8125rem) !important;
   line-height: 1.65 !important;
   color: var(--code-fg) !important;
   width: 100% !important;
@@ -1476,32 +1477,55 @@ html.dark .sheet-light-mode .veyra-youtube-node[data-embed="false"] a {
   text-align: right;
 }
 
-/* Sonner Toast Styling conforming to Kuraly Design System */
-[data-sonner-toaster] {
-  --normal-bg: var(--bg-surface);
-  --normal-text: var(--text-main);
-  --normal-border: var(--border-main);
-  --success-bg: var(--bg-surface);
-  --success-text: var(--text-main);
-  --success-border: #10B981;
-  --error-bg: var(--bg-surface);
-  --error-text: var(--text-main);
-  --error-border: #E11D48;
-  --border-radius: 8px;
+/* Veyra Smart Toast (Base UI / Animate UI inspired stacking & swipe) */
+.veyra-toast-root {
+  --gap: 10px;
+  --scale: calc(max(0, 1 - var(--toast-index, 0) * 0.05));
+  --peek: calc(var(--toast-index, 0) * -10px);
+  z-index: calc(1000 - var(--toast-index, 0));
+  transform: translate3d(
+      var(--toast-swipe-x, 0px),
+      calc(var(--peek) + var(--toast-swipe-y, 0px)),
+      0
+    )
+    scale(var(--scale));
+  opacity: 1;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+  will-change: transform, opacity;
+  touch-action: pan-x pan-y;
 }
 
-[data-sonner-toast] {
-  border-left: 3px solid var(--normal-border);
-  box-shadow: var(--shadow-elevated, 0 4px 16px rgba(0, 0, 0, 0.12));
-  font-family: inherit;
+.veyra-toast-root[data-expanded="true"] {
+  transform: translate3d(
+      var(--toast-swipe-x, 0px),
+      calc(var(--toast-offset-y, 0px) * -1 + var(--toast-swipe-y, 0px)),
+      0
+    )
+    scale(1);
 }
 
-[data-sonner-toast][data-type="error"] {
-  border-left-color: #E11D48;
+.veyra-toast-root[data-expanded="false"]:not([style*="--toast-index: 0"]):not([style*="--toast-index: 1"]):not([style*="--toast-index: 2"]) {
+  opacity: 0;
+  pointer-events: none;
 }
 
-[data-sonner-toast][data-type="success"] {
-  border-left-color: #10B981;
+.veyra-toast-root[data-swiping="true"] {
+  transition: none !important;
+}
+
+.veyra-toast-root[data-starting-style="true"] {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.96);
+}
+
+.veyra-toast-root[data-ending-style="true"] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(calc(var(--toast-swipe-x, 0px) + 28px), var(--toast-swipe-y, 0px), 0) scale(0.95);
 }
 
 /* Inline Image Node Canonical Classes (Web & Mobile Shared Specification) */
@@ -1944,28 +1968,113 @@ html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.sel
 /* ═══════════════════════════════════════════════════════════════
    MODO HOJA A4 (Márgenes PDF: 2.5cm sup/inf, 3.0cm izq/der)
    ═══════════════════════════════════════════════════════════════ */
+/*
+ * Las dimensiones y la tipografía de la hoja provienen de una única fuente:
+ * src/modules/notes/layout/documentLayout.ts, que inyecta estas variables como estilo inline
+ * en la hoja (ver NoteEditor.tsx → A4_SHEET_STYLE):
+ *   --a4-margin-{top,right,bottom,left}, --a4-font-size, --a4-line-height, --a4-h1-size, ...
+ * La tipografía del documento se expresa en pt (nunca rem) para que no dependa del tamaño
+ * de fuente de la interfaz ni del zoom del navegador.
+ */
 .a4-page-mode {
   box-sizing: border-box;
   overflow-anchor: none;
-  padding-left: 30mm !important;
-  padding-right: 30mm !important;
-  padding-top: 25mm !important;
-  padding-bottom: 25mm !important;
+  padding-left: var(--a4-margin-left) !important;
+  padding-right: var(--a4-margin-right) !important;
+  padding-top: var(--a4-margin-top) !important;
+  padding-bottom: var(--a4-margin-bottom) !important;
 }
 
 .a4-page-mode .ProseMirror {
   display: flow-root;
-  font-size: 0.9375rem;
+  font-family: var(--a4-font-family);
+  font-size: var(--a4-font-size) !important;
+  line-height: var(--a4-line-height) !important;
+  text-align: left;
+}
+
+html:not(.dark) .a4-page-mode .ProseMirror,
+.a4-page-mode.sheet-light-mode .ProseMirror {
+  color: #000000;
 }
 
 .a4-page-mode .ProseMirror h1 {
-  font-size: 1.875rem !important;
-  line-height: 1.2 !important;
+  font-size: var(--a4-h1-size) !important;
+  line-height: 1.15 !important;
+  margin-top: 12pt;
+  margin-bottom: 4pt;
 }
 
 .a4-page-mode .ProseMirror h2 {
-  font-size: 1.45rem !important;
-  line-height: 1.25 !important;
+  font-size: var(--a4-h2-size) !important;
+  line-height: 1.15 !important;
+  margin-top: 10pt;
+  margin-bottom: 4pt;
+}
+
+.a4-page-mode .ProseMirror h3 {
+  font-size: var(--a4-h3-size) !important;
+  line-height: 1.15 !important;
+}
+
+.a4-page-mode pre,
+.a4-page-mode .veyra-code-block-wrapper pre {
+  font-size: var(--a4-code-size) !important;
+}
+
+/*
+ * Espaciados del contenido dentro de la hoja en pt (no rem): las reglas globales `.tiptap *`
+ * usan rem y, por tanto, cambiarían al modificar "Tamaño de fuente de la interfaz".
+ * Valores equivalentes a los previos con raíz de 16px (1rem = 12pt).
+ */
+.a4-page-mode .ProseMirror > p {
+  margin-top: var(--a4-para-before);
+  margin-bottom: var(--a4-para-after);
+}
+
+.a4-page-mode .ProseMirror h3 {
+  margin-top: 8pt;
+  margin-bottom: 2pt;
+}
+
+.a4-page-mode .ProseMirror blockquote {
+  padding: 5.4pt 10.2pt 5.4pt 12pt;
+  margin: 10.2pt 0;
+}
+
+.a4-page-mode .ProseMirror blockquote p:not(:last-child) {
+  margin-bottom: 4.2pt;
+}
+
+.a4-page-mode .ProseMirror pre {
+  padding: 10.2pt 13.2pt;
+  margin: 10.2pt 0;
+}
+
+.a4-page-mode .veyra-code-block-wrapper pre {
+  padding: 10.2pt 13.8pt !important;
+}
+
+.a4-page-mode .ProseMirror :not(pre) > code {
+  padding: 1.8pt 4.5pt;
+}
+
+.a4-page-mode .ProseMirror ul:not([data-type="taskList"]),
+.a4-page-mode .ProseMirror ol {
+  padding-left: 19.2pt !important;
+  margin: 6pt 0 !important;
+}
+
+.a4-page-mode .ProseMirror ul:not([data-type="taskList"]) ul,
+.a4-page-mode .ProseMirror ol ol:not([data-list-style]) {
+  padding-left: 16.8pt !important;
+  margin: 3pt 0 !important;
+}
+
+.a4-page-mode .ProseMirror ul:not([data-type="taskList"]) li,
+.a4-page-mode .ProseMirror ol li {
+  margin: 2.4pt 0;
+  padding-left: 1.8pt;
 }
 
 .a4-page-mode .veyra-table {
@@ -1981,7 +2090,7 @@ html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.sel
 .a4-page-mode hr {
   border: none;
   border-top: 1px solid rgba(148, 163, 184, 0.45);
-  margin: 1.5rem 0;
+  margin: 24px 0;
   height: 0;
 }
 
@@ -2882,6 +2991,83 @@ html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.sel
 .animate-veyra-ribbon-in-left {
   animation: veyra-ribbon-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
+}
+
+@keyframes auth-sweep-ltr {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translate3d(-16px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.auth-sweep-ltr {
+  animation: auth-sweep-ltr 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, clip-path;
+}
+
+.auth-sweep-delay-1 { animation-delay: 55ms; }
+.auth-sweep-delay-2 { animation-delay: 110ms; }
+.auth-sweep-delay-3 { animation-delay: 165ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-sweep-ltr {
+    animation: none !important;
+  }
+}
+
+/* Accesibilidad visual: Reducir movimiento */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Accesibilidad visual: Indicadores de foco visibles */
+.enhanced-focus :is(a, button, input, select, textarea, [tabindex], [role="button"], [role="switch"], [role="checkbox"]):focus-visible {
+  outline: 2px solid var(--accent-primary, #2DD4BF) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px var(--accent-bg, rgba(45, 212, 191, 0.16)) !important;
+}
+
+/* Accesibilidad visual: Subrayar enlaces */
+.underline-links a,
+.underline-links .tiptap a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Escalado proporcional de clases text-[*px] con el tamaño de fuente de la interfaz (base 1rem = 16px) */
+.text-\[8px\] { font-size: 0.5rem; }
+.text-\[8\.5px\] { font-size: 0.53125rem; }
+.text-\[9px\] { font-size: 0.5625rem; }
+.text-\[9\.5px\] { font-size: 0.59375rem; }
+.text-\[10px\] { font-size: 0.625rem; }
+.text-\[10\.5px\] { font-size: 0.65625rem; }
+.text-\[11px\] { font-size: 0.6875rem; }
+.text-\[11\.5px\] { font-size: 0.71875rem; }
+.text-\[12px\] { font-size: 0.75rem; }
+.text-\[12\.5px\] { font-size: 0.78125rem; }
+.text-\[13px\] { font-size: 0.8125rem; }
+.text-\[14px\] { font-size: 0.875rem; }
+.text-\[14\.5px\] { font-size: 0.90625rem; }
+.text-\[15px\] { font-size: 0.9375rem; }
+.text-\[17px\] { font-size: 1.0625rem; }
+
+@media (min-width: 640px) {
+  .sm\:text-\[11px\] { font-size: 0.6875rem; }
+  .sm\:text-\[12px\] { font-size: 0.75rem; }
+  .sm\:text-\[13px\] { font-size: 0.8125rem; }
+  .sm\:text-\[14\.5px\] { font-size: 0.90625rem; }
+  .sm\:text-\[15px\] { font-size: 0.9375rem; }
 }
 
 

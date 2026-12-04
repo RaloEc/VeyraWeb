@@ -34,7 +34,7 @@ import { IntegrationsSettingsPanel } from '../../components/common/IntegrationsS
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { PushService } from '../../lib/pushService';
 import { useRealtimeConnection } from '../../hooks/useRealtimeConnection';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { cn } from '../../lib/utils';
 
 export type MobileSettingsSection =

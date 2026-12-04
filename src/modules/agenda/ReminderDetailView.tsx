@@ -26,7 +26,7 @@ import {
   Maximize2,
   Download,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { normalizeReminderControlLevel, type Reminder, type Subtask, type ReminderControlLevel } from '../../types/reminders';
 import type { CalendarEvent } from '../../hooks/useEvents';
 import type { Note } from '../../types/notes';

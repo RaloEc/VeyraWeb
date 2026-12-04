@@ -9,10 +9,12 @@ import { LandingPage } from './modules/landing/LandingPage';
 import { PrivacyPolicyPage, TermsPage, DeleteAccountPage } from './modules/legal/LegalPages';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { KuralyLogo } from './components/common/KuralyLogo';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { UserSettingsProvider } from './context/UserSettingsContext';
 import { PomodoroProvider } from './context/PomodoroContext';
-import { Toaster, toast } from 'sonner';
+import { toast } from './lib/toast';
+import { VeyraToaster } from './components/common/VeyraToaster';
 import { PushService } from './lib/pushService';
 
 function AppContent() {
@@ -169,16 +171,7 @@ function AuthenticatedAppContent({
     return (
       <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-4">
         <div className="w-12 h-12 rounded-md bg-surface border border-veyra-border flex items-center justify-center mb-4">
-          <svg className="w-8 h-8" viewBox="0 0 100 100" fill="none">
-            <path
-              d="M28 32 L50 72 L72 32"
-              stroke="var(--accent-primary, #2DD4BF)"
-              strokeWidth="11"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="50" cy="40" r="6" fill="#F3F4F6" />
-          </svg>
+          <KuralyLogo className="w-8 h-8" />
         </div>
         <p className="text-xs font-medium text-veyra-muted tracking-wider uppercase">
           Iniciando Kuraly...
@@ -210,19 +203,7 @@ export function App() {
         <PomodoroProvider>
           <AppContent />
         </PomodoroProvider>
-        <Toaster
-          richColors={false}
-          closeButton
-          position="bottom-right"
-          toastOptions={{
-            duration: 5000,
-            classNames: {
-              toast: 'veyra-toast',
-              title: 'text-sm font-medium',
-              description: 'text-xs opacity-70',
-            },
-          }}
-        />
+        <VeyraToaster />
       </UserSettingsProvider>
     </ThemeProvider>
   );

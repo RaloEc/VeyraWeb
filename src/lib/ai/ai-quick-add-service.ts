@@ -44,6 +44,12 @@ export interface QuickAddAttachment {
   data: string; // raw base64 (without data: prefix)
 }
 
+export interface QuickAddChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+}
+
 function buildSystemPrompt(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -152,7 +158,8 @@ REGLAS DE INTERPRETACIÓN VISUAL Y DE TEXTO:
    - "time": "09:00" por defecto.
 
 3. CITAS, BOLETOS O EVENTOS ÚNICOS (cita médica, reunión, cumpleaños, aniversario):
-   - Usa "create_event" con título limpio, fecha, startTime, endTime y location (si es cumpleaños/aniversario: isAllDay: true).
+   - Usa "create_event" con título limpio, fecha, startTime, endTime y location (si es cumpleaños/aniversario: isAllDay: true y recurrence: "yearly").
+   - Si el usuario menciona un cumpleaños o aniversario con una fecha (ej. "mi cumpleaños es el 13 de diciembre"), crea directamente el evento anual de todo el día sin pedir aclaración.
    - Si no se especifica duración para un evento, pon endTime 1 hora después de startTime.
 
 4. RECORDATORIOS Y TAREAS PUNTUALES O RECURRENTES:
@@ -161,7 +168,10 @@ REGLAS DE INTERPRETACIÓN VISUAL Y DE TEXTO:
    - Si indica repetición ("cada día", "cada semana", "cada mes", "anual"), asigna "recurrence": "daily" | "weekly" | "monthly" | "yearly"; si no, "none".
 
 5. NOTAS Y APUNTES:
-   - Si pide tomar nota, apuntar, resumir o guardar texto informativo sin fecha de agenda, usa "create_note" con HTML limpio.`;
+   - Si pide tomar nota, apuntar, resumir o guardar texto informativo sin fecha de agenda, usa "create_note" con HTML limpio.
+
+6. TONO EN PREGUNTAS ("clarify"):
+   - Nunca llames al usuario "Veyra" ni "Kuraly" (esos son nombres de la app). Haz la pregunta directamente en español natural (ej. "¿Qué deseas agendar o recordar para el 15 de diciembre?").`;
 }
 
 function extractJsonFromText(raw: string): any {
@@ -173,86 +183,140 @@ function extractJsonFromText(raw: string): any {
   return JSON.parse(cleaned);
 }
 
+function formatPromptWithHistory(
+  text: string | undefined,
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>,
+  hasAudioAttachment = false
+): string {
+  const current = text?.trim() || '';
+  const defaultAttachmentPrompt = hasAudioAttachment
+    ? 'Escucha el audio adjunto, transcríbelo internamente y extrae el recordatorio, evento o nota correspondiente.'
+    : 'Analiza el archivo adjunto y extrae el recordatorio, evento o nota correspondiente.';
+
+  if (!history || history.length === 0) {
+    return current || defaultAttachmentPrompt;
+  }
+
+  const lines = history.slice(-6).map((msg) =>
+    `${msg.role === 'user' ? 'Usuario' : 'Kuraly'}: ${msg.text}`
+  );
+  return [
+    'Historial de conversación reciente (úsalos para resolver referencias o respuestas a tu pregunta anterior):',
+    ...lines,
+    '',
+    'Nuevo mensaje del usuario:',
+    current || defaultAttachmentPrompt,
+  ].join('\n');
+}
+
 export async function parseQuickAddWithAI(params: {
   text?: string;
   attachments?: QuickAddAttachment[];
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }): Promise<QuickAddProposal> {
   const { data: sessionData } = await supabase.auth.getSession();
   const authToken = sessionData.session?.access_token || supabaseAnonKey;
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 35000);
-
   const hasAttachments = Boolean(params.attachments && params.attachments.length > 0);
+  const hasAudioAttachment = Boolean(
+    params.attachments?.some((att) => att.mimeType.startsWith('audio/'))
+  );
+  const requestBody = JSON.stringify({
+    action: hasAttachments ? 'generateMultimodal' : 'generateStructured',
+    model: 'gemini-2.5-flash',
+    systemPrompt: buildSystemPrompt(),
+    input: {
+      text: formatPromptWithHistory(params.text, params.history, hasAudioAttachment),
+      attachments: (params.attachments || []).map((att) => ({
+        mimeType: att.mimeType,
+        base64Data: att.data,
+      })),
+    },
+  });
 
-  try {
-    const response = await fetch(`${supabaseUrl}/functions/v1/ai`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify({
-        action: hasAttachments ? 'generateMultimodal' : 'generateStructured',
-        model: 'gemini-2.5-flash',
-        systemPrompt: buildSystemPrompt(),
-        input: {
-          text:
-            params.text?.trim() ||
-            'Analiza el archivo o audio adjunto y extrae el recordatorio, evento o nota correspondiente.',
-          attachments: (params.attachments || []).map((att) => ({
-            mimeType: att.mimeType,
-            base64Data: att.data,
-          })),
+  const maxAttempts = 2;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 35000);
+
+    try {
+      const response = await fetch(`${supabaseUrl}/functions/v1/ai`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${authToken}`,
         },
-      }),
-      signal: controller.signal,
-    });
+        body: requestBody,
+        signal: controller.signal,
+      });
 
-    clearTimeout(timeoutId);
+      clearTimeout(timeoutId);
 
-    if (!response.ok) {
-      if (response.status === 401) {
-        throw new Error('Tu sesión expiró o no tienes autorización. Inicia sesión nuevamente.');
+      if (!response.ok) {
+        let serverDetail = '';
+        try {
+          const errJson = await response.json();
+          serverDetail = typeof errJson?.error === 'string' ? errJson.error : '';
+        } catch {
+          // ignore
+        }
+
+        if (response.status === 503 && attempt < maxAttempts) {
+          console.warn('[QuickAdd AI] 503 transitorio, reintentando...', serverDetail);
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          continue;
+        }
+
+        if (response.status === 401) {
+          throw new Error('Tu sesión expiró o no tienes autorización. Inicia sesión nuevamente.');
+        }
+        if (response.status === 429) {
+          throw new Error('Límite temporal de consultas alcanzado. Espera unos segundos.');
+        }
+        if (response.status === 503) {
+          console.warn('[QuickAdd AI] 503:', serverDetail);
+          throw new Error('El servicio de IA está saturado temporalmente. Intenta de nuevo en unos segundos.');
+        }
+        throw new Error(`No se pudo procesar con IA (${response.status}).`);
       }
-      if (response.status === 429) {
-        throw new Error('Límite temporal de consultas alcanzado. Espera unos segundos.');
-      }
-      if (response.status === 503) {
-        throw new Error('El servicio de IA está saturado temporalmente. Intenta de nuevo en unos segundos.');
-      }
-      throw new Error(`No se pudo procesar con IA (${response.status}).`);
-    }
 
-    const json = await response.json();
-    let parsed: any = json;
-    if (json?.structured && typeof json.structured === 'object') {
-      if (typeof json.structured.rawText === 'string') {
-        parsed = extractJsonFromText(json.structured.rawText);
-      } else {
-        parsed = json.structured;
+      const json = await response.json();
+      let parsed: any = json;
+      if (json?.structured && typeof json.structured === 'object') {
+        if (typeof json.structured.rawText === 'string') {
+          parsed = extractJsonFromText(json.structured.rawText);
+        } else {
+          parsed = json.structured;
+        }
+      } else if (typeof json?.text === 'string') {
+        parsed = extractJsonFromText(json.text);
+      } else if (typeof json?.output === 'string') {
+        parsed = extractJsonFromText(json.output);
+      } else if (json?.data && typeof json.data === 'string') {
+        parsed = extractJsonFromText(json.data);
       }
-    } else if (typeof json?.text === 'string') {
-      parsed = extractJsonFromText(json.text);
-    } else if (typeof json?.output === 'string') {
-      parsed = extractJsonFromText(json.output);
-    } else if (json?.data && typeof json.data === 'string') {
-      parsed = extractJsonFromText(json.data);
-    }
 
-    if (!parsed || typeof parsed !== 'object' || !parsed.action) {
-      return { action: 'unknown', reason: 'No se pudo interpretar la solicitud.' };
-    }
+      if (!parsed || typeof parsed !== 'object' || !parsed.action) {
+        return { action: 'unknown', reason: 'No se pudo interpretar la solicitud.' };
+      }
 
-    return parsed as QuickAddProposal;
-  } catch (err: any) {
-    clearTimeout(timeoutId);
-    if (err?.name === 'AbortError') {
-      throw new Error('Tiempo de espera agotado al conectar con Kuraly IA.');
+      return parsed as QuickAddProposal;
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      if (err?.name === 'AbortError') {
+        throw new Error('Tiempo de espera agotado al conectar con Kuraly IA.');
+      }
+      lastError = err instanceof Error ? err : new Error(String(err));
+      if (attempt >= maxAttempts) {
+        throw lastError;
+      }
     }
-    throw err;
   }
+
+  throw lastError || new Error('No se pudo procesar con Kuraly IA.');
 }
 
 export function fileToBase64Attachment(file: File): Promise<QuickAddAttachment> {

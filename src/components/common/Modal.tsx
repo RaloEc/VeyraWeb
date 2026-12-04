@@ -184,7 +184,7 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'relative w-full bg-veyra-elevated border border-veyra-border rounded-xl shadow-elevated p-4 sm:p-6 z-10 transition-all duration-200 animate-in fade-in zoom-in-95 max-h-[92vh] flex flex-col',
+          'relative w-full bg-veyra-elevated border border-veyra-border rounded-xl shadow-elevated p-4 sm:p-6 z-10 transition-[max-width,transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in fade-in zoom-in-95 max-h-[92vh] flex flex-col',
           maxWidths[maxWidth],
           className
         )}

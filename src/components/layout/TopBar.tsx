@@ -15,6 +15,7 @@ import { ACCENT_PALETTES, type AccentTheme } from '../../theme/accentColors';
 import type { User } from '@supabase/supabase-js';
 import type { Database } from '../../types/database';
 import { cn } from '../../lib/utils';
+import { KuralyLogo } from '../common/KuralyLogo';
 
 export type ActiveModule = 'notes';
 
@@ -87,16 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
 
         <div className="w-7 h-7 flex items-center justify-center shrink-0">
-          <svg className="w-6 h-6" viewBox="0 0 100 100" fill="none">
-            <path
-              d="M28 32 L50 72 L72 32"
-              stroke="var(--accent-primary, #2DD4BF)"
-              strokeWidth="11"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="50" cy="40" r="6" fill="#fcfcfc" />
-          </svg>
+          <KuralyLogo className="w-6 h-6" />
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import type { EditorView } from '@tiptap/pm/view';
 import type { MeasuredVisualLine, ParagraphMeasurementResult, ParagraphSplitCandidate } from './types';
+import { A4_HEIGHT_PX } from '../layout/documentLayout';
 
 /**
  * Recopila todos los nodos de texto descendientes de un elemento en orden de documento.
@@ -189,7 +190,6 @@ export function calculateParagraphSplit(
 
   if (typeof startSheetIndexOrView === 'object') {
     // Compatibilidad con firma anterior: (paragraphEl, sheetTop, maxPrintableY, minNextPrintableY, sheetIndex, view)
-    const A4_HEIGHT_PX = 1123;
     const GAP_PX = 40;
     stride = A4_HEIGHT_PX + GAP_PX;
     marginTopPx = 36;
@@ -206,7 +206,6 @@ export function calculateParagraphSplit(
     initialSpacerOffset = maybeSpacerOffset;
   }
 
-  const A4_HEIGHT_PX = 1123;
   const pRect = paragraphEl.getBoundingClientRect();
   const pTop = pRect.top - sheetTop + initialSpacerOffset;
   const pBottom = pRect.bottom - sheetTop + initialSpacerOffset;

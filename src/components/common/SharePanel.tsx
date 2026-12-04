@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '../../lib/utils';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { supabase } from '../../lib/supabase';
 import {
   CollaborationService,

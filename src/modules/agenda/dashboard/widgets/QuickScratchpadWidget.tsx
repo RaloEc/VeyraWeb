@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PenTool, FileText, Sparkles, Trash2, Copy, Check } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../../../lib/toast';
 import { WidgetCard } from '../WidgetCard';
 
 interface QuickScratchpadWidgetProps {

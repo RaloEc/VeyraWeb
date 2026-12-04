@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { KuralyLogo } from '../../components/common/KuralyLogo';
 import {
   Plus,
   FolderPlus,
@@ -31,7 +32,7 @@ import {
   Pin,
   CheckSquare,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { MorphIcon } from 'morphicons/react';
 import { ChevronDown, ChevronRight, PanelLeftClose } from 'lucide';
 import type { Folder, Note } from '../../types/notes';
@@ -1974,9 +1975,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
       {/* 1. Header: Branding + Compact Nav + Settings + Collapse Toggle */}
       <div className="h-12 px-3 flex items-center justify-between gap-2 border-b border-veyra-border shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center font-bold text-white text-xs shadow-sm shrink-0">
-            K
-          </div>
+          <KuralyLogo className="w-6 h-6 shrink-0" />
           <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text truncate">
             Kuraly
           </span>

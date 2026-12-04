@@ -3,7 +3,7 @@ import { findParentNode, type Editor } from '@tiptap/core';
 import { selectedRect, CellSelection, mergeCells, TableMap } from '@tiptap/pm/tables';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { DOMSerializer } from '@tiptap/pm/model';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 import { createTableFormulaPlugin } from './TableFormulaPlugin';
 
 export const CustomTableCell = TableCell.extend({

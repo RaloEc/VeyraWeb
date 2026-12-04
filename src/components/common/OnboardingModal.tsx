@@ -9,7 +9,7 @@ import {
 import { Button } from './Button';
 import { supabase } from '../../lib/supabase';
 import { PushService } from '../../lib/pushService';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { cn } from '../../lib/utils';
 import { useUserSettings } from '../../context/UserSettingsContext';
 

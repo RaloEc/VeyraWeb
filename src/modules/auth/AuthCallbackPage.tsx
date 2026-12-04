@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { supabase } from '../../lib/supabase';
 import { AUTH_INTENT_STORAGE_KEY } from '../../lib/googleDriveIntegration';
 import { Button } from '../../components/common/Button';

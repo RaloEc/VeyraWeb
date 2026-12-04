@@ -21,6 +21,11 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import {
+  A4_HEIGHT_PX,
+  A4_STRIDE_PX,
+  A4_WIDTH_PX,
+} from '../layout/documentLayout';
+import {
   type A4HeaderFooterConfig,
   type A4HeaderFooterImage,
   type A4HeaderFooterPresetId,
@@ -60,10 +65,8 @@ interface A4HeaderFooterRibbonProps {
 }
 
 const CM_TO_PX = 96 / 2.54; // ~37.795 px por cm
-const A4_WIDTH_PX = 794;
-const A4_HEIGHT_PX = 1123;
-const PAGE_GAP_PX = 36;
-const STRIDE_PX = A4_HEIGHT_PX + PAGE_GAP_PX;
+// Dimensiones de hoja: fuente única en ../layout/documentLayout (mm → px exacto, sin redondeo)
+const STRIDE_PX = A4_STRIDE_PX;
 
 /**
  * Resuelve qué grupo de slots corresponde a una hoja dada según Primera página diferente / Pares e impares
@@ -1771,7 +1774,7 @@ export const A4SheetHeaderFooterZones: React.FC<A4SheetHeaderFooterZonesProps> =
                   title="Arrastra arriba o abajo para ajustar el margen del encabezado (doble clic para restablecer 2,5 cm)"
                   className="absolute -bottom-[10px] left-0 right-0 h-[20px] cursor-ns-resize z-40 flex items-center"
                 >
-                  <div className="ml-6 sm:ml-[30mm] mt-2 px-2 py-0.5 bg-veyra-card text-accent border border-accent/35 text-[10px] font-semibold rounded-b-md shadow-xs hover:bg-accent/10 transition-colors">
+                  <div className="ml-6 sm:ml-[25.4mm] mt-2 px-2 py-0.5 bg-veyra-card text-accent border border-accent/35 text-[10px] font-semibold rounded-b-md shadow-xs hover:bg-accent/10 transition-colors">
                     {headerLabel}
                   </div>
                 </div>
@@ -1779,7 +1782,7 @@ export const A4SheetHeaderFooterZones: React.FC<A4SheetHeaderFooterZonesProps> =
 
               {/* Hint discreto al pasar el mouse cuando no se está editando */}
               {!isAnyEditing && (
-                <div className="opacity-0 group-hover/header:opacity-100 transition-opacity absolute bottom-1 right-6 sm:right-[30mm] text-[10px] text-slate-400 dark:text-zinc-500 pointer-events-none flex items-center gap-1">
+                <div className="opacity-0 group-hover/header:opacity-100 transition-opacity absolute bottom-1 right-6 sm:right-[25.4mm] text-[10px] text-slate-400 dark:text-zinc-500 pointer-events-none flex items-center gap-1">
                   <span>Clic para editar encabezado</span>
                   <ChevronRight className="w-3 h-3" />
                 </div>
@@ -1874,7 +1877,7 @@ export const A4SheetHeaderFooterZones: React.FC<A4SheetHeaderFooterZonesProps> =
                   title="Arrastra arriba o abajo para ajustar el margen del pie de página (doble clic para restablecer 2,5 cm)"
                   className="absolute -top-[10px] left-0 right-0 h-[20px] cursor-ns-resize z-40 flex items-center"
                 >
-                  <div className="ml-6 sm:ml-[30mm] mb-2 px-2 py-0.5 bg-veyra-card text-accent border border-accent/35 text-[10px] font-semibold rounded-t-md shadow-xs hover:bg-accent/10 transition-colors">
+                  <div className="ml-6 sm:ml-[25.4mm] mb-2 px-2 py-0.5 bg-veyra-card text-accent border border-accent/35 text-[10px] font-semibold rounded-t-md shadow-xs hover:bg-accent/10 transition-colors">
                     {footerLabel}
                   </div>
                 </div>
@@ -1882,7 +1885,7 @@ export const A4SheetHeaderFooterZones: React.FC<A4SheetHeaderFooterZonesProps> =
 
               {/* Hint discreto al pasar el mouse */}
               {!isAnyEditing && (
-                <div className="opacity-0 group-hover/footer:opacity-100 transition-opacity absolute top-1 right-6 sm:right-[30mm] text-[10px] text-slate-400 dark:text-zinc-500 pointer-events-none flex items-center gap-1">
+                <div className="opacity-0 group-hover/footer:opacity-100 transition-opacity absolute top-1 right-6 sm:right-[25.4mm] text-[10px] text-slate-400 dark:text-zinc-500 pointer-events-none flex items-center gap-1">
                   <span>Clic para editar pie de página</span>
                   <ChevronRight className="w-3 h-3" />
                 </div>
@@ -1988,7 +1991,7 @@ const ZoneContentRenderer: React.FC<{
       <div className="w-full flex items-center text-xs relative z-20">
         {isEven ? (
           <div className="flex items-center gap-3">
-            <div className="bg-[#F4B183] text-slate-800 font-semibold py-1 pl-6 sm:pl-[30mm] pr-4 min-w-[95px] text-right shadow-xs">
+            <div className="bg-[#F4B183] text-slate-800 font-semibold py-1 pl-6 sm:pl-[25.4mm] pr-4 min-w-[95px] text-right shadow-xs">
               {sheetNum}
             </div>
             {isEditing ? (
@@ -2022,7 +2025,7 @@ const ZoneContentRenderer: React.FC<{
                 {titleVal}
               </span>
             )}
-            <div className="bg-[#F4B183] text-slate-800 font-semibold py-1 pl-4 pr-6 sm:pr-[30mm] min-w-[95px] text-left shadow-xs">
+            <div className="bg-[#F4B183] text-slate-800 font-semibold py-1 pl-4 pr-6 sm:pr-[25.4mm] min-w-[95px] text-left shadow-xs">
               {sheetNum}
             </div>
           </div>
@@ -2036,7 +2039,7 @@ const ZoneContentRenderer: React.FC<{
     const leftText = interpolateTokens(slots.left || '{title}', ctx);
     const rightText = interpolateTokens(slots.right || '{date}', ctx);
     return (
-      <div className="px-6 sm:px-[30mm] w-full relative z-20">
+      <div className="px-6 sm:px-[25.4mm] w-full relative z-20">
         <div className="w-full bg-[#C55A44] border-b-[3px] border-[#4472C4] text-white px-3.5 py-1.5 flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-wider shadow-xs">
           {isEditing ? (
             <>
@@ -2074,7 +2077,7 @@ const ZoneContentRenderer: React.FC<{
     const centerText = interpolateTokens(slots.center, ctx);
     const rightText = interpolateTokens(slots.right || 'Página {page}', ctx);
     return (
-      <div className="px-6 sm:px-[30mm] w-full flex items-center justify-between text-xs relative z-20">
+      <div className="px-6 sm:px-[25.4mm] w-full flex items-center justify-between text-xs relative z-20">
         <span className="text-[#2F5597] dark:text-sky-400 font-semibold">{leftText}</span>
         <span className="text-[#2F5597] dark:text-sky-400 font-semibold">{centerText}</span>
         <span className="text-[#2F5597] dark:text-sky-400 font-semibold">{rightText}</span>
@@ -2089,7 +2092,7 @@ const ZoneContentRenderer: React.FC<{
   return (
     <div
       className={cn(
-        'px-6 sm:px-[30mm] w-full flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-400 relative',
+        'px-6 sm:px-[25.4mm] w-full flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-400 relative',
         hasAnyImages && !hasAnyText ? 'z-10' : 'z-20'
       )}
     >

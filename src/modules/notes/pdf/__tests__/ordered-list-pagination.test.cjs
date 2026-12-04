@@ -33,13 +33,15 @@ function extractPaginatorScript() {
     includeDate: false,
   };
 
+  // Sustituye las líneas de inicialización interpoladas por el template de TypeScript (robusto ante
+  // cambios en las expresiones `${...}` del código fuente).
   script = script
-    .replace('${JSON.stringify(config)}', JSON.stringify(testConfig))
-    .replace('${isForPrint}', 'true')
-    .replace('${JSON.stringify(options.headerFooterConfig || null)}', 'null')
-    .replace("${JSON.stringify(options.authorName || '')}", JSON.stringify('Test User'))
-    .replace('${JSON.stringify(cleanTitle)}', JSON.stringify('Test Note'))
-    .replace("'${currentDateFormatted}'", JSON.stringify('23 de noviembre de 2026'));
+    .replace(/var activeConfig = .*;/, () => 'var activeConfig = ' + JSON.stringify(testConfig) + ';')
+    .replace(/var isForPrint = .*;/, () => 'var isForPrint = true;')
+    .replace(/var hfConfig = .*;/, () => 'var hfConfig = null;')
+    .replace(/var authorName = .*;/, () => 'var authorName = ' + JSON.stringify('Test User') + ';')
+    .replace(/var noteTitle = .*;/, () => 'var noteTitle = ' + JSON.stringify('Test Note') + ';')
+    .replace(/var currentDateFormatted = .*;/, () => 'var currentDateFormatted = ' + JSON.stringify('23 de noviembre de 2026') + ';');
 
   return script;
 }
@@ -225,6 +227,8 @@ function runPaginatorWithHojas(hojas, sheetMaxHeight = 80) {
     isNaN,
     Date,
     console,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
   });
 
   vm.runInContext(script, context);

@@ -26,6 +26,9 @@ import {
   ShieldCheck,
   Unlink,
   X,
+  ChevronDown,
+  Minus,
+  Plus,
 } from 'lucide-react';
 import type { UserIdentity } from '@supabase/supabase-js';
 import { GoogleIcon } from './GoogleIcon';
@@ -36,14 +39,17 @@ import { PushService, detectBraveBrowser } from '../../lib/pushService';
 import { DeviceService, type ConnectedDevice } from '../../lib/deviceService';
 import { supabase } from '../../lib/supabase';
 import { localDB } from '../../lib/db/local-db';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { ACCENT_PALETTES, type AccentTheme } from '../../theme/accentColors';
 import { useTheme } from '../../theme/ThemeProvider';
 import { cn } from '../../lib/utils';
 import {
   useUserSettings,
+  DEFAULT_USER_SETTINGS,
   type ControlLevel,
   type EditorFontFamily,
+  type ReducedMotionMode,
+  type UiDensity,
 } from '../../context/UserSettingsContext';
 import { alertSoundPlayer } from '../../lib/audio/alertSounds';
 
@@ -83,9 +89,26 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   userName: initialUserName,
   onSignOut,
 }) => {
-  const { isDark } = useTheme();
+  const { isDark, setContrastLevel } = useTheme();
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
-  const { settings, isSaving, updateSetting, resetToDefaults } = useUserSettings();
+  const { settings, isSaving, updateSetting, updateSettings, resetToDefaults } = useUserSettings();
+
+  const [isAdvancedAppearanceOpen, setIsAdvancedAppearanceOpen] = useState(true);
+  const [uiFontDraft, setUiFontDraft] = useState(String(settings.uiFontSize));
+  const [codeFontDraft, setCodeFontDraft] = useState(String(settings.codeFontSize));
+  const [contrastDraft, setContrastDraft] = useState(settings.contrastLevel);
+
+  useEffect(() => {
+    setUiFontDraft(String(settings.uiFontSize));
+  }, [settings.uiFontSize]);
+
+  useEffect(() => {
+    setCodeFontDraft(String(settings.codeFontSize));
+  }, [settings.codeFontSize]);
+
+  useEffect(() => {
+    setContrastDraft(settings.contrastLevel);
+  }, [settings.contrastLevel]);
 
   const [activeTab, setActiveTab] = useState<TabType>('account');
   const [tabDirection, setTabDirection] = useState<'next' | 'prev'>('next');
@@ -1100,6 +1123,332 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     <span>Papel Oscuro</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Avanzado y Accesibilidad */}
+              <div className="py-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsAdvancedAppearanceOpen((prev) => !prev)}
+                    className="flex items-center gap-1.5 text-sm font-semibold text-veyra-text hover:text-accent transition-colors cursor-pointer"
+                  >
+                    <span>Avanzado y accesibilidad</span>
+                    <ChevronDown
+                      className={cn(
+                        'w-4 h-4 text-veyra-muted transition-transform duration-150',
+                        !isAdvancedAppearanceOpen && '-rotate-90'
+                      )}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateSettings({
+                        uiFontSize: DEFAULT_USER_SETTINGS.uiFontSize,
+                        codeFontSize: DEFAULT_USER_SETTINGS.codeFontSize,
+                        reducedMotion: DEFAULT_USER_SETTINGS.reducedMotion,
+                        contrastLevel: DEFAULT_USER_SETTINGS.contrastLevel,
+                        uiDensity: DEFAULT_USER_SETTINGS.uiDensity,
+                        enhancedFocus: DEFAULT_USER_SETTINGS.enhancedFocus,
+                        underlineLinks: DEFAULT_USER_SETTINGS.underlineLinks,
+                      });
+                      toast.success('Ajustes de accesibilidad restablecidos');
+                    }}
+                    className="text-xs font-medium text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                  >
+                    Restablecer valores predeterminados
+                  </button>
+                </div>
+
+                {isAdvancedAppearanceOpen && (
+                  <div className="divide-y divide-veyra-border/50">
+                    {/* Tamaño de fuente de la interfaz */}
+                    <div className="py-3.5 flex items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Tamaño de fuente de la interfaz
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Ajusta el tamaño base del texto en toda la aplicación.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="Disminuir tamaño de fuente"
+                          onClick={() => updateSetting('uiFontSize', Math.max(12, settings.uiFontSize - 1))}
+                          className="w-7 h-7 rounded-md border border-veyra-border bg-veyra-elevated/60 hover:border-accent/60 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <input
+                          type="number"
+                          min={12}
+                          max={22}
+                          value={uiFontDraft}
+                          aria-label="Tamaño de fuente de la interfaz en px"
+                          onChange={(e) => setUiFontDraft(e.target.value)}
+                          onBlur={() => {
+                            const parsed = parseInt(uiFontDraft, 10);
+                            const clamped = Number.isFinite(parsed)
+                              ? Math.min(22, Math.max(12, parsed))
+                              : settings.uiFontSize;
+                            setUiFontDraft(String(clamped));
+                            if (clamped !== settings.uiFontSize) {
+                              updateSetting('uiFontSize', clamped);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              (e.currentTarget as HTMLInputElement).blur();
+                            }
+                          }}
+                          className="w-14 h-7 px-2 rounded-md border border-veyra-border bg-veyra-canvas text-veyra-text text-xs font-medium text-center focus:outline-none focus:border-accent"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Aumentar tamaño de fuente"
+                          onClick={() => updateSetting('uiFontSize', Math.min(22, settings.uiFontSize + 1))}
+                          className="w-7 h-7 rounded-md border border-veyra-border bg-veyra-elevated/60 hover:border-accent/60 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs text-veyra-muted w-4">px</span>
+                      </div>
+                    </div>
+
+                    {/* Tamaño de fuente del código */}
+                    <div className="py-3.5 flex items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Tamaño de fuente del código
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Ajusta el tamaño base usado para bloques de código en notas.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="Disminuir tamaño de fuente del código"
+                          onClick={() => updateSetting('codeFontSize', Math.max(10, settings.codeFontSize - 1))}
+                          className="w-7 h-7 rounded-md border border-veyra-border bg-veyra-elevated/60 hover:border-accent/60 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <input
+                          type="number"
+                          min={10}
+                          max={20}
+                          value={codeFontDraft}
+                          aria-label="Tamaño de fuente del código en px"
+                          onChange={(e) => setCodeFontDraft(e.target.value)}
+                          onBlur={() => {
+                            const parsed = parseInt(codeFontDraft, 10);
+                            const clamped = Number.isFinite(parsed)
+                              ? Math.min(20, Math.max(10, parsed))
+                              : settings.codeFontSize;
+                            setCodeFontDraft(String(clamped));
+                            if (clamped !== settings.codeFontSize) {
+                              updateSetting('codeFontSize', clamped);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              (e.currentTarget as HTMLInputElement).blur();
+                            }
+                          }}
+                          className="w-14 h-7 px-2 rounded-md border border-veyra-border bg-veyra-canvas text-veyra-text text-xs font-medium text-center focus:outline-none focus:border-accent"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Aumentar tamaño de fuente del código"
+                          onClick={() => updateSetting('codeFontSize', Math.min(20, settings.codeFontSize + 1))}
+                          className="w-7 h-7 rounded-md border border-veyra-border bg-veyra-elevated/60 hover:border-accent/60 flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs text-veyra-muted w-4">px</span>
+                      </div>
+                    </div>
+
+                    {/* Contraste */}
+                    <div className="py-3.5 flex items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Contraste
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Ajusta cuánto resaltan el texto, los bordes y los controles sobre el fondo.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <input
+                          type="range"
+                          min={85}
+                          max={130}
+                          step={5}
+                          value={contrastDraft}
+                          aria-label="Nivel de contraste"
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setContrastDraft(val);
+                            setContrastLevel(val);
+                          }}
+                          onPointerUp={() => {
+                            if (contrastDraft !== settings.contrastLevel) {
+                              updateSetting('contrastLevel', contrastDraft);
+                            }
+                          }}
+                          onKeyUp={() => {
+                            if (contrastDraft !== settings.contrastLevel) {
+                              updateSetting('contrastLevel', contrastDraft);
+                            }
+                          }}
+                          className="w-28 accent-accent cursor-pointer"
+                        />
+                        <span className="text-xs font-medium text-veyra-text tabular-nums w-8 text-right">
+                          {contrastDraft}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Reducir movimiento */}
+                    <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Reducir movimiento
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Reduce las animaciones o usa la configuración del sistema.
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center p-0.5 rounded-full bg-veyra-elevated/70 border border-veyra-border shrink-0">
+                        {(
+                          [
+                            { id: 'system', label: 'Sistema' },
+                            { id: 'on', label: 'Activado' },
+                            { id: 'off', label: 'Desactivado' },
+                          ] as { id: ReducedMotionMode; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateSetting('reducedMotion', opt.id)}
+                            className={cn(
+                              'px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer',
+                              settings.reducedMotion === opt.id
+                                ? 'bg-veyra-card text-veyra-text shadow-xs border border-veyra-border'
+                                : 'text-veyra-muted hover:text-veyra-text'
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Densidad de la interfaz */}
+                    <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Densidad de lectura
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Controla la altura de línea y el aire entre párrafos en la interfaz.
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center p-0.5 rounded-full bg-veyra-elevated/70 border border-veyra-border shrink-0">
+                        {(
+                          [
+                            { id: 'compact', label: 'Compacta' },
+                            { id: 'comfortable', label: 'Normal' },
+                            { id: 'spacious', label: 'Amplia' },
+                          ] as { id: UiDensity; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateSetting('uiDensity', opt.id)}
+                            className={cn(
+                              'px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer',
+                              settings.uiDensity === opt.id
+                                ? 'bg-veyra-card text-veyra-text shadow-xs border border-veyra-border'
+                                : 'text-veyra-muted hover:text-veyra-text'
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Indicadores de foco visibles */}
+                    <label className="py-3.5 flex items-center justify-between gap-4 cursor-pointer select-none">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Indicadores de foco visibles
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Resalta con un contorno de alto contraste el elemento activo al usar teclado.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-label="Activar indicadores de foco visibles"
+                        aria-checked={Boolean(settings.enhancedFocus)}
+                        onClick={() => updateSetting('enhancedFocus', !settings.enhancedFocus)}
+                        className={cn(
+                          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
+                          settings.enhancedFocus
+                            ? 'bg-accent border-accent'
+                            : 'bg-veyra-elevated border-veyra-border'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform',
+                            settings.enhancedFocus ? 'translate-x-4' : 'translate-x-0.5'
+                          )}
+                        />
+                      </button>
+                    </label>
+
+                    {/* Subrayar enlaces */}
+                    <label className="py-3.5 flex items-center justify-between gap-4 cursor-pointer select-none">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-veyra-text block">
+                          Subrayar enlaces
+                        </span>
+                        <span className="text-[11px] text-veyra-muted leading-snug block mt-0.5">
+                          Muestra siempre un subrayado en los enlaces para facilitar su identificación.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-label="Activar subrayado de enlaces"
+                        aria-checked={Boolean(settings.underlineLinks)}
+                        onClick={() => updateSetting('underlineLinks', !settings.underlineLinks)}
+                        className={cn(
+                          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
+                          settings.underlineLinks
+                            ? 'bg-accent border-accent'
+                            : 'bg-veyra-elevated border-veyra-border'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform',
+                            settings.underlineLinks ? 'translate-x-4' : 'translate-x-0.5'
+                          )}
+                        />
+                      </button>
+                    </label>
+                  </div>
+                )}
               </div>
             </div>
           )}

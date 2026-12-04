@@ -31,6 +31,8 @@ import type { Editor } from '@tiptap/react';
 import * as Y from 'yjs';
 import { sanitizeRichHtml } from '../../lib/sanitizeHtml';
 import { cn } from '../../lib/utils';
+import { A4_HEIGHT_PX, A4_WIDTH_PX } from './layout/documentLayout';
+import { A4_SHEET_STYLE } from './layout/a4SheetStyle';
 import { resolvePageFragmentName, yFragmentToHtml } from '../../lib/yjs-loader';
 import type { A4HeaderFooterConfig } from './components/A4HeaderFooterTypes';
 import { resolveSlotsKey, interpolateTokens } from './components/A4HeaderFooterOverlay';
@@ -1124,7 +1126,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                                         {(hSlots.left || hSlots.center || hSlots.right) && (
                                           <div
                                             style={{ top: `${headerTopOffsetPx}px` }}
-                                            className="absolute left-0 right-0 px-[30mm] flex items-center justify-between text-xs text-slate-700 font-normal leading-tight select-none"
+                                            className="absolute left-0 right-0 px-[25.4mm] flex items-center justify-between text-xs text-slate-700 font-normal leading-tight select-none"
                                           >
                                             <span className="flex-1 text-left truncate">
                                               {interpolateTokens(hSlots.left, tokenCtx)}
@@ -1146,12 +1148,13 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                                         position: 'absolute',
                                         top: 0,
                                         left: 0,
-                                        width: '794px',
-                                        height: '1123px',
+                                        ...A4_SHEET_STYLE,
+                                        width: `${A4_WIDTH_PX}px`,
+                                        height: `${A4_HEIGHT_PX}px`,
                                         backgroundColor: '#ffffff',
                                         overflow: 'hidden',
                                       }}
-                                      className="a4-page-mode sheet-light-mode px-[30mm] pt-[25mm] pb-[25mm] text-slate-900 bg-white"
+                                      className="a4-page-mode sheet-light-mode text-slate-900 bg-white"
                                     >
                                       <div
                                         className="ProseMirror prose max-w-none text-left text-slate-900 text-sm leading-relaxed"
@@ -1193,7 +1196,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                                         {/* Textos del pie de página */}
                                         <div
                                           style={{ bottom: `${footerBottomOffsetPx}px` }}
-                                          className="absolute left-0 right-0 px-[30mm] flex items-center justify-between text-xs text-slate-600 font-normal leading-tight select-none"
+                                          className="absolute left-0 right-0 px-[25.4mm] flex items-center justify-between text-xs text-slate-600 font-normal leading-tight select-none"
                                         >
                                           <span className="flex-1 text-left truncate">
                                             {interpolateTokens(fSlots.left, tokenCtx)}

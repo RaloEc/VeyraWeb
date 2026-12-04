@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Lock, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { KuralyLogo } from '../../components/common/KuralyLogo';
 import { supabase } from '../../lib/supabase';
 
 export const ResetPasswordPage: React.FC = () => {
@@ -71,16 +72,7 @@ export const ResetPasswordPage: React.FC = () => {
         <div className="w-full max-w-sm bg-veyra-card border border-veyra-border rounded-xl p-7 shadow-elevated">
           <div className="flex flex-col items-center text-center mb-6">
             <div className="w-10 h-10 rounded-md bg-veyra-elevated border border-veyra-border flex items-center justify-center mb-3">
-              <svg className="w-7 h-7" viewBox="0 0 100 100" fill="none">
-                <path
-                  d="M28 32 L50 72 L72 32"
-                  stroke="var(--accent-primary, #0D9488)"
-                  strokeWidth="11"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx="50" cy="40" r="6" fill="#fcfcfc" />
-              </svg>
+              <KuralyLogo className="w-7 h-7" />
             </div>
             <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-veyra-text">
               Restablecer Contraseña

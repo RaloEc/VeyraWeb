@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import { Copy, Check, Trash2, ChevronDown, Search, WrapText } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 
 const LANGUAGES = [
   { value: 'auto', label: 'Texto plano' },

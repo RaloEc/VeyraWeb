@@ -27,7 +27,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
 import { KeyboardClipboard } from './extensions/KeyboardClipboard';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import * as Y from 'yjs';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import { EditorBubbleMenu } from './EditorBubbleMenu';
@@ -62,6 +62,15 @@ import { A4PaginationExtension } from './pagination/a4PaginationExtension';
 import { getLiveVirtualBreaks, isA4PaginationEnabled } from './pagination/a4PaginationPlugin';
 import { calculateParagraphSplit } from './pagination/lineBreakMeasurer';
 import type { A4VirtualBreakWidgetSpec } from './pagination/types';
+import {
+  A4_HEIGHT_PX,
+  A4_PAGE_GAP_PX,
+  A4_STRIDE_PX,
+  A4_WIDTH_PX,
+  DEFAULT_DOCUMENT_LAYOUT,
+  mmToPx,
+} from './layout/documentLayout';
+import { A4_SHEET_STYLE } from './layout/a4SheetStyle';
 import { AICommandExtension } from './extensions/AICommandExtension';
 import { SearchAndReplaceExtension } from './extensions/SearchAndReplaceExtension';
 import { InNoteFindReplaceBar } from './components/InNoteFindReplaceBar';
@@ -300,8 +309,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const zoomWrapperRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [a4Scale, setA4Scale] = useState(1);
-  const [a4SheetHeight, setA4SheetHeight] = useState(1123);
-  const a4SheetHeightRef = useRef(1123);
+  const [a4SheetHeight, setA4SheetHeight] = useState(A4_HEIGHT_PX);
+  const a4SheetHeightRef = useRef(A4_HEIGHT_PX);
   a4SheetHeightRef.current = a4SheetHeight;
   const a4BaseScaleRef = useRef(1);
   const [docZoom, setDocZoom] = useState(1);
@@ -413,9 +422,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       const sheet = docSheetRef.current;
       if (!container || !sheet) return;
       const scale = a4ScaleRef.current || 1;
-      const stride = (1123 + 36) * scale;
+      const stride = A4_STRIDE_PX * scale;
       const zoneY =
-        zone === 'header' ? sheetIdx * stride : sheetIdx * stride + (1123 - 180) * scale;
+        zone === 'header' ? sheetIdx * stride : sheetIdx * stride + (A4_HEIGHT_PX - 180) * scale;
       const wrapperTop = (sheet.parentElement?.offsetTop ?? sheet.offsetTop);
       container.scrollTo({
         top: Math.max(0, wrapperTop + zoneY - 40),
@@ -431,7 +440,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const sheet = docSheetRef.current;
     if (!container || !sheet) return;
     const scale = a4ScaleRef.current || 1;
-    const stride = (1123 + 36) * scale;
+    const stride = A4_STRIDE_PX * scale;
     const wrapperTop = (sheet.parentElement?.offsetTop ?? sheet.offsetTop);
     container.scrollTo({
       top: Math.max(0, wrapperTop + sheetIdx * stride - 24),
@@ -459,7 +468,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       const horizontalPad = window.innerWidth < 640 ? 16 : 64;
       const availableW = Math.max(240, container.clientWidth - horizontalPad);
       setCanvasAvailableWidth((prev) => (Math.abs(prev - availableW) < 2 ? prev : availableW));
-      const narrow = availableW < 794;
+      const narrow = availableW < A4_WIDTH_PX;
       setIsNarrowSheetViewport((prev) => (prev === narrow ? prev : narrow));
 
       if (pageFormat !== 'a4') {
@@ -474,12 +483,12 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         return;
       }
 
-      const baseScale = narrow ? Math.max(0.25, availableW / 794) : 1;
+      const baseScale = narrow ? Math.max(0.25, availableW / A4_WIDTH_PX) : 1;
       a4BaseScaleRef.current = baseScale;
       const nextScale = Number((baseScale * docZoom).toFixed(4));
       setA4Scale((prev) => (Math.abs(prev - nextScale) < 0.002 ? prev : nextScale));
       if (sheet) {
-        const h = Math.max(1123, sheet.offsetHeight);
+        const h = Math.max(A4_HEIGHT_PX, sheet.offsetHeight);
         setA4SheetHeight((prev) => (prev === h ? prev : h));
       }
     };
@@ -511,7 +520,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
 
     // Aplicar dimensiones y escala
     if (pageFormatRef.current === 'a4') {
-      wrapper.style.width = `${794 * nextScale}px`;
+      wrapper.style.width = `${A4_WIDTH_PX * nextScale}px`;
       wrapper.style.height = `${a4SheetHeightRef.current * nextScale}px`;
       sheet.style.transform = `scale(${nextScale})`;
       sheet.style.transformOrigin = 'top left';
@@ -734,7 +743,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const totalA4Sheets = a4PageBreaks.length + 1;
   const maxMosaicColsByWidth = Math.max(
     1,
-    Math.floor((canvasAvailableWidth + MOSAIC_GAP) / (794 * a4Scale + MOSAIC_GAP))
+    Math.floor((canvasAvailableWidth + MOSAIC_GAP) / (A4_WIDTH_PX * a4Scale + MOSAIC_GAP))
   );
   const mosaicCols =
     pageFormat === 'a4' && docZoom < 0.98 && totalA4Sheets >= 2 && maxMosaicColsByWidth >= 2
@@ -780,7 +789,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       const sheet = docSheetRef.current;
       if (!sheet) return;
       const scale = a4ScaleRef.current || 1;
-      const stride = (1123 + 36) * scale;
+      const stride = A4_STRIDE_PX * scale;
       const totalSheets = a4PageBreaks.length + 1;
       const wrapperTop = (sheet.parentElement?.offsetTop ?? sheet.offsetTop);
       const relativeScroll = Math.max(0, container.scrollTop - wrapperTop + 260 * scale);
@@ -2011,9 +2020,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       return;
     }
 
-    const A4_HEIGHT_PX = 1123;
-    const PAGE_GAP_PX = 36;
-    const STRIDE = A4_HEIGHT_PX + PAGE_GAP_PX;
+    const PAGE_GAP_PX = A4_PAGE_GAP_PX;
+    const STRIDE = A4_STRIDE_PX;
     let isCalculating = false;
     let lastSettledW = 0;
     let lastSettledH = 0;
@@ -2102,7 +2110,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         // 1. Limpiar reglas previas PRIMERO para que no queden márgenes antiguos atrapados
         styleEl.textContent = '';
 
-        const baseMarginVPx = 95; // 2,5 cm estándar A4
+        // Margen vertical base derivado del layout (25 mm = 94,49 px; antes se usaba 95 px redondeado)
+        const baseMarginVPx = mmToPx(DEFAULT_DOCUMENT_LAYOUT.margins.top);
         const marginTopPx = Math.max(
           48,
           getEffectiveZoneHeightPx(a4HeaderFooterConfig, 'header') || baseMarginVPx
@@ -2114,7 +2123,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         const pm = sheet.querySelector('.ProseMirror') as HTMLElement | null;
 
         const basePaddingRule =
-          marginTopPx !== 95 || marginBottomPx !== 95
+          marginTopPx !== baseMarginVPx || marginBottomPx !== baseMarginVPx
             ? `div.a4-page-mode { padding-top: ${marginTopPx}px !important; padding-bottom: ${marginBottomPx}px !important; }`
             : '';
 
@@ -3596,13 +3605,13 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               <div
                 className="w-full flex flex-wrap justify-center items-start gap-5 pb-12"
                 style={{
-                  maxWidth: `${mosaicCols * (794 * a4Scale) + (mosaicCols - 1) * 20}px`,
+                  maxWidth: `${mosaicCols * (A4_WIDTH_PX * a4Scale) + (mosaicCols - 1) * 20}px`,
                   margin: '0 auto',
                 }}
               >
                 {Array.from({ length: totalA4Sheets }).map((_, sheetIdx) => {
-                  const cardW = 794 * a4Scale;
-                  const cardH = 1123 * a4Scale;
+                  const cardW = A4_WIDTH_PX * a4Scale;
+                  const cardH = A4_HEIGHT_PX * a4Scale;
                   const isActive = activeA4SheetIndex === sheetIdx;
                   return (
                     <button
@@ -3625,17 +3634,17 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                     >
                       <div
                         style={{
-                          width: '794px',
-                          height: '1123px',
+                          width: `${A4_WIDTH_PX}px`,
+                          height: `${A4_HEIGHT_PX}px`,
                           transform: `scale(${a4Scale})`,
                           transformOrigin: 'top left',
                         }}
                         className="overflow-hidden pointer-events-none select-none"
                       >
                         <div
-                          style={{ marginTop: `${-sheetIdx * (1123 + 36)}px` }}
+                          style={{ ...A4_SHEET_STYLE, marginTop: `${-sheetIdx * A4_STRIDE_PX}px` }}
                           className={cn(
-                            'a4-page-mode w-[794px] min-h-[1123px] px-[30mm] pt-[25mm] pb-[25mm] flex flex-col relative',
+                            'a4-page-mode w-[210mm] min-h-[297mm] flex flex-col relative',
                             isPaperLight && 'sheet-light-mode',
                             isPaperDark && 'sheet-dark-mode'
                           )}
@@ -3677,7 +3686,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       ? undefined
                       : isA4Scaled
                         ? {
-                          width: `${794 * renderedA4Scale}px`,
+                          width: `${A4_WIDTH_PX * renderedA4Scale}px`,
                           height: `${a4SheetHeight * renderedA4Scale}px`,
                         }
                         : isInfiniteScaled
@@ -3695,6 +3704,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                     style={
                       isA4Scaled
                         ? {
+                          ...A4_SHEET_STYLE,
                           transform: `scale(${renderedA4Scale})`,
                           transformOrigin: 'top left',
                         }
@@ -3704,7 +3714,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                             transform: `scale(${renderedZoom})`,
                             transformOrigin: 'top left',
                           }
-                          : undefined
+                          : pageFormat === 'a4'
+                            ? A4_SHEET_STYLE
+                            : undefined
                     }
                     className={cn(
                       isSheetScaled ? 'mx-0' : 'mx-auto',
@@ -3723,8 +3735,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       isPaperDark && 'sheet-dark-mode',
                       pageFormat === 'a4'
                         ? cn(
-                          'a4-page-mode min-h-[1123px] rounded-sm px-[30mm] pt-[25mm] pb-[25mm] mb-4',
-                          isA4Scaled ? '!w-[794px] max-w-none' : isMosaicMode ? '!w-[794px] max-w-none' : 'max-w-[794px]',
+                          'a4-page-mode min-h-[297mm] rounded-sm mb-4',
+                          isA4Scaled ? '!w-[210mm] max-w-none' : isMosaicMode ? '!w-[210mm] max-w-none' : 'max-w-[210mm]',
                           isPaperLight
                             ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
                             : isPaperDark
@@ -3931,7 +3943,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
 
             {/* En modo Hoja A4, el contador de palabras va debajo de la última hoja para dejar libre el pie de página de 2.5cm */}
             {pageFormat === 'a4' && !isMosaicMode && (
-              <div className="mx-auto max-w-[794px] mb-10 px-2 flex items-center justify-between text-xs">
+              <div className="mx-auto max-w-[210mm] mb-10 px-2 flex items-center justify-between text-xs">
                 <EditorWordCount editor={editor} pageFormat={pageFormat} />
               </div>
             )}
@@ -4270,7 +4282,6 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       }
     }
 
-    const isSkeletonPaperLight = (!isDark && !isPaperDark) || (isDark && isPaperLight);
     const linkedEvent = events?.find(
       (e) => e.id === note.event_id || (note.id && e.note_id === note.id)
     );
@@ -4396,10 +4407,16 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
             isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
           )}
         >
-          <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8">
+          <div
+            className={cn(
+              'flex-1 overflow-y-auto',
+              cachedFormat === 'a4' ? 'px-2 sm:px-8 py-3 sm:py-8' : 'px-4 sm:px-8 py-6 sm:py-8'
+            )}
+          >
             <div
+              style={cachedFormat === 'a4' ? A4_SHEET_STYLE : undefined}
               className={cn(
-                'mx-auto w-full rounded-xl border transition-colors',
+                'mx-auto w-full flex flex-col transition-colors relative',
                 shellAnimPhase === 'entered'
                   ? 'veyra-note-sheet-entered'
                   : cachedFormat === 'a4'
@@ -4407,38 +4424,52 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                     : 'veyra-note-sheet-entering',
                 cachedFormat === 'a4'
                   ? cn(
-                    'max-w-[794px] min-h-[720px] p-10 sm:p-14 shadow-md',
-                    isPaperDark
-                      ? 'bg-[#161619] text-[#EDEDEF] border-white/10'
-                      : 'bg-white text-slate-900 border-slate-300/80'
+                    'a4-page-mode max-w-[210mm] min-h-[297mm] rounded-sm mb-4',
+                    isPaperLight
+                      ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
+                      : isPaperDark
+                        ? 'bg-[#161619] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
+                        : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
                   )
                   : cn(
-                    'max-w-4xl min-h-[calc(100vh-14rem)] px-8 sm:px-14 py-10 sm:py-12',
-                    isSkeletonPaperLight
-                      ? 'bg-white border-slate-200/90 shadow-sm'
-                      : isDark && isAmoled
-                        ? 'bg-[#050505] border-white/[0.06]'
-                        : 'bg-[#18181b] border-white/[0.07]'
+                    'max-w-[760px] rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
+                    isPaperLight
+                      ? 'bg-white border border-slate-300/80 shadow-2xl'
+                      : isPaperDark
+                        ? 'bg-[#161619] border border-white/8 shadow-2xl'
+                        : isDark && isAmoled
+                          ? 'bg-black border border-white/12 shadow-2xl'
+                          : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
                   )
               )}
             >
-              {cachedFormat === 'infinite' && (
+              {cachedFormat !== 'a4' && (
                 <h1
                   className={cn(
-                    'text-2xl sm:text-3xl font-bold tracking-tight mb-6',
-                    isSkeletonPaperLight ? 'text-slate-900' : isPaperDark ? 'text-[#EDEDEF]' : 'text-veyra-text'
+                    'w-full font-display text-heading-2 font-bold mb-6',
+                    isPaperLight
+                      ? 'text-slate-900'
+                      : isPaperDark
+                        ? 'text-[#EDEDEF]/90'
+                        : 'text-veyra-text/90'
                   )}
                 >
                   {note.title || 'Sin título'}
                 </h1>
               )}
 
-              <div className="space-y-3.5 animate-pulse">
+              <div className="flex-1 space-y-3.5 animate-pulse">
                 <div className="h-3.5 w-3/4 rounded bg-black/[0.06] dark:bg-white/[0.07]" />
                 <div className="h-3.5 w-full rounded bg-black/[0.05] dark:bg-white/[0.06]" />
                 <div className="h-3.5 w-5/6 rounded bg-black/[0.05] dark:bg-white/[0.05]" />
                 <div className="h-3.5 w-2/3 rounded bg-black/[0.04] dark:bg-white/[0.04]" />
               </div>
+
+              {cachedFormat !== 'a4' && (
+                <div className="mt-8 pt-4 border-t border-slate-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
+                  <div className="h-3 w-36 rounded bg-black/[0.05] dark:bg-white/[0.06] animate-pulse" />
+                </div>
+              )}
             </div>
           </div>
 

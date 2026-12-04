@@ -1,23 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Bell,
   BellRing,
-  CalendarDays,
   CheckSquare,
-  FileText,
-  Folder,
   Moon,
-  NotebookPen,
   RefreshCw,
-  Search,
-  Sparkles,
   Sun,
-  Timer,
   Users,
   WifiOff,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { KuralyLogo } from '../../components/common/KuralyLogo';
 import { useUserSettings } from '../../context/UserSettingsContext';
 import './landing.css';
 
@@ -27,18 +21,10 @@ const LEGACY_THEME_KEY = 'veyra_landing_theme';
 export const SIGNUP_URL = '/?auth=1&mode=signup';
 export const LOGIN_URL = '/?auth=1';
 
-function KuralyMark({ size = 26 }: { size?: number }) {
+function KuralyMark({ size = 34 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center gap-2 font-semibold text-base tracking-tight">
-      <span
-        className="grid place-items-center rounded-md"
-        style={{ width: size, height: size, background: 'var(--vl-accent)' }}
-      >
-        <svg width={size * 0.65} height={size * 0.65} viewBox="0 0 100 100" fill="none" aria-hidden="true">
-          <path d="M28 32 L50 72 L72 32" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="50" cy="40" r="6" fill="#fff" />
-        </svg>
-      </span>
+    <span className="inline-flex items-center gap-2.5 font-semibold text-[17px] tracking-tight">
+      <KuralyLogo size={size} className="block shrink-0" />
       <span className="font-display font-semibold tracking-[-0.02em]">Kuraly</span>
     </span>
   );
@@ -54,273 +40,24 @@ function Bullets({ items }: { items: string[] }) {
   );
 }
 
-/* ---------- Preview interactivo con la interfaz real de Kuraly ---------- */
-
-type ShellTab = 'agenda' | 'notas' | 'ia' | 'android';
-
-function InteractiveAppShell({ onAuthClick }: { onAuthClick: () => void }) {
-  const [tab, setTab] = useState<ShellTab>('agenda');
-
-  const sidebarItems = [
-    { time: '09:00', title: 'Tomar Vitamina D #salud', tag: 'ALTA', crit: true },
-    { time: '10:00', title: 'Reunión de planificación Q4', sub: 'Google Meet · #trabajo' },
-    { time: '15:00', title: 'Subir informe de usabilidad', sub: '1/3 · IHM #clase', tag: 'ALTA', crit: true },
-    { time: '18:30', title: 'Preparar slides Q4', sub: '1/2 · #trabajo' },
-  ];
-
-  const tabs: { id: ShellTab; label: string; icon: ReactNode }[] = [
-    { id: 'agenda', label: 'Dashboard', icon: <CalendarDays size={13} /> },
-    { id: 'notas', label: 'Nota A4', icon: <FileText size={13} /> },
-    { id: 'ia', label: 'Asistente IA', icon: <Sparkles size={13} /> },
-    { id: 'android', label: 'Android', icon: <Bell size={13} /> },
-  ];
-
+function FaqItem({ id, question, answer }: { id: string; question: string; answer: string }) {
+  const [open, setOpen] = useState(false);
+  const panelId = `faq-panel-${id}`;
   return (
-    <div className="vl-surface overflow-hidden mt-8">
-      {/* Barra superior estilo TopBar de Kuraly */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b"
-        style={{ background: 'var(--vl-surface)' }}
+    <div className="vl-faq-item">
+      <button
+        type="button"
+        className="vl-faq-trigger"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
       >
-        <div className="flex items-center gap-2 overflow-x-auto">
-          {tabs.map((t) => {
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors"
-                style={{
-                  background: active ? 'var(--vl-accent-soft)' : 'transparent',
-                  color: active ? 'var(--vl-accent)' : 'var(--vl-muted)',
-                }}
-              >
-                {t.icon}
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="hidden sm:flex items-center gap-2">
-          <span className="vl-pill green">
-            <Timer size={11} /> 24:15
-          </span>
-          <span className="vl-pill">
-            <Search size={11} /> Ctrl K
-          </span>
-        </div>
-      </div>
-
-      {/* Cuerpo Split-Pane estilo AppLayout */}
-      <div className="vl-shell">
-        {/* Sidebar izquierda */}
-        <aside
-          className="p-3.5 border-b lg:border-b-0 lg:border-r flex flex-col justify-between gap-4"
-          style={{ background: 'var(--vl-surface)' }}
-        >
-          <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg" style={{ background: 'var(--vl-elevated)' }}>
-              <button
-                type="button"
-                onClick={() => setTab('notas')}
-                className="py-1.5 rounded-md text-xs font-medium cursor-pointer"
-                style={{
-                  background: tab === 'notas' ? 'var(--vl-surface)' : 'transparent',
-                  color: tab === 'notas' ? 'var(--vl-text)' : 'var(--vl-muted)',
-                }}
-              >
-                Notas (5)
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('agenda')}
-                className="py-1.5 rounded-md text-xs font-medium cursor-pointer"
-                style={{
-                  background: tab !== 'notas' ? 'var(--vl-surface)' : 'transparent',
-                  color: tab !== 'notas' ? 'var(--vl-text)' : 'var(--vl-muted)',
-                }}
-              >
-                Agenda (9)
-              </button>
-            </div>
-
-            <div className="vl-micro px-1">Hoy · 4 actividades</div>
-
-            <div className="grid gap-2">
-              {sidebarItems.map((item) => (
-                <div
-                  key={item.title}
-                  className="rounded-lg p-2.5 border text-left"
-                  style={{ background: 'var(--vl-bg)' }}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-medium leading-snug">{item.title}</span>
-                    {item.tag && <span className="vl-pill crit text-[10px] shrink-0">{item.tag}</span>}
-                  </div>
-                  <div className="text-[11px] mt-1" style={{ color: 'var(--vl-muted)' }}>
-                    {item.time} {item.sub ? `· ${item.sub}` : ''}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-2.5 border-t text-xs" style={{ color: 'var(--vl-muted)' }}>
-            <span>Sincronizado</span>
-            <a href={SIGNUP_URL} onClick={onAuthClick} className="font-medium" style={{ color: 'var(--vl-accent)' }}>
-              Abrir app
-            </a>
-          </div>
-        </aside>
-
-        {/* Panel derecho dinámico */}
-        <div className="p-5 sm:p-7 flex flex-col justify-between" style={{ background: 'var(--vl-bg)' }}>
-          {tab === 'agenda' && (
-            <div className="grid gap-5">
-              <div>
-                <div className="text-xs" style={{ color: 'var(--vl-muted)' }}>Domingo, 29 de noviembre</div>
-                <h3 className="text-2xl mt-1">Tu día, en un solo lugar</h3>
-              </div>
-
-              <div className="vl-surface p-4 grid gap-2">
-                <div className="vl-micro">Bloc rápido</div>
-                <p className="text-xs" style={{ color: 'var(--vl-muted)' }}>
-                  Revisar tabla de heurísticas antes de la entrega de las 15:00 y exportar resumen en PDF A4.
-                </p>
-              </div>
-
-              <div className="grid gap-2">
-                <div className="vl-micro">Cuadernos inteligentes · #clase</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="vl-surface p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <Folder size={13} color="var(--vl-accent)" />
-                      <span>Interacción Hombre Máquina</span>
-                    </div>
-                    <p className="text-xs mt-1.5" style={{ color: 'var(--vl-muted)' }}>
-                      Principios de Usabilidad y Heurísticas de Nielsen · A4
-                    </p>
-                  </div>
-                  <div className="vl-surface p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <Folder size={13} color="var(--vl-accent)" />
-                      <span>Presupuesto y Finanzas TI</span>
-                    </div>
-                    <p className="text-xs mt-1.5" style={{ color: 'var(--vl-muted)' }}>
-                      Fórmulas de VAN, TIR y Flujo de Caja · KaTeX
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'notas' && (
-            <div className="grid gap-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="text-xs" style={{ color: 'var(--vl-muted)' }}>
-                  Clases / Interacción Hombre Máquina
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="vl-pill accent">Formato A4</span>
-                  <span className="vl-pill">Sofía editando</span>
-                </div>
-              </div>
-
-              <div className="vl-surface p-5 grid gap-3">
-                <h3 className="text-lg">Evaluación Financiera de Proyectos TI</h3>
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--vl-muted)' }}>
-                  Para determinar si una inversión tecnológica es viable, calculamos el{' '}
-                  <span className="px-1 rounded" style={{ background: 'rgba(236,72,153,0.14)', color: 'var(--vl-text)' }}>
-                    Valor Actual Neto (VAN)
-                  </span>{' '}
-                  con formato matemático KaTeX y exportación directa a PDF.
-                </p>
-                <div className="vl-elevated p-3 text-center text-sm" style={{ fontFamily: 'serif', fontStyle: 'italic' }}>
-                  VAN = −I₀ + Σ CFₜ / (1 + r)ᵗ
-                </div>
-                <div className="grid grid-cols-3 gap-px rounded-md overflow-hidden border" style={{ background: 'var(--vl-border)' }}>
-                  {['Escenario', 'Inversión', 'Estado', 'Conservador', '$4,500', 'Viable', 'Esperado', '$4,500', 'Recomendado'].map((cell, i) => (
-                    <div
-                      key={i}
-                      className="px-2.5 py-1.5 text-xs"
-                      style={{ background: 'var(--vl-surface)', fontWeight: i < 3 ? 600 : 400 }}
-                    >
-                      {cell}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'ia' && (
-            <div className="grid gap-4">
-              <div className="flex items-center justify-between">
-                <div className="vl-micro">Crear con Kuraly · IA multimodal</div>
-                <span className="vl-pill accent">Texto · Audio · Imagen</span>
-              </div>
-
-              <div className="vl-surface p-4 text-xs">
-                <div className="vl-micro mb-1.5">Instrucción</div>
-                «Recuérdame estudiar estadística mañana a las 18:00 y crea una nota con los temas de intervalos de confianza».
-              </div>
-
-              <div className="grid gap-2">
-                <div className="vl-surface p-3 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <Bell size={14} color="var(--vl-accent)" />
-                    <span className="font-medium">Recordatorio · Mañana 18:00 · Estudiar estadística</span>
-                  </div>
-                  <span className="vl-pill green">Listo</span>
-                </div>
-                <div className="vl-surface p-3 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <NotebookPen size={14} color="var(--vl-accent)" />
-                    <span className="font-medium">Nota · Temas de intervalos de confianza</span>
-                  </div>
-                  <span className="vl-pill green">Listo</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'android' && (
-            <div className="grid gap-4">
-              <div className="flex items-center justify-between">
-                <div className="vl-micro">Exclusivo en Android</div>
-                <span className="vl-pill crit">Alarma exacta</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="vl-surface p-4 grid gap-2.5">
-                  <span className="vl-pill crit" style={{ justifySelf: 'start' }}>Pantalla completa</span>
-                  <div className="text-sm font-semibold">Tomar Vitamina D #salud</div>
-                  <p className="text-xs" style={{ color: 'var(--vl-muted)' }}>
-                    Suena aunque el teléfono esté en silencio o bloqueado.
-                  </p>
-                  <div
-                    className="rounded-md text-center text-white text-xs font-medium py-2 mt-1"
-                    style={{ background: 'var(--vl-accent)' }}
-                  >
-                    Desliza para confirmar
-                  </div>
-                </div>
-
-                <div className="vl-surface p-4 grid gap-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold">4 Widgets nativos</span>
-                    <span className="vl-pill green">88% racha</span>
-                  </div>
-                  <p className="text-xs" style={{ color: 'var(--vl-muted)' }}>
-                    Hoy, Notas, Acciones rápidas y Horario de clases directo en tu escritorio, más estadísticas en Modo Disciplina.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+        <span>{question}</span>
+        <span className="vl-faq-icon" aria-hidden="true">+</span>
+      </button>
+      <div id={panelId} className="vl-faq-panel" data-open={open}>
+        <div className="vl-faq-panel-inner">
+          <p>{answer}</p>
         </div>
       </div>
     </div>
@@ -331,30 +68,40 @@ function InteractiveAppShell({ onAuthClick }: { onAuthClick: () => void }) {
 
 function CollabShowcase() {
   return (
-    <div className="relative pb-10 sm:pr-10">
+    <div className="relative pb-4 sm:pb-10 sm:pr-10">
       <div className="vl-surface overflow-hidden max-w-[380px]">
         <img
           src="/screenshots/lifestyle-collab.jpg"
           alt="Personas colaborando en tiempo real con Kuraly"
           loading="lazy"
-          className="w-full aspect-square object-cover block"
+          className="w-full aspect-square object-cover block vl-photo-depth"
         />
       </div>
 
-      <div className="vl-surface mt-4 sm:mt-0 sm:absolute sm:right-0 sm:bottom-6 sm:w-[270px] p-4 text-xs grid gap-2.5">
+      <div className="vl-surface vl-parallax-up vl-ui-mockup relative z-10 -mt-14 mx-3 sm:mx-0 sm:mt-0 sm:absolute sm:right-0 sm:bottom-6 sm:w-[285px] p-4 text-xs grid gap-3">
         <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--vl-muted)' }}>
           <span>Roadmap Q4 · A4</span>
-          <span>Pág. 1</span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center -space-x-1" aria-hidden="true">
+              <span className="w-2.5 h-2.5 rounded-full ring-1 ring-black/20" style={{ background: '#ec4899' }} />
+              <span className="w-2.5 h-2.5 rounded-full ring-1 ring-black/20" style={{ background: '#3b82f6' }} />
+            </span>
+            <span>Pág. 1</span>
+          </div>
         </div>
         <div className="font-semibold text-sm">Lanzamiento Kuraly</div>
-        <p className="leading-relaxed" style={{ color: 'var(--vl-muted)' }}>
+        <p className="pt-2 pb-3 leading-[2.25]" style={{ color: 'var(--vl-muted)' }}>
           Revisar{' '}
           <span
-            className="relative inline-block px-1 rounded"
-            style={{ background: 'rgba(236, 72, 153, 0.14)', color: 'var(--vl-text)' }}
+            className="relative inline-block px-1.5 py-0.5 rounded-sm"
+            style={{ background: 'rgba(236, 72, 153, 0.16)', color: 'var(--vl-text)' }}
           >
             <span
-              className="absolute -top-4 left-0 px-1.5 py-0.5 rounded text-[10px] font-semibold text-white leading-none"
+              className="absolute left-0 top-0 bottom-0 w-[2px] rounded-full"
+              style={{ background: '#ec4899' }}
+            />
+            <span
+              className="vl-cursor-pop absolute -top-[18px] left-0 px-1.5 py-0.5 rounded-t rounded-br text-[10px] font-semibold text-white leading-none shadow-sm whitespace-nowrap"
               style={{ background: '#ec4899' }}
             >
               Sofía
@@ -363,11 +110,15 @@ function CollabShowcase() {
           </span>{' '}
           y exportar{' '}
           <span
-            className="relative inline-block px-1 rounded"
+            className="relative inline-block px-1.5 py-0.5 rounded-sm"
             style={{ background: 'rgba(59, 130, 246, 0.16)', color: 'var(--vl-text)' }}
           >
             <span
-              className="absolute -bottom-4 right-0 px-1.5 py-0.5 rounded text-[10px] font-semibold text-white leading-none"
+              className="absolute right-0 top-0 bottom-0 w-[2px] rounded-full"
+              style={{ background: '#3b82f6' }}
+            />
+            <span
+              className="vl-cursor-pop absolute -bottom-[18px] right-0 px-1.5 py-0.5 rounded-b rounded-tl text-[10px] font-semibold text-white leading-none shadow-sm whitespace-nowrap"
               style={{ background: '#3b82f6' }}
             >
               Ricardo
@@ -376,15 +127,9 @@ function CollabShowcase() {
           </span>
           .
         </p>
-        <div className="flex items-center gap-2 pt-2 border-t text-[11px]" style={{ color: 'var(--vl-muted)' }}>
-          <span className="inline-block w-1.5 h-3.5 rounded-sm" style={{ background: '#10b981' }} />
-          <span>
-            <strong style={{ color: '#10b981', fontWeight: 600 }}>Ana</strong> está escribiendo...
-          </span>
-        </div>
       </div>
 
-      <div className="vl-surface inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium mt-3 sm:mt-0 sm:absolute sm:left-4 sm:bottom-0">
+      <div className="vl-surface vl-parallax-down vl-ui-mockup relative z-20 -mt-3 ml-5 inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium sm:mt-0 sm:ml-0 sm:absolute sm:left-4 sm:bottom-0">
         <Users size={13} color="var(--vl-accent)" />
         <span>Edición colaborativa en tiempo real</span>
       </div>
@@ -394,39 +139,41 @@ function CollabShowcase() {
 
 function FocusOrganizeShowcase() {
   return (
-    <div className="relative pb-8 sm:pl-12">
+    <div className="relative pb-4 sm:pb-8 sm:pl-12">
       <div className="vl-surface overflow-hidden max-w-[380px] sm:ml-auto">
         <img
           src="/screenshots/lifestyle-organiza.jpg"
           alt="Estudiante enfocada organizando sus clases con Kuraly"
           loading="lazy"
-          className="w-full aspect-square object-cover block"
+          className="w-full aspect-square object-cover block vl-photo-depth"
         />
       </div>
 
-      <div className="vl-surface mt-4 sm:mt-0 sm:absolute sm:left-0 sm:top-6 sm:w-[215px] p-4 grid gap-2">
-        <div className="flex items-center justify-between text-xs" style={{ color: 'var(--vl-muted)' }}>
-          <span>Modo Enfoque</span>
-          <span>25 min</span>
+      <div className="relative z-10 -mt-12 mx-2 grid grid-cols-2 gap-2.5 items-end sm:contents">
+        <div className="vl-surface vl-parallax-down vl-ui-mockup sm:absolute sm:left-0 sm:top-6 sm:w-[215px] p-3.5 sm:p-4 grid gap-1.5 sm:gap-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs" style={{ color: 'var(--vl-muted)' }}>
+            <span>Modo Enfoque</span>
+            <span>25 min</span>
+          </div>
+          <div className="text-2xl sm:text-3xl font-mono font-semibold tracking-tight" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            24:15
+          </div>
+          <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--vl-elevated)' }}>
+            <div className="h-full w-2/3 rounded-full vl-bar-fill" style={{ background: 'var(--vl-green)' }} />
+          </div>
+          <div className="text-[10px] sm:text-[11px]" style={{ color: 'var(--vl-muted)' }}>
+            Sincronizado en Web y Android
+          </div>
         </div>
-        <div className="text-3xl font-mono font-semibold tracking-tight" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          24:15
-        </div>
-        <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--vl-elevated)' }}>
-          <div className="h-full w-2/3 rounded-full" style={{ background: 'var(--vl-green)' }} />
-        </div>
-        <div className="text-[11px]" style={{ color: 'var(--vl-muted)' }}>
-          Sincronizado en Web y Android
-        </div>
-      </div>
 
-      <div className="vl-surface mt-3 sm:mt-0 sm:absolute sm:left-4 sm:bottom-0 sm:w-[225px] p-3.5 text-xs grid gap-1.5">
-        <div className="flex items-center justify-between">
-          <span className="font-semibold">Modo Disciplina</span>
-          <span className="vl-pill green">88% semana</span>
-        </div>
-        <div style={{ color: 'var(--vl-muted)' }}>
-          7 de 8 recordatorios cumplidos
+        <div className="vl-surface vl-parallax-up vl-ui-mockup sm:absolute sm:left-4 sm:bottom-0 sm:w-[225px] p-3 sm:p-3.5 text-xs grid gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <span className="font-semibold">Modo Disciplina</span>
+            <span className="vl-pill green">88% semana</span>
+          </div>
+          <div className="text-[11px] sm:text-xs" style={{ color: 'var(--vl-muted)' }}>
+            7 de 8 recordatorios cumplidos
+          </div>
         </div>
       </div>
     </div>
@@ -436,19 +183,73 @@ function FocusOrganizeShowcase() {
 /* ---------- Página Principal ---------- */
 
 export function LandingPage() {
-  const { setMode } = useTheme();
+  const { isDark, setMode } = useTheme();
   const { updateSetting } = useUserSettings();
   const [dark, setDark] = useState(() => {
     try {
       const saved = localStorage.getItem(THEME_KEY) ?? localStorage.getItem(LEGACY_THEME_KEY);
-      return saved === 'dark';
-    } catch { return false; }
+      if (saved === 'dark' || saved === 'light') return saved === 'dark';
+      return isDark;
+    } catch { return isDark; }
   });
 
   useEffect(() => {
     const prev = document.title;
     document.title = 'Kuraly — Notas, agenda y recordatorios en un solo lugar';
     return () => { document.title = prev; };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof CSS === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const supportsScrollTimeline = CSS.supports('animation-timeline: scroll()');
+    const supportsViewTimeline = CSS.supports('animation-timeline: view()');
+
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - window.innerHeight;
+        const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        const bar = document.querySelector<HTMLElement>('.vl-scroll-progress');
+        if (bar) bar.style.setProperty('--vl-scroll-p', progress.toFixed(4));
+      });
+    };
+
+    if (!supportsScrollTimeline) {
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+    }
+
+    let observer: IntersectionObserver | null = null;
+    if (!supportsViewTimeline && 'IntersectionObserver' in window) {
+      const targets = document.querySelectorAll<HTMLElement>(
+        '.vl-reveal, .vl-bar-fill, .vl-cursor-pop, .vl-subtask-1, .vl-subtask-2, .vl-subtask-3',
+      );
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-inview');
+              observer?.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
+      );
+      targets.forEach((el) => observer?.observe(el));
+    }
+
+    return () => {
+      if (!supportsScrollTimeline) {
+        window.removeEventListener('scroll', onScroll);
+        if (rafId) window.cancelAnimationFrame(rafId);
+      }
+      observer?.disconnect();
+    };
   }, []);
 
   const toggle = () => {
@@ -477,11 +278,13 @@ export function LandingPage() {
   };
 
   const syncThemeBeforeAuth = () => {
+    const nextTheme = dark ? 'dark' : 'light';
     try {
-      if (localStorage.getItem('kuraly_web_theme_mode') === null && localStorage.getItem('veyra_web_theme_mode') === null) {
-        void updateSetting('themeMode', dark ? 'dark' : 'light');
-      }
+      localStorage.setItem(THEME_KEY, nextTheme);
+      localStorage.setItem('kuraly_web_theme_mode', nextTheme);
     } catch { /* noop */ }
+    setMode(nextTheme, { animate: false });
+    void updateSetting('themeMode', nextTheme);
   };
 
   const faqs = [
@@ -498,7 +301,7 @@ export function LandingPage() {
       {/* TopBar estilo Kuraly */}
       <header className="vl-nav">
         <div className="vl-container vl-nav-inner">
-          <a href="#top" aria-label="Kuraly, inicio"><KuralyMark /></a>
+          <a href="#top" aria-label="Kuraly, inicio"><KuralyMark size={28} /></a>
           <nav className="vl-nav-links" aria-label="Principal">
             <a href="#funciones">Funciones</a>
             <a href="#notas">Notas</a>
@@ -506,7 +309,7 @@ export function LandingPage() {
             <a href="#planes">Planes</a>
             <a href="#faq">Preguntas</a>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={toggle}
@@ -516,7 +319,7 @@ export function LandingPage() {
             >
               {dark ? <Sun size={14} /> : <Moon size={14} />}
             </button>
-            <a href={LOGIN_URL} onClick={syncThemeBeforeAuth} className="vl-btn vl-btn-ghost vl-btn-sm hidden sm:inline-flex">
+            <a href={LOGIN_URL} onClick={syncThemeBeforeAuth} className="vl-btn vl-btn-ghost vl-btn-sm vl-nav-login">
               Iniciar sesión
             </a>
             <a href={SIGNUP_URL} onClick={syncThemeBeforeAuth} className="vl-btn vl-btn-primary vl-btn-sm">
@@ -524,10 +327,11 @@ export function LandingPage() {
             </a>
           </div>
         </div>
+        <div className="vl-scroll-progress" aria-hidden="true" />
       </header>
 
       <main id="top">
-        {/* Hero con interfaz interactiva de Kuraly */}
+        {/* Hero */}
         <section className="vl-hero">
           <div className="vl-container">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -548,8 +352,6 @@ export function LandingPage() {
                 </a>
               </div>
             </div>
-
-            <InteractiveAppShell onAuthClick={syncThemeBeforeAuth} />
           </div>
         </section>
 
@@ -565,9 +367,9 @@ export function LandingPage() {
                 'Detección de recordatorios médicos (#salud) con aviso escalado.',
                 'Eventos vinculados a notas mediante Cuadernos Inteligentes (#clase).',
               ]} />
-              <div className="vl-surface p-4 mt-6 grid gap-1.5">
+              <div className="vl-surface vl-reveal vl-reveal-delay-1 p-4 mt-6 grid gap-1.5">
                 <div className="flex items-center gap-2 text-sm font-semibold">
-                  <Bell size={16} color="var(--vl-danger)" />
+                  <Bell size={16} color="var(--vl-danger)" className="vl-bell-ring shrink-0" />
                   <span>Alarmas críticas en Android</span>
                 </div>
                 <p className="text-xs" style={{ color: 'var(--vl-muted)' }}>
@@ -576,28 +378,37 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="vl-surface p-5 grid gap-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <CheckSquare size={14} color="var(--vl-accent)" />
-                  <span>Subir informe de usabilidad</span>
-                </div>
-                <span className="vl-pill crit">PRIORIDAD ALTA</span>
-              </div>
-              <p className="text-xs" style={{ color: 'var(--vl-muted)' }}>
-                Exportar la nota multipágina a PDF y subir al aula virtual.
-              </p>
-              <div className="vl-elevated p-3 grid gap-2 text-xs">
+            <div className="relative pb-4 sm:pb-6">
+              <div className="vl-surface vl-parallax-up vl-ui-mockup p-5 grid gap-3">
                 <div className="flex items-center justify-between">
-                  <span className="vl-micro">Subtareas (1/3)</span>
-                  <span style={{ color: 'var(--vl-muted)' }}>33%</span>
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <CheckSquare size={14} color="var(--vl-accent)" />
+                    <span>Subir informe de usabilidad</span>
+                  </div>
+                  <span className="vl-pill crit vl-cursor-pop">PRIORIDAD ALTA</span>
                 </div>
-                <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--vl-surface)' }}>
-                  <div className="h-full w-1/3 rounded-full" style={{ background: 'var(--vl-accent)' }} />
+                <p className="text-xs" style={{ color: 'var(--vl-muted)' }}>
+                  Exportar la nota multipágina a PDF y subir al aula virtual.
+                </p>
+                <div className="vl-elevated p-3 grid gap-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="vl-micro">Subtareas (1/3)</span>
+                    <span style={{ color: 'var(--vl-muted)' }}>33%</span>
+                  </div>
+                  <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--vl-surface)' }}>
+                    <div className="h-full w-1/3 rounded-full vl-bar-fill" style={{ background: 'var(--vl-accent)' }} />
+                  </div>
+                  <div className="vl-subtask-1" style={{ color: 'var(--vl-muted)', textDecoration: 'line-through' }}>
+                    ✓ Revisar tabla de heurísticas
+                  </div>
+                  <div className="vl-subtask-2">○ Exportar a PDF en A4</div>
+                  <div className="vl-subtask-3">○ Subir archivo final</div>
                 </div>
-                <div style={{ color: 'var(--vl-muted)', textDecoration: 'line-through' }}>✓ Revisar tabla de heurísticas</div>
-                <div>○ Exportar a PDF en A4</div>
-                <div>○ Subir archivo final</div>
+              </div>
+
+              <div className="vl-surface vl-parallax-down vl-ui-mockup relative z-10 -mt-3 ml-auto mr-3 w-fit flex items-center gap-2 px-3 py-1.5 text-xs font-medium sm:mt-0 sm:mr-0 sm:ml-0 sm:absolute sm:right-4 sm:bottom-0">
+                <BellRing size={13} color="var(--vl-accent)" />
+                <span>#clase · Recordatorio vinculado</span>
               </div>
             </div>
           </div>
@@ -648,7 +459,7 @@ export function LandingPage() {
             <p className="vl-lead">Empieza en un dispositivo y continúa en otro, con o sin conexión.</p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-8">
-              <div className="vl-surface overflow-hidden flex flex-col">
+              <div className="vl-surface vl-reveal overflow-hidden flex flex-col">
                 <div className="relative aspect-video overflow-hidden border-b" style={{ background: 'var(--vl-elevated)' }}>
                   <img
                     src="/screenshots/lifestyle-web.jpg"
@@ -656,7 +467,7 @@ export function LandingPage() {
                     loading="lazy"
                     className="w-full h-full object-cover object-center block"
                   />
-                  <div className="vl-surface absolute left-3 bottom-3 px-3 py-2 text-xs grid gap-0.5">
+                  <div className="vl-surface vl-parallax-badge vl-ui-mockup absolute left-3 bottom-6 px-3 py-2 text-xs grid gap-0.5">
                     <span className="font-semibold">Editor A4 · Web</span>
                     <span style={{ color: 'var(--vl-muted)' }}>Multipágina, KaTeX y PDF</span>
                   </div>
@@ -681,7 +492,7 @@ export function LandingPage() {
                 </div>
               </div>
 
-              <div className="vl-surface overflow-hidden flex flex-col">
+              <div className="vl-surface vl-reveal vl-reveal-delay-1 overflow-hidden flex flex-col">
                 <div className="relative aspect-video overflow-hidden border-b" style={{ background: 'var(--vl-elevated)' }}>
                   <img
                     src="/screenshots/lifestyle-android.jpg"
@@ -689,7 +500,7 @@ export function LandingPage() {
                     loading="lazy"
                     className="w-full h-full object-cover object-center block"
                   />
-                  <div className="vl-surface absolute left-3 bottom-3 px-3 py-2 text-xs grid gap-0.5">
+                  <div className="vl-surface vl-parallax-badge vl-ui-mockup absolute left-3 bottom-6 px-3 py-2 text-xs grid gap-0.5">
                     <span className="font-semibold">Widget Hoy · Android</span>
                     <span style={{ color: 'var(--vl-muted)' }}>Alarma 15:00 · 3 pendientes</span>
                   </div>
@@ -733,8 +544,11 @@ export function LandingPage() {
                   desc: 'Si completas un recordatorio en la web, la alarma se descarta también en Android.',
                   meta: 'Web ↔ Android en tiempo real',
                 },
-              ].map((item) => (
-                <div key={item.title} className="vl-surface p-5 flex flex-col justify-between gap-4">
+              ].map((item, idx) => (
+                <div
+                  key={item.title}
+                  className={`vl-surface vl-reveal ${idx === 1 ? 'vl-reveal-delay-1' : idx === 2 ? 'vl-reveal-delay-2' : ''} p-5 flex flex-col justify-between gap-4`}
+                >
                   <div>
                     <div
                       className="w-8 h-8 rounded-md border grid place-items-center mb-3"
@@ -765,7 +579,7 @@ export function LandingPage() {
               Todas las herramientas esenciales incluidas desde el primer día. Pasa a Pro cuando trabajes con archivos pesados o equipos más grandes.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-8 max-w-[900px]">
-              <div className="vl-surface p-7 flex flex-col justify-between gap-6">
+              <div className="vl-surface vl-reveal p-7 flex flex-col justify-between gap-6">
                 <div>
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-xl">Gratis</h3>
@@ -787,7 +601,7 @@ export function LandingPage() {
               </div>
 
               <div
-                className="vl-surface p-7 flex flex-col justify-between gap-6"
+                className="vl-surface vl-reveal vl-reveal-delay-1 p-7 flex flex-col justify-between gap-6"
                 style={{ borderColor: 'var(--vl-accent)', borderWidth: '1.5px' }}
               >
                 <div>
@@ -822,8 +636,8 @@ export function LandingPage() {
             <div className="vl-micro mb-3">Preguntas frecuentes</div>
             <h2 className="vl-h2">Resolvemos tus dudas.</h2>
             <div className="mt-6">
-              {faqs.map(([q, a]) => (
-                <details key={q}><summary>{q}</summary><p>{a}</p></details>
+              {faqs.map(([q, a], idx) => (
+                <FaqItem key={q} id={String(idx)} question={q} answer={a} />
               ))}
             </div>
           </div>
@@ -832,7 +646,7 @@ export function LandingPage() {
         {/* CTA final */}
         <section className="vl-section">
           <div className="vl-container">
-            <div className="vl-surface p-8 sm:p-12 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="vl-surface vl-reveal p-8 sm:p-12 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div>
                 <h2 className="text-2xl sm:text-3xl">Organiza tus días y notas en Kuraly.</h2>
                 <p className="text-sm mt-2" style={{ color: 'var(--vl-muted)' }}>
@@ -850,7 +664,7 @@ export function LandingPage() {
       <footer className="vl-footer">
         <div className="vl-container flex flex-wrap items-center justify-between gap-6">
           <div className="flex items-center gap-3">
-            <KuralyMark size={22} />
+            <KuralyMark size={28} />
             <span>· Notas, agenda y recordatorios.</span>
           </div>
           <div className="vl-footer-links">

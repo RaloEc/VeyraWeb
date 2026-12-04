@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { NodeViewWrapper, useEditorState, type NodeViewProps } from '@tiptap/react';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 import { cn } from '../../../lib/utils';
 import { compressImage } from '../../../lib/image-pipeline';
 import { uploadFile, isVeyraAttachmentUri, useResolvedAttachmentSrc } from '../../../lib/storage';

@@ -19,7 +19,7 @@ import {
   Copy,
   Scissors,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { cn } from '../../lib/utils';
 import { compressImage, isGif } from '../../lib/image-pipeline';
 import { uploadFile, isVeyraAttachmentUri, resolveAttachmentUri } from '../../lib/storage';

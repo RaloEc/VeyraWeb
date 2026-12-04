@@ -34,7 +34,7 @@ import {
 } from '../../../lib/storage/attachmentUriResolver';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { cn } from '../../../lib/utils';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 import type { A4HeaderFooterConfig } from '../components/A4HeaderFooterTypes';
 
 export interface ExportPdfModalProps {
@@ -557,7 +557,8 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
                       }
                       className="w-full bg-white dark:bg-[#1B1B1F] border border-slate-200 dark:border-zinc-700/80 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 appearance-none cursor-pointer focus:outline-none focus:border-accent"
                     >
-                      <optgroup label="Normas APA / Word clásicas">
+                      <optgroup label="Word / Normas APA">
+                        <option value="aptos">Aptos (Word predeterminada - 12 pt)</option>
                         <option value="times">Times New Roman (APA - 12 pt)</option>
                         <option value="arial">Arial (APA - 11 pt)</option>
                         <option value="calibri">Calibri (Word / APA - 11 pt)</option>
@@ -601,6 +602,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
                       onChange={(e) => setConfig((prev) => ({ ...prev, lineHeight: parseFloat(e.target.value) }))}
                       className="w-full bg-white dark:bg-[#1B1B1F] border border-slate-200 dark:border-zinc-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-zinc-100"
                     >
+                      <option value="1.08">1.08 (Word)</option>
                       <option value="1.15">1.15</option>
                       <option value="1.25">1.25</option>
                       <option value="1.5">1.50</option>

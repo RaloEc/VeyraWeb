@@ -13,7 +13,7 @@ import {
   restoreMediaNodesInHtml,
   stripPromptNodesFromHtml,
 } from '../../../lib/ai/ai-document-html-utils';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 
 export const AIPromptNodeView: React.FC<NodeViewProps> = (props) => {
   const [prompt, setPrompt] = useState('');

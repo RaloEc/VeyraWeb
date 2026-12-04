@@ -16,12 +16,14 @@ import {
   ChevronDown,
   Tag,
   Minus,
+  RotateCcw,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import {
   parseQuickAddWithAI,
   fileToBase64Attachment,
   type QuickAddAttachment,
+  type QuickAddChatMessage,
   type QuickAddProposalItem,
 } from '../../lib/ai/ai-quick-add-service';
 import { cn } from '../../lib/utils';
@@ -183,6 +185,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<QuickAddChatMessage[]>([]);
   const [proposalEntries, setProposalEntries] = useState<EditableProposalEntry[]>([]);
   const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
   const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Record<string, boolean>>({});
@@ -194,12 +197,16 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
   }, [proposalEntries.length, onHasProposalChange]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const promptInputRef = useRef<HTMLTextAreaElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const manualStopRef = useRef(false);
 
   useEffect(() => {
     return () => {
+      manualStopRef.current = true;
       try {
         recognitionRef.current?.stop();
       } catch {
@@ -214,6 +221,19 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [chatMessages.length]);
+
+  useEffect(() => {
+    const el = promptInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [promptText]);
 
   const runAI = async (textOverride?: string, extraAttachment?: QuickAddAttachment) => {
     const textToSend = (textOverride ?? promptText).trim();
@@ -234,15 +254,41 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       const result = await parseQuickAddWithAI({
         text: textToSend,
         attachments,
+        history: chatMessages,
       });
 
       if (result.action === 'unknown') {
         setErrorMsg(result.reason || 'No pude entender la solicitud. Intenta ser más específico.');
       } else if (result.action === 'clarify') {
-        setErrorMsg(result.question);
+        const hasAudio = extraAttachment?.mimeType?.startsWith('audio/');
+        const userText = textToSend || (hasAudio ? '🎤 Audio de voz' : '📎 Archivo adjunto');
+        setChatMessages((prev) => [
+          ...prev,
+          { id: `user-${Date.now()}`, role: 'user', text: userText },
+          { id: `assistant-${Date.now() + 1}`, role: 'assistant', text: result.question },
+        ]);
+        setPromptText('');
+        setAttachedFile(null);
       } else {
+        const normalizedResult =
+          result.action === 'create_reminder' &&
+          /cumplea[ñn]os|aniversario|birthday|anniversary/i.test(`${result.data.title} ${textToSend}`)
+            ? {
+                action: 'create_event' as const,
+                data: {
+                  title: result.data.title,
+                  startDate: result.data.date,
+                  endDate: result.data.date,
+                  startTime: '00:00',
+                  endTime: '23:59',
+                  isAllDay: true,
+                  recurrence: 'yearly' as const,
+                  description: result.data.description,
+                },
+              }
+            : result;
         const rawItems: QuickAddProposalItem[] = (
-          result.action === 'create_batch' ? result.items : [result]
+          normalizedResult.action === 'create_batch' ? normalizedResult.items : [normalizedResult]
         ).map(normalizeQuickAddProposalItem);
         const entries: EditableProposalEntry[] = rawItems.map((item, idx) => ({
           id: `proposal-${Date.now()}-${idx}`,
@@ -251,6 +297,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           notePlainText:
             item.action === 'create_note' ? htmlToPlainText(item.data.contentHtml) : undefined,
         }));
+        setChatMessages([]);
         setProposalEntries(entries);
         // Si es un solo elemento, abrir su editor automáticamente para edición rápida
         setExpandedEntryId(entries.length === 1 ? entries[0].id : null);
@@ -295,8 +342,90 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
     await attachImageFile(file);
   };
 
+  const startMediaRecorderFallback = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setIsRecording(false);
+      toast.error('Tu navegador no soporta grabación de voz.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (manualStopRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        setIsRecording(false);
+        return;
+      }
+
+      const preferredMimeTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ];
+      const supportedMimeType = preferredMimeTypes.find((type) =>
+        typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(type)
+      );
+
+      const recorder = supportedMimeType
+        ? new MediaRecorder(stream, { mimeType: supportedMimeType })
+        : new MediaRecorder(stream);
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+
+      recorder.onerror = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaRecorderRef.current = null;
+        setIsRecording(false);
+        toast.error('Error al grabar audio con el micrófono.');
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaRecorderRef.current = null;
+        setIsRecording(false);
+
+        if (audioChunksRef.current.length === 0) return;
+        const rawMime = recorder.mimeType || supportedMimeType || 'audio/webm';
+        const cleanMime = rawMime.split(';')[0] || 'audio/webm';
+        const ext = cleanMime.includes('mp4') ? 'mp4' : cleanMime.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(audioChunksRef.current, { type: cleanMime });
+        if (blob.size < 1200) {
+          toast('No se detectó audio del micrófono. Revisa que no esté silenciado.');
+          return;
+        }
+
+        const file = new File([blob], `voice.${ext}`, { type: cleanMime });
+        try {
+          const audioAtt = await fileToBase64Attachment(file);
+          await runAI(promptText.trim(), audioAtt);
+        } catch (err: any) {
+          setErrorMsg(err?.message || 'No se pudo procesar el audio.');
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      setErrorMsg(null);
+      setIsRecording(true);
+      recorder.start();
+    } catch (err: any) {
+      setIsRecording(false);
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        toast.error('Permiso de micrófono denegado.');
+      } else if (err?.name === 'NotFoundError') {
+        toast.error('No se encontró ningún micrófono conectado.');
+      } else {
+        toast.error('No se pudo acceder al micrófono.');
+      }
+    }
+  };
+
   const handleToggleVoice = async () => {
     if (isRecording) {
+      manualStopRef.current = true;
       setIsRecording(false);
       try {
         recognitionRef.current?.stop();
@@ -313,36 +442,74 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       return;
     }
 
+    manualStopRef.current = false;
+
     const SpeechRec =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (SpeechRec) {
       try {
         const rec = new SpeechRec();
-        rec.lang = 'es-ES';
+        rec.lang = navigator.language?.startsWith('es') ? navigator.language : 'es-ES';
         rec.interimResults = true;
-        rec.continuous = false;
+        rec.continuous = true;
         let finalTranscript = '';
+        let latestTranscript = '';
+        let speechError: string | null = null;
+        let shouldFallbackToMediaRecorder = false;
 
         rec.onresult = (event: any) => {
+          let finalized = '';
           let interim = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const chunk = event.results[i][0].transcript;
-            if (event.results[i].isFinal) finalTranscript += chunk + ' ';
+          for (let i = 0; i < event.results.length; i++) {
+            const chunk = event.results[i][0]?.transcript || '';
+            if (event.results[i].isFinal) finalized += chunk + ' ';
             else interim += chunk;
           }
-          setPromptText((finalTranscript + interim).trim());
+          finalTranscript = finalized;
+          latestTranscript = (finalized + interim).trim();
+          setPromptText(latestTranscript);
         };
 
-        rec.onerror = () => {
-          setIsRecording(false);
+        rec.onerror = (event: any) => {
+          speechError = event?.error || 'unknown';
+          if (speechError === 'not-allowed' || speechError === 'service-not-allowed') {
+            if (speechError === 'service-not-allowed' && !manualStopRef.current && !latestTranscript) {
+              shouldFallbackToMediaRecorder = true;
+              return;
+            }
+            toast.error('Permiso de micrófono denegado.');
+            return;
+          }
+
+          if (
+            !manualStopRef.current &&
+            !latestTranscript &&
+            (speechError === 'network' ||
+              speechError === 'language-not-supported' ||
+              speechError === 'audio-capture' ||
+              speechError === 'aborted')
+          ) {
+            shouldFallbackToMediaRecorder = true;
+          }
         };
 
         rec.onend = () => {
+          recognitionRef.current = null;
+          if (shouldFallbackToMediaRecorder && !manualStopRef.current) {
+            void startMediaRecorderFallback();
+            return;
+          }
+
           setIsRecording(false);
-          const finalText = finalTranscript.trim();
+          const finalText = (finalTranscript.trim() || latestTranscript.trim());
           if (finalText) {
-            runAI(finalText);
+            setPromptText(finalText);
+            promptInputRef.current?.focus();
+          } else if (!manualStopRef.current && speechError === 'no-speech') {
+            toast('No se detectó voz. Intenta hablar más cerca del micrófono.');
+          } else if (!manualStopRef.current && speechError && speechError !== 'not-allowed') {
+            toast.error('No se pudo completar el dictado por voz.');
           }
         };
 
@@ -356,40 +523,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       }
     }
 
-    // Fallback: MediaRecorder audio capture
-    if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error('Tu navegador no soporta grabación de voz.');
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
-      };
-
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        const file = new File([blob], 'voice.webm', { type: blob.type });
-        try {
-          const audioAtt = await fileToBase64Attachment(file);
-          await runAI(promptText || 'Transcribe y crea lo que se pide en el audio.', audioAtt);
-        } catch (err: any) {
-          setErrorMsg(err?.message || 'No se pudo procesar el audio.');
-        }
-      };
-
-      mediaRecorderRef.current = recorder;
-      setErrorMsg(null);
-      setIsRecording(true);
-      recorder.start();
-    } catch {
-      toast.error('Permiso de micrófono denegado.');
-    }
+    await startMediaRecorderFallback();
   };
 
   const executeItem = async (item: QuickAddProposalItem, weekdaysOverride?: number[]) => {
@@ -703,6 +837,51 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
         </div>
       </div>
 
+      {/* Mini-chat contextual para aclaraciones de Kuraly */}
+      {chatMessages.length > 0 && proposalEntries.length === 0 && (
+        <div className="space-y-2 animate-veyra-inline-reveal">
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setChatMessages([]);
+                setErrorMsg(null);
+              }}
+              className="inline-flex items-center gap-1 text-[11px] text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+              title="Reiniciar conversación"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reiniciar
+            </button>
+          </div>
+          <div
+            ref={chatScrollRef}
+            className="max-h-64 overflow-y-auto space-y-1.5 pr-1"
+          >
+            {chatMessages.map((msg) => (
+              <div
+                key={msg.id}
+                className={cn(
+                  'flex',
+                  msg.role === 'user' ? 'justify-end' : 'justify-start'
+                )}
+              >
+                <div
+                  className={cn(
+                    'max-w-[85%] px-2.5 py-1.5 text-xs leading-relaxed',
+                    msg.role === 'user'
+                      ? 'bg-accent/15 border border-accent/25 text-veyra-text rounded-2xl rounded-tr-sm'
+                      : 'bg-veyra-surface border border-veyra-border text-veyra-text rounded-2xl rounded-tl-sm'
+                  )}
+                >
+                  {msg.text}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Multimodal Input Pill */}
       <form
         onSubmit={(e) => {
@@ -710,18 +889,25 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           runAI();
         }}
         className={cn(
-          'bg-veyra-canvas/80 border border-veyra-border p-1.5 flex items-center gap-1.5 focus-within:border-accent/60 transition-colors',
-          variant === 'sidebar' ? 'rounded-xl pl-3' : 'rounded-full pl-4'
+          'bg-veyra-canvas/80 border border-veyra-border p-1.5 flex items-end gap-1.5 focus-within:border-accent/60 transition-colors',
+          variant === 'sidebar' ? 'rounded-xl pl-3' : 'rounded-2xl pl-4'
         )}
       >
-        <input
-          type="text"
+        <textarea
+          ref={promptInputRef}
+          rows={1}
           value={promptText}
           onChange={(e) => setPromptText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              if (!isLoading) runAI();
+            }
+          }}
           placeholder={isRecording ? 'Escuchando...' : 'Escribe o di qué quieres agendar...'}
           autoFocus={autoFocus}
           disabled={isLoading}
-          className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-veyra-text placeholder:text-veyra-subtle focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent py-1.5 text-xs sm:text-sm text-veyra-text placeholder:text-veyra-subtle focus:outline-none resize-none max-h-36 overflow-y-auto leading-relaxed"
         />
 
         <input
@@ -818,7 +1004,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
         </div>
       )}
 
-      {/* Error / Clarify Banner */}
+      {/* Error Banner */}
       {errorMsg && (
         <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 animate-veyra-inline-reveal">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />

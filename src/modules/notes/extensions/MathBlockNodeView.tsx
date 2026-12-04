@@ -4,7 +4,7 @@ import { Edit3, Copy, Trash2, Check, X, Sparkles } from 'lucide-react';
 import { renderLatex, unescapeHtml } from './mathUtils';
 import { cn } from '../../../lib/utils';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 
 const MATH_SIZES = [
   { key: 'small', label: 'S', em: '0.85em', desc: 'Pequeño' },

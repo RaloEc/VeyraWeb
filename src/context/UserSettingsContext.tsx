@@ -1,17 +1,19 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { useTheme } from '../theme/ThemeProvider';
+import { useTheme, type ReducedMotionMode } from '../theme/ThemeProvider';
 import type { AccentTheme } from '../theme/accentColors';
 import { DeviceService } from '../lib/deviceService';
 import { PushService } from '../lib/pushService';
 import { clearAllWebLocalData } from '../lib/clearLocalData';
-import { toast } from 'sonner';
+import { toast } from '../lib/toast';
 
 export type UserProfileType = 'student' | 'work' | 'personal' | 'custom';
 export type ControlLevel = 'normal' | 'critical';
 export type NotePageFormat = 'infinite' | 'a4';
 export type ExplorerSortMode = 'alphabetical' | 'manual';
 export type EditorFontFamily = 'inter' | 'serif' | 'mono' | 'handwriting';
+export type UiDensity = 'compact' | 'comfortable' | 'spacious';
+export type { ReducedMotionMode };
 
 export interface SoundSettings {
   normal: string;
@@ -29,6 +31,15 @@ export interface GlobalUserSettings {
   amoledEnabled: boolean;
   notePaperMode: 'auto' | 'light' | 'dark';
   editorFontFamily: EditorFontFamily;
+
+  // Apariencia avanzada & Accesibilidad
+  uiFontSize: number; // 12 - 22 px (default 16)
+  codeFontSize: number; // 10 - 20 px (default 13)
+  reducedMotion: ReducedMotionMode; // 'system' | 'on' | 'off'
+  contrastLevel: number; // 85 - 130 (default 100)
+  uiDensity: UiDensity; // 'compact' | 'comfortable' | 'spacious'
+  enhancedFocus: boolean;
+  underlineLinks: boolean;
 
   // Notas
   notePageFormat: NotePageFormat;
@@ -55,6 +66,14 @@ export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
   amoledEnabled: false,
   notePaperMode: 'auto',
   editorFontFamily: 'inter',
+
+  uiFontSize: 16,
+  codeFontSize: 13,
+  reducedMotion: 'system',
+  contrastLevel: 100,
+  uiDensity: 'comfortable',
+  enhancedFocus: false,
+  underlineLinks: false,
 
   notePageFormat: 'infinite',
   explorerSortMode: 'alphabetical',
@@ -104,7 +123,15 @@ const normalizeControlLevel = (raw?: string | null): ControlLevel => {
 };
 
 export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { accentTheme: activeThemeAccent, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode } = useTheme();
+  const {
+    accentTheme: activeThemeAccent,
+    setAccentTheme,
+    setMode,
+    setAmoledEnabled,
+    setNotePaperMode,
+    setContrastLevel,
+    setReducedMotion,
+  } = useTheme();
 
   // 1. Inicializar desde caché local instantánea (sin delay)
   const [settings, setSettings] = useState<GlobalUserSettings>(() => {
@@ -166,7 +193,64 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setAmoledEnabled(Boolean(settings.amoledEnabled));
     setNotePaperMode(settings.notePaperMode);
     setMode(settings.themeMode);
-  }, [settings.amoledEnabled, settings.notePaperMode, settings.themeMode, setAmoledEnabled, setNotePaperMode, setMode]);
+    setContrastLevel(
+      typeof settings.contrastLevel === 'number' && Number.isFinite(settings.contrastLevel)
+        ? settings.contrastLevel
+        : 100
+    );
+    setReducedMotion(
+      settings.reducedMotion === 'on' || settings.reducedMotion === 'off' || settings.reducedMotion === 'system'
+        ? settings.reducedMotion
+        : 'system'
+    );
+  }, [
+    settings.amoledEnabled,
+    settings.notePaperMode,
+    settings.themeMode,
+    settings.contrastLevel,
+    settings.reducedMotion,
+    setAmoledEnabled,
+    setNotePaperMode,
+    setMode,
+    setContrastLevel,
+    setReducedMotion,
+  ]);
+
+  // Aplicar preferencias tipográficas y de accesibilidad visual en el DOM
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const clampedUiFont = Math.min(22, Math.max(12, Number(settings.uiFontSize) || 16));
+    const clampedCodeFont = Math.min(20, Math.max(10, Number(settings.codeFontSize) || 13));
+
+    root.style.fontSize = `${clampedUiFont}px`;
+    root.style.setProperty('--code-font-size', `${clampedCodeFont}px`);
+
+    const density =
+      settings.uiDensity === 'compact' || settings.uiDensity === 'spacious'
+        ? settings.uiDensity
+        : 'comfortable';
+    root.dataset.uiDensity = density;
+    if (density === 'compact') {
+      root.style.setProperty('--leading-body', '1.4');
+      root.style.setProperty('--leading-ui', '1.25');
+    } else if (density === 'spacious') {
+      root.style.setProperty('--leading-body', '1.7');
+      root.style.setProperty('--leading-ui', '1.5');
+    } else {
+      root.style.setProperty('--leading-body', '1.55');
+      root.style.setProperty('--leading-ui', '1.35');
+    }
+
+    root.classList.toggle('enhanced-focus', Boolean(settings.enhancedFocus));
+    root.classList.toggle('underline-links', Boolean(settings.underlineLinks));
+  }, [
+    settings.uiFontSize,
+    settings.codeFontSize,
+    settings.uiDensity,
+    settings.enhancedFocus,
+    settings.underlineLinks,
+  ]);
 
   // Mantener settings.accentTheme sincronizado con ThemeProvider (fuente de verdad visual)
   useEffect(() => {
@@ -333,6 +417,13 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         editorFontFamily: newSettings.editorFontFamily,
         autoSaveDelayMs: newSettings.autoSaveDelayMs,
         notePaperMode: newSettings.notePaperMode,
+        uiFontSize: newSettings.uiFontSize,
+        codeFontSize: newSettings.codeFontSize,
+        reducedMotion: newSettings.reducedMotion,
+        contrastLevel: newSettings.contrastLevel,
+        uiDensity: newSettings.uiDensity,
+        enhancedFocus: newSettings.enhancedFocus,
+        underlineLinks: newSettings.underlineLinks,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       };
 
@@ -401,11 +492,15 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setAmoledEnabled(Boolean(value));
       } else if (key === 'notePaperMode') {
         setNotePaperMode(value as 'auto' | 'light' | 'dark');
+      } else if (key === 'contrastLevel') {
+        setContrastLevel(Number(value));
+      } else if (key === 'reducedMotion') {
+        setReducedMotion(value as ReducedMotionMode);
       }
 
       await saveSettingsToCloud(next);
     },
-    [settings, saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode]
+    [settings, saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]
   );
 
   const updateSettings = useCallback(
@@ -425,13 +520,19 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (partial.notePaperMode) {
         setNotePaperMode(partial.notePaperMode);
       }
+      if (typeof partial.contrastLevel === 'number') {
+        setContrastLevel(partial.contrastLevel);
+      }
+      if (partial.reducedMotion) {
+        setReducedMotion(partial.reducedMotion);
+      }
 
       const hasCloudKeys = Object.keys(partial).some((k) => k !== 'themeMode');
       if (hasCloudKeys) {
         await saveSettingsToCloud(next);
       }
     },
-    [settings, saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode]
+    [settings, saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]
   );
 
   const resetToDefaults = useCallback(async () => {
@@ -440,9 +541,11 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setMode(DEFAULT_USER_SETTINGS.themeMode === 'system' ? 'dark' : DEFAULT_USER_SETTINGS.themeMode);
     setAmoledEnabled(DEFAULT_USER_SETTINGS.amoledEnabled);
     setNotePaperMode(DEFAULT_USER_SETTINGS.notePaperMode);
+    setContrastLevel(DEFAULT_USER_SETTINGS.contrastLevel);
+    setReducedMotion(DEFAULT_USER_SETTINGS.reducedMotion);
     await saveSettingsToCloud(DEFAULT_USER_SETTINGS);
     toast.success('Ajustes restablecidos por defecto');
-  }, [saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode]);
+  }, [saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]);
 
   const value = useMemo(
     () => ({

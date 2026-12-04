@@ -55,9 +55,9 @@ export interface MarginPresetOption {
 export const MARGIN_PRESETS: MarginPresetOption[] = [
   {
     id: 'normal',
-    name: 'Normal',
-    description: 'Sup/Inf: 2.5 cm, Izq/Der: 3 cm',
-    margins: { top: 25, right: 30, bottom: 25, left: 30 },
+    name: 'Normal (Word)',
+    description: '2,54 cm en todos los márgenes',
+    margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 },
   },
   {
     id: 'narrow',
@@ -84,6 +84,7 @@ export type TextAlignment = 'left' | 'justify';
 export type ParagraphSpacing = 'compact' | 'normal' | 'relaxed';
 
 export type PdfFontFamily =
+  | 'aptos'       // Aptos (Word actual - 12 pt)
   | 'times'       // Times New Roman (APA 7)
   | 'arial'       // Arial (APA 7)
   | 'calibri'     // Calibri (Word / APA 7)
@@ -125,11 +126,11 @@ export const DEFAULT_PDF_CONFIG: PdfExportConfig = {
   paperSizeId: 'a4',
   orientation: 'portrait',
   marginPresetId: 'normal',
-  margins: { top: 25, right: 30, bottom: 25, left: 30 },
+  margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 },
 
-  fontFamily: 'sans',
-  fontSizePt: 10.5,
-  lineHeight: 1.7,
+  fontFamily: 'aptos',
+  fontSizePt: 12,
+  lineHeight: 1.08,
   firstLineIndentMm: 0,
   paragraphSpacing: 'normal',
   textAlign: 'left',

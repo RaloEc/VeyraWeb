@@ -1,5 +1,5 @@
 import confetti from 'canvas-confetti';
-import { toast } from 'sonner';
+import { toast } from './toast';
 
 const FALLBACK_COLORS = ['#3ab0b0', '#5ce1e6', '#2b8f8f'];
 const CELEBRATION_EMOJIS = ['✨', '✅', '⭐', '🎉'];

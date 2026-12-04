@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { copyImageToClipboard } from '../utils/clipboardImageUtils';
-import { toast } from 'sonner';
+import { toast } from '../../../lib/toast';
 
 /**
  * Extension para asegurar que los atajos de teclado del portapapeles

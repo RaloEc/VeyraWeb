@@ -21,7 +21,7 @@ import {
   Link as LinkIcon,
   Loader2,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import type { CalendarEvent } from '../../hooks/useEvents';
 import type { Note } from '../../types/notes';
 import { cn, toLocalYmd, type AttachmentItem } from '../../lib/utils';
@@ -722,8 +722,15 @@ export const EventModal: React.FC<EventModalProps> = ({
         </label>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div className={isAllDay ? 'sm:col-span-3' : 'sm:col-span-1'}>
+      <div
+        className={cn(
+          'grid transition-[grid-template-columns,grid-template-rows,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          isAllDay
+            ? 'grid-cols-1 grid-rows-[auto_0fr] gap-0 sm:grid-cols-[1fr_0fr] sm:grid-rows-1'
+            : 'grid-cols-1 grid-rows-[auto_1fr] gap-2 sm:grid-cols-[1fr_2fr] sm:grid-rows-1'
+        )}
+      >
+        <div className="min-w-0">
           <Input
             label="Fecha"
             type="date"
@@ -733,24 +740,36 @@ export const EventModal: React.FC<EventModalProps> = ({
           />
         </div>
 
-        {!isAllDay && (
-          <>
+        <div
+          aria-hidden={isAllDay}
+          className={cn(
+            'overflow-hidden min-w-0 min-h-0 transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]',
+            isAllDay
+              ? 'opacity-0 scale-[0.97] pointer-events-none'
+              : 'opacity-100 scale-100'
+          )}
+        >
+          <div className="grid grid-cols-2 gap-2">
             <Input
               label="Inicio"
               type="time"
               value={startTimeStr}
               onChange={(e) => handleStartTimeChange(e.target.value)}
-              required
+              required={!isAllDay}
+              disabled={isAllDay}
+              tabIndex={isAllDay ? -1 : undefined}
             />
             <Input
               label="Fin"
               type="time"
               value={endTimeStr}
               onChange={(e) => setEndTimeStr(e.target.value)}
-              required
+              required={!isAllDay}
+              disabled={isAllDay}
+              tabIndex={isAllDay ? -1 : undefined}
             />
-          </>
-        )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1209,61 +1228,83 @@ export const EventModal: React.FC<EventModalProps> = ({
           </div>
         )}
 
-        {/* ─── CONTENIDO: LAYOUT ADAPTATIVO HORIZONTAL ─── */}
-        {!isAdvancedOpen ? (
-          /* Vista compacta cuando opciones avanzadas están contraídas */
-          <div className="space-y-4">
+        {/* ─── CONTENIDO: LAYOUT ADAPTATIVO HORIZONTAL CON TRANSICIÓN SUAVE ─── */}
+        <div
+          className={cn(
+            'grid grid-cols-1 items-start transition-[grid-template-columns,gap] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            isAdvancedOpen
+              ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5'
+              : 'md:grid-cols-[minmax(0,1fr)_minmax(0,0fr)] gap-0'
+          )}
+        >
+          {/* Columna Izquierda: Información Principal */}
+          <div className="min-w-0 space-y-3.5">
             {renderHeroCard()}
             {renderDateTime()}
             {renderLocationAndColor()}
 
             {/* Botón para desplegar opciones avanzadas */}
-            <button
-              type="button"
-              onClick={() => setIsAdvancedOpen(true)}
-              className="w-full flex items-center justify-between p-3 rounded-xl border border-veyra-border bg-veyra-card/30 hover:bg-veyra-card/70 transition-colors cursor-pointer text-left"
+            <div
+              aria-hidden={isAdvancedOpen}
+              className={cn(
+                'grid transition-[grid-template-rows,opacity,margin] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                isAdvancedOpen
+                  ? 'grid-rows-[0fr] opacity-0 pointer-events-none !mt-0'
+                  : 'grid-rows-[1fr] opacity-100'
+              )}
             >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-accent/15 flex items-center justify-center text-accent">
-                  <Sliders className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-veyra-text">
-                      Opciones avanzadas
-                    </span>
-                    {activeAdvancedCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-accent/20 border border-accent/40 text-accent text-[10px] font-semibold">
-                        {activeAdvancedCount} {activeAdvancedCount === 1 ? 'activa' : 'activas'}
-                      </span>
-                    )}
+              <div className="overflow-hidden min-h-0">
+                <button
+                  type="button"
+                  onClick={() => setIsAdvancedOpen(true)}
+                  tabIndex={isAdvancedOpen ? -1 : undefined}
+                  className="w-full flex items-center justify-between p-3 rounded-xl border border-veyra-border bg-veyra-card/30 hover:bg-veyra-card/70 transition-colors cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-accent/15 flex items-center justify-center text-accent">
+                      <Sliders className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-veyra-text">
+                          Opciones avanzadas
+                        </span>
+                        {activeAdvancedCount > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-accent/20 border border-accent/40 text-accent text-[10px] font-semibold">
+                            {activeAdvancedCount} {activeAdvancedCount === 1 ? 'activa' : 'activas'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-veyra-subtle">
+                        Repetición, alertas previas, nota vinculada, etiquetas...
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-veyra-subtle">
-                    Repetición, alertas previas, nota vinculada, etiquetas...
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-1.5 text-xs text-accent font-medium">
-                <span>Desplegar</span>
-                <ChevronDown className="w-4 h-4" />
+                  <div className="flex items-center gap-1.5 text-xs text-accent font-medium">
+                    <span>Desplegar</span>
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
+                </button>
               </div>
-            </button>
-          </div>
-        ) : (
-          /* Vista horizontal de 2 columnas cuando opciones avanzadas están desplegadas */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
-            {/* Columna Izquierda: Información Principal */}
-            <div className="space-y-3.5">
-              {renderHeroCard()}
-              {renderDateTime()}
-              {renderLocationAndColor()}
             </div>
-
-            {/* Columna Derecha: Opciones Avanzadas */}
-            {renderAdvancedPanel()}
           </div>
-        )}
+
+          {/* Columna Derecha: Opciones Avanzadas */}
+          <div
+            aria-hidden={!isAdvancedOpen}
+            className={cn(
+              'min-w-0 grid transition-[grid-template-rows,opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              isAdvancedOpen
+                ? 'grid-rows-[1fr] opacity-100 translate-x-0'
+                : 'grid-rows-[0fr] opacity-0 md:translate-x-3 pointer-events-none'
+            )}
+          >
+            <div className="overflow-hidden min-h-0 min-w-0">
+              {renderAdvancedPanel()}
+            </div>
+          </div>
+        </div>
 
         {/* ─── FOOTER CON ACCIONES ─── */}
         <div className="pt-3.5 mt-4 border-t border-veyra-border/60 flex items-center justify-between gap-3">

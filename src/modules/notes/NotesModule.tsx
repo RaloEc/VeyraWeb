@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Loader2, PanelLeft, Search } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { NotesSidebar } from './NotesSidebar';
 import { NoteEditor } from './NoteEditor';
 import { EventDetailView } from '../agenda/EventDetailView';
@@ -67,6 +67,8 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
   const [isQuickEventModalOpen, setIsQuickEventModalOpen] = useState(false);
   const [isQuickReminderModalOpen, setIsQuickReminderModalOpen] = useState(false);
   const [isQuickModalWide, setIsQuickModalWide] = useState(false);
+  const [quickInitialDate, setQuickInitialDate] = useState<string | undefined>(undefined);
+  const [quickInitialTime, setQuickInitialTime] = useState<string | undefined>(undefined);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const {
     folders,
@@ -726,6 +728,24 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                   allNotes={allNotes}
                   onSelectEvent={handleSelectEvent}
                   onSelectReminder={handleSelectReminder}
+                  onRequestCreateEvent={(dateYmd, timeStr) => {
+                    setQuickInitialDate(dateYmd);
+                    setQuickInitialTime(timeStr);
+                    setIsQuickReminderModalOpen(false);
+                    setIsQuickAIModalOpen(false);
+                    setIsQuickAIMinimized(false);
+                    setIsQuickModalWide(false);
+                    setIsQuickEventModalOpen(true);
+                  }}
+                  onRequestCreateReminder={(dateYmd, timeStr) => {
+                    setQuickInitialDate(dateYmd);
+                    setQuickInitialTime(timeStr);
+                    setIsQuickEventModalOpen(false);
+                    setIsQuickAIModalOpen(false);
+                    setIsQuickAIMinimized(false);
+                    setIsQuickModalWide(false);
+                    setIsQuickReminderModalOpen(true);
+                  }}
                   onClose={handleCloseCalendar}
                   onOpenDashboard={handleOpenDashboard}
                   isSidebarOpen={true}
@@ -804,6 +824,8 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
           setIsQuickEventModalOpen(false);
           setIsQuickReminderModalOpen(false);
           setIsQuickModalWide(false);
+          setQuickInitialDate(undefined);
+          setQuickInitialTime(undefined);
         }}
       >
         {isQuickEventModalOpen ? (
@@ -811,15 +833,22 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
             isOpen={isQuickEventModalOpen}
             onMinimize={() => setIsQuickAIMinimized(true)}
             isMinimized={isQuickAIMinimized}
+            allNotes={allNotes}
+            initialDateStr={quickInitialDate}
+            initialTimeStr={quickInitialTime}
             onClose={() => {
               setIsQuickEventModalOpen(false);
               setIsQuickAIMinimized(false);
               setIsQuickModalWide(false);
+              setQuickInitialDate(undefined);
+              setQuickInitialTime(undefined);
             }}
             onCancel={() => {
               setIsQuickEventModalOpen(false);
               setIsQuickAIMinimized(false);
               setIsQuickModalWide(false);
+              setQuickInitialDate(undefined);
+              setQuickInitialTime(undefined);
               setIsQuickAIModalOpen(true);
             }}
             onSave={async (payload) => await eventsHook?.createEvent(payload)}
@@ -831,15 +860,21 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
             isOpen={isQuickReminderModalOpen}
             onMinimize={() => setIsQuickAIMinimized(true)}
             isMinimized={isQuickAIMinimized}
+            initialDateStr={quickInitialDate}
+            initialTimeStr={quickInitialTime}
             onClose={() => {
               setIsQuickReminderModalOpen(false);
               setIsQuickAIMinimized(false);
               setIsQuickModalWide(false);
+              setQuickInitialDate(undefined);
+              setQuickInitialTime(undefined);
             }}
             onCancel={() => {
               setIsQuickReminderModalOpen(false);
               setIsQuickAIMinimized(false);
               setIsQuickModalWide(false);
+              setQuickInitialDate(undefined);
+              setQuickInitialTime(undefined);
               setIsQuickAIModalOpen(true);
             }}
             events={eventsHook.events}

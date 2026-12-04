@@ -5,6 +5,7 @@ import { ACCENT_PALETTES, type AccentTheme, type AccentPalette } from './accentC
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type NotePaperMode = 'auto' | 'light' | 'dark';
+export type ReducedMotionMode = 'system' | 'on' | 'off';
 
 export interface ThemeContextType {
   mode: ThemeMode;
@@ -20,6 +21,10 @@ export interface ThemeContextType {
   setNotePaperMode: (mode: NotePaperMode) => void;
   isPaperLight: boolean;
   isPaperDark: boolean;
+  contrastLevel: number;
+  setContrastLevel: (level: number) => void;
+  reducedMotion: ReducedMotionMode;
+  setReducedMotion: (mode: ReducedMotionMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -74,6 +79,34 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // 1.2 Accesibilidad visual: Contraste (85 - 130, default 100) y Reducir movimiento
+  const [contrastLevel, setContrastLevelState] = useState<number>(() => {
+    if (typeof window === 'undefined') return 100;
+    const raw = Number(localStorage.getItem('kuraly_web_contrast_level'));
+    return Number.isFinite(raw) && raw >= 85 && raw <= 130 ? raw : 100;
+  });
+
+  const setContrastLevel = useCallback((level: number) => {
+    const clamped = Math.min(130, Math.max(85, Math.round(level)));
+    setContrastLevelState(clamped);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('kuraly_web_contrast_level', String(clamped));
+    }
+  }, []);
+
+  const [reducedMotion, setReducedMotionState] = useState<ReducedMotionMode>(() => {
+    if (typeof window === 'undefined') return 'system';
+    const raw = localStorage.getItem('kuraly_web_reduced_motion');
+    return raw === 'on' || raw === 'off' || raw === 'system' ? raw : 'system';
+  });
+
+  const setReducedMotion = useCallback((nextMotion: ReducedMotionMode) => {
+    setReducedMotionState(nextMotion);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('kuraly_web_reduced_motion', nextMotion);
+    }
+  }, []);
+
   const resolveIsDark = useCallback((targetMode: ThemeMode) => {
     if (targetMode === 'system') {
       return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -82,7 +115,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyThemeToDom = useCallback(
-    (targetIsDark: boolean, targetIsAmoled: boolean, targetPalette: AccentPalette) => {
+    (targetIsDark: boolean, targetIsAmoled: boolean, targetPalette: AccentPalette, targetContrast: number) => {
       const root = document.documentElement;
       const resolvedBg =
         targetIsAmoled && targetPalette.primaryBg.includes('0.12)')
@@ -92,6 +125,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.style.setProperty('--accent-primary', targetPalette.primary);
       root.style.setProperty('--accent-muted', targetPalette.primaryMuted);
       root.style.setProperty('--accent-bg', resolvedBg);
+
+      const clampedContrast = Math.min(130, Math.max(85, targetContrast));
 
       if (targetIsDark) {
         root.classList.add('dark');
@@ -105,11 +140,34 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         root.style.setProperty('--bg-surface', targetIsAmoled ? '#0C0D10' : '#16181C');
         root.style.setProperty('--bg-elevated', targetIsAmoled ? '#14161A' : '#1E2026');
         root.style.setProperty('--bg-hover', 'rgba(255, 255, 255, 0.04)');
-        root.style.setProperty('--border-main', targetIsAmoled ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.10)');
-        root.style.setProperty('--border-subtle', targetIsAmoled ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.06)');
-        root.style.setProperty('--text-main', '#F3F4F6');
-        root.style.setProperty('--text-muted', '#A6B0BD');
-        root.style.setProperty('--text-subtle', '#9099A7');
+
+        const baseBorderMain = targetIsAmoled ? 0.16 : 0.10;
+        const baseBorderSubtle = targetIsAmoled ? 0.10 : 0.06;
+
+        if (clampedContrast > 100) {
+          const t = (clampedContrast - 100) / 30;
+          const pct = Math.round(t * 68);
+          const subtlePct = Math.round(t * 72);
+          root.style.setProperty('--border-main', `rgba(255, 255, 255, ${(baseBorderMain + t * 0.22).toFixed(2)})`);
+          root.style.setProperty('--border-subtle', `rgba(255, 255, 255, ${(baseBorderSubtle + t * 0.14).toFixed(2)})`);
+          root.style.setProperty('--text-main', '#FFFFFF');
+          root.style.setProperty('--text-muted', `color-mix(in srgb, #A6B0BD ${100 - pct}%, #FFFFFF ${pct}%)`);
+          root.style.setProperty('--text-subtle', `color-mix(in srgb, #9099A7 ${100 - subtlePct}%, #E5E7EB ${subtlePct}%)`);
+        } else if (clampedContrast < 100) {
+          const t = (100 - clampedContrast) / 15;
+          const pct = Math.round(t * 24);
+          root.style.setProperty('--border-main', `rgba(255, 255, 255, ${Math.max(0.04, baseBorderMain - t * 0.04).toFixed(2)})`);
+          root.style.setProperty('--border-subtle', `rgba(255, 255, 255, ${Math.max(0.03, baseBorderSubtle - t * 0.025).toFixed(2)})`);
+          root.style.setProperty('--text-main', `color-mix(in srgb, #F3F4F6 ${100 - pct}%, #9CA3AF ${pct}%)`);
+          root.style.setProperty('--text-muted', `color-mix(in srgb, #A6B0BD ${100 - pct}%, #6B7280 ${pct}%)`);
+          root.style.setProperty('--text-subtle', `color-mix(in srgb, #9099A7 ${100 - pct}%, #6B7280 ${pct}%)`);
+        } else {
+          root.style.setProperty('--border-main', `rgba(255, 255, 255, ${baseBorderMain.toFixed(2)})`);
+          root.style.setProperty('--border-subtle', `rgba(255, 255, 255, ${baseBorderSubtle.toFixed(2)})`);
+          root.style.setProperty('--text-main', '#F3F4F6');
+          root.style.setProperty('--text-muted', '#A6B0BD');
+          root.style.setProperty('--text-subtle', '#9099A7');
+        }
       } else {
         root.classList.remove('dark', 'amoled');
         root.style.colorScheme = 'light';
@@ -117,11 +175,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         root.style.setProperty('--bg-surface', '#FFFFFF');
         root.style.setProperty('--bg-elevated', '#F3F4F6');
         root.style.setProperty('--bg-hover', 'rgba(0, 0, 0, 0.04)');
-        root.style.setProperty('--border-main', 'rgba(0, 0, 0, 0.10)');
-        root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.06)');
-        root.style.setProperty('--text-main', '#111827');
-        root.style.setProperty('--text-muted', '#4B5563');
-        root.style.setProperty('--text-subtle', '#5B6472');
+
+        if (clampedContrast > 100) {
+          const t = (clampedContrast - 100) / 30;
+          const pct = Math.round(t * 68);
+          const subtlePct = Math.round(t * 72);
+          root.style.setProperty('--border-main', `rgba(0, 0, 0, ${(0.10 + t * 0.24).toFixed(2)})`);
+          root.style.setProperty('--border-subtle', `rgba(0, 0, 0, ${(0.06 + t * 0.15).toFixed(2)})`);
+          root.style.setProperty('--text-main', '#000000');
+          root.style.setProperty('--text-muted', `color-mix(in srgb, #4B5563 ${100 - pct}%, #000000 ${pct}%)`);
+          root.style.setProperty('--text-subtle', `color-mix(in srgb, #5B6472 ${100 - subtlePct}%, #111827 ${subtlePct}%)`);
+        } else if (clampedContrast < 100) {
+          const t = (100 - clampedContrast) / 15;
+          const pct = Math.round(t * 24);
+          root.style.setProperty('--border-main', `rgba(0, 0, 0, ${Math.max(0.04, 0.10 - t * 0.04).toFixed(2)})`);
+          root.style.setProperty('--border-subtle', `rgba(0, 0, 0, ${Math.max(0.03, 0.06 - t * 0.025).toFixed(2)})`);
+          root.style.setProperty('--text-main', `color-mix(in srgb, #111827 ${100 - pct}%, #4B5563 ${pct}%)`);
+          root.style.setProperty('--text-muted', `color-mix(in srgb, #4B5563 ${100 - pct}%, #9CA3AF ${pct}%)`);
+          root.style.setProperty('--text-subtle', `color-mix(in srgb, #5B6472 ${100 - pct}%, #9CA3AF ${pct}%)`);
+        } else {
+          root.style.setProperty('--border-main', 'rgba(0, 0, 0, 0.10)');
+          root.style.setProperty('--border-subtle', 'rgba(0, 0, 0, 0.06)');
+          root.style.setProperty('--text-main', '#111827');
+          root.style.setProperty('--text-muted', '#4B5563');
+          root.style.setProperty('--text-subtle', '#5B6472');
+        }
       }
     },
     []
@@ -139,8 +217,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         }
       };
 
+      const isReducedMotionActive =
+        reducedMotion === 'on' ||
+        (reducedMotion === 'system' &&
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
       const canAnimate =
         options?.animate &&
+        !isReducedMotionActive &&
         typeof document !== 'undefined' &&
         'startViewTransition' in document &&
         resolveIsDark(newMode) !== resolveIsDark(modeRef.current);
@@ -165,10 +250,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           setModeState(newMode);
         });
         updateStorage();
-        applyThemeToDom(nextIsDark, nextIsAmoled, nextPalette);
+        applyThemeToDom(nextIsDark, nextIsAmoled, nextPalette, contrastLevel);
       });
     },
-    [accentTheme, amoledEnabled, applyThemeToDom, resolveIsDark]
+    [accentTheme, amoledEnabled, applyThemeToDom, contrastLevel, reducedMotion, resolveIsDark]
   );
 
   // Carga inicial y escucha de WebSockets en tiempo real
@@ -248,8 +333,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Inyectar variables CSS en el DOM
   useEffect(() => {
-    applyThemeToDom(isDark, isAmoled, palette);
-  }, [applyThemeToDom, isDark, isAmoled, palette]);
+    applyThemeToDom(isDark, isAmoled, palette, contrastLevel);
+  }, [applyThemeToDom, isDark, isAmoled, palette, contrastLevel]);
+
+  // Aplicar clase reduce-motion en el DOM según preferencia
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const root = document.documentElement;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => {
+      const shouldReduce =
+        reducedMotion === 'on' || (reducedMotion === 'system' && mq.matches);
+      root.classList.toggle('reduce-motion', shouldReduce);
+    };
+    syncMotion();
+    if (reducedMotion === 'system') {
+      mq.addEventListener?.('change', syncMotion);
+      return () => mq.removeEventListener?.('change', syncMotion);
+    }
+  }, [reducedMotion]);
 
   const isPaperLight = isDark && notePaperMode === 'light';
   const isPaperDark = !isDark && notePaperMode === 'dark';
@@ -270,6 +372,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setNotePaperMode,
         isPaperLight,
         isPaperDark,
+        contrastLevel,
+        setContrastLevel,
+        reducedMotion,
+        setReducedMotion,
       }}
     >
       {children}

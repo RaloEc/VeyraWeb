@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { toast } from 'sonner';
+import { toast } from '../../lib/toast';
 import { MobileTopBar } from './MobileTopBar';
 import { MobileBottomTabBar, type MobileTab, type MobileBottomMorph } from './MobileBottomTabBar';
 import { MobileAgendaTab } from './MobileAgendaTab';
