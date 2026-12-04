@@ -11,6 +11,7 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  AlignJustify,
   Plus,
   Minus,
   ChevronDown,
@@ -79,13 +80,22 @@ const BORDER_COLORS = [
 ];
 
 const FORMULA_PRESETS = [
-  { id: 'sum', label: 'SUMA', syntax: '=SUM(A1:A5)', desc: 'Suma celdas o rangos', snippet: '=SUM(' },
+  { id: 'sum', label: 'SUMA', syntax: '=SUMA(A1:A5)', desc: 'Suma celdas o rangos', snippet: '=SUMA(' },
   { id: 'avg', label: 'PROMEDIO', syntax: '=PROMEDIO(A1:A5)', desc: 'Media aritmética', snippet: '=PROMEDIO(' },
   { id: 'sub', label: 'RESTA', syntax: '=RESTA(A1, B1)', desc: 'Resta valores en orden', snippet: '=RESTA(' },
+  { id: 'product', label: 'PRODUCTO', syntax: '=PRODUCTO(A1:A5)', desc: 'Multiplica valores', snippet: '=PRODUCTO(' },
   { id: 'min', label: 'MIN', syntax: '=MIN(A1:A5)', desc: 'Valor mínimo', snippet: '=MIN(' },
   { id: 'max', label: 'MAX', syntax: '=MAX(A1:A5)', desc: 'Valor máximo', snippet: '=MAX(' },
   { id: 'count', label: 'CONTAR', syntax: '=CONTAR(A1:A5)', desc: 'Cuenta celdas numéricas', snippet: '=CONTAR(' },
+  { id: 'counta', label: 'CONTARA', syntax: '=CONTARA(A1:A5)', desc: 'Cuenta celdas no vacías', snippet: '=CONTARA(' },
+  { id: 'sumif', label: 'SUMAR.SI', syntax: '=SUMAR.SI(A1:A5, ">0")', desc: 'Suma con condición', snippet: '=SUMAR.SI(' },
+  { id: 'countif', label: 'CONTAR.SI', syntax: '=CONTAR.SI(A1:A5, ">0")', desc: 'Cuenta con condición', snippet: '=CONTAR.SI(' },
   { id: 'if', label: 'SI', syntax: '=SI(A1>0, "OK", "No")', desc: 'Condición lógica', snippet: '=SI(' },
+  { id: 'and', label: 'Y', syntax: '=Y(A1>0, B1>0)', desc: 'Verdadero si todo se cumple', snippet: '=Y(' },
+  { id: 'or', label: 'O', syntax: '=O(A1>0, B1>0)', desc: 'Verdadero si algo se cumple', snippet: '=O(' },
+  { id: 'not', label: 'NO', syntax: '=NO(A1>0)', desc: 'Invierte condición lógica', snippet: '=NO(' },
+  { id: 'abs', label: 'ABS', syntax: '=ABS(A1)', desc: 'Valor absoluto', snippet: '=ABS(' },
+  { id: 'round', label: 'REDONDEAR', syntax: '=REDONDEAR(A1, 2)', desc: 'Redondea a N decimales', snippet: '=REDONDEAR(' },
   { id: 'custom', label: 'Escribir fórmula (=)', syntax: '=A1+B1', desc: 'Expresión libre con clics', snippet: '=' },
 ];
 
@@ -924,9 +934,28 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => editor.chain().focus().setTextAlign('right').run()}
             title="Alinear texto de celda a la derecha"
-            className="h-7 w-7 rounded-lg text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+            className={cn(
+              'h-7 w-7 rounded-lg transition-colors cursor-pointer flex items-center justify-center shrink-0',
+              editor.isActive({ textAlign: 'right' })
+                ? 'bg-accent/15 text-accent'
+                : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+            )}
           >
             <AlignRight className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().setTextAlign('justify').run()}
+            title="Justificar texto de celda"
+            className={cn(
+              'h-7 w-7 rounded-lg transition-colors cursor-pointer flex items-center justify-center shrink-0',
+              editor.isActive({ textAlign: 'justify' })
+                ? 'bg-accent/15 text-accent'
+                : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+            )}
+          >
+            <AlignJustify className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -1126,7 +1155,7 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
                 <span className="font-mono text-[10px] text-veyra-muted">{activeCoord}</span>
               )}
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 max-h-[260px] overflow-y-auto pr-0.5">
               {FORMULA_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
@@ -1285,7 +1314,7 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
               <div className="px-1 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider">
                 Estilo de tabla
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 max-h-[260px] overflow-y-auto pr-0.5">
                 {TABLE_PRESETS.map((preset) => {
                   const isActive = currentTableAttrs.tableStyle === preset.id;
                   return (

@@ -1,7 +1,7 @@
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import { findParentNode, type Editor } from '@tiptap/core';
 import { selectedRect, CellSelection, mergeCells, TableMap } from '@tiptap/pm/tables';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { toast } from '../../../lib/toast';
 import { createTableFormulaPlugin } from './TableFormulaPlugin';
@@ -277,6 +277,58 @@ export function createRowResizingPlugin() {
   });
 }
 
+/**
+ * Mueve el cursor a la celda inmediatamente superior o inferior en la misma columna.
+ */
+export function moveSelectionToAdjacentRow(
+  editor: Editor,
+  direction: 'up' | 'down'
+): boolean {
+  const { state, view } = editor;
+  const { $from } = state.selection;
+
+  let tablePos = -1;
+  let tableNode = null as ReturnType<typeof state.doc.nodeAt>;
+  let cellPos = -1;
+
+  for (let d = $from.depth; d >= 0; d--) {
+    const node = $from.node(d);
+    if (cellPos === -1 && (node.type.name === 'tableCell' || node.type.name === 'tableHeader')) {
+      cellPos = $from.before(d);
+    } else if (node.type.name === 'table') {
+      tablePos = $from.before(d);
+      tableNode = node;
+      break;
+    }
+  }
+
+  if (tablePos === -1 || !tableNode || cellPos === -1) return false;
+
+  const map = TableMap.get(tableNode);
+  const tableStart = tablePos + 1;
+  const cellRelOffset = cellPos - tableStart;
+  const rect = map.findCell(cellRelOffset);
+
+  const targetRow = direction === 'down' ? rect.bottom : rect.top - 1;
+  if (targetRow < 0 || targetRow >= map.height) {
+    // En el borde superior o inferior de la tabla: consumir la tecla sin insertar salto de línea
+    return true;
+  }
+
+  const targetRelOffset = map.map[targetRow * map.width + rect.left];
+  const targetCellPos = tableStart + targetRelOffset;
+  const targetCellNode = tableNode.nodeAt(targetRelOffset);
+  if (!targetCellNode) return true;
+
+  const endAnchor = Math.max(targetCellPos + 1, targetCellPos + targetCellNode.nodeSize - 1);
+  const $target = state.doc.resolve(endAnchor);
+  const selection = TextSelection.near($target, -1);
+
+  const tr = state.tr.setSelection(selection).scrollIntoView();
+  view.dispatch(tr);
+  return true;
+}
+
 export const CustomTable = Table.extend({
   addAttributes() {
     return {
@@ -324,15 +376,21 @@ export const CustomTable = Table.extend({
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
+      Enter: () => {
+        if (this.editor.isActive('table')) {
+          return moveSelectionToAdjacentRow(this.editor, 'down');
+        }
+        return false;
+      },
       'Mod-Enter': () => {
         if (this.editor.isActive('table')) {
-          return this.editor.commands.addRowAfter();
+          return this.editor.commands.splitBlock() || this.editor.commands.setHardBreak();
         }
         return false;
       },
       'Shift-Enter': () => {
         if (this.editor.isActive('table')) {
-          return this.editor.commands.addRowAfter();
+          return moveSelectionToAdjacentRow(this.editor, 'up');
         }
         return false;
       },

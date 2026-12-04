@@ -22,6 +22,32 @@ export interface TableGridCellInput {
   formula?: string | null;
 }
 
+export interface FormulaFunctionInfo {
+  name: string;
+  aliases: string[];
+  syntax: string;
+  description: string;
+}
+
+export const FORMULA_FUNCTION_CATALOG: FormulaFunctionInfo[] = [
+  { name: 'SUMA', aliases: ['SUM'], syntax: 'SUMA(A1:A5)', description: 'Suma celdas o rangos' },
+  { name: 'PROMEDIO', aliases: ['AVG', 'AVERAGE'], syntax: 'PROMEDIO(A1:A5)', description: 'Media aritmética' },
+  { name: 'RESTA', aliases: ['SUB'], syntax: 'RESTA(A1, B1)', description: 'Resta valores en orden' },
+  { name: 'PRODUCTO', aliases: ['PRODUCT', 'MUL'], syntax: 'PRODUCTO(A1:A5)', description: 'Multiplica valores' },
+  { name: 'MIN', aliases: [], syntax: 'MIN(A1:A5)', description: 'Valor mínimo' },
+  { name: 'MAX', aliases: [], syntax: 'MAX(A1:A5)', description: 'Valor máximo' },
+  { name: 'CONTAR', aliases: ['COUNT'], syntax: 'CONTAR(A1:A5)', description: 'Cuenta celdas numéricas' },
+  { name: 'CONTARA', aliases: ['COUNTA'], syntax: 'CONTARA(A1:A5)', description: 'Cuenta celdas no vacías' },
+  { name: 'SUMAR.SI', aliases: ['SUMIF', 'SUMARSI'], syntax: 'SUMAR.SI(A1:A5, ">0")', description: 'Suma con condición' },
+  { name: 'CONTAR.SI', aliases: ['COUNTIF', 'CONTARSI'], syntax: 'CONTAR.SI(A1:A5, ">0")', description: 'Cuenta con condición' },
+  { name: 'SI', aliases: ['IF'], syntax: 'SI(A1>0, "OK", "No")', description: 'Condición lógica' },
+  { name: 'Y', aliases: ['AND'], syntax: 'Y(A1>0, B1>0)', description: 'Verdadero si todo se cumple' },
+  { name: 'O', aliases: ['OR'], syntax: 'O(A1>0, B1>0)', description: 'Verdadero si algo se cumple' },
+  { name: 'NO', aliases: ['NOT'], syntax: 'NO(A1>0)', description: 'Invierte condición lógica' },
+  { name: 'ABS', aliases: [], syntax: 'ABS(A1)', description: 'Valor absoluto' },
+  { name: 'REDONDEAR', aliases: ['ROUND'], syntax: 'REDONDEAR(A1, 2)', description: 'Redondea a N decimales' },
+];
+
 export type FormulaErrorCode = '#DIV/0!' | '#REF!' | '#CIRCULAR!' | '#NAME?' | '#ERROR!';
 
 const ERROR_CODES = new Set<string>(['#DIV/0!', '#REF!', '#CIRCULAR!', '#NAME?', '#ERROR!']);
@@ -385,10 +411,14 @@ function tokenize(expr: string): Token[] {
       continue;
     }
 
-    // Identificadores, referencias ($A$1) y nombres de función
+    // Identificadores, referencias ($A$1) y nombres de función (incluye punto para SUMAR.SI / CONTAR.SI)
     if (/[A-Za-z_$]/.test(ch)) {
       let ident = '';
-      while (i < expr.length && /[A-Za-z0-9_$]/.test(expr[i])) {
+      while (
+        i < expr.length &&
+        (/[A-Za-z0-9_$]/.test(expr[i]) ||
+          (expr[i] === '.' && i + 1 < expr.length && /[A-Za-z_]/.test(expr[i + 1])))
+      ) {
         ident += expr[i];
         i++;
       }
@@ -525,8 +555,135 @@ function collectNumericValues(args: EvalValue[], includeDirectEmptyAsZero = fals
   return numbers;
 }
 
-function callFunction(name: string, args: EvalValue[]): EvalValue {
+function matchesCriteria(cellVal: EvalValue, criteriaVal: EvalValue): boolean {
+  if (criteriaVal.kind === 'range') {
+    throw new FormulaEvalError('#ERROR!');
+  }
+
+  if (criteriaVal.kind === 'number') {
+    if (cellVal.kind === 'number') return cellVal.value === criteriaVal.value;
+    if (cellVal.kind === 'string') {
+      const parsed = parseCellNumericValue(cellVal.value);
+      return parsed !== null && parsed === criteriaVal.value;
+    }
+    return false;
+  }
+
+  if (criteriaVal.kind === 'boolean') {
+    return cellVal.kind === 'boolean' && cellVal.value === criteriaVal.value;
+  }
+
+  if (criteriaVal.kind === 'empty') {
+    return cellVal.kind === 'empty' || (cellVal.kind === 'string' && cellVal.value.trim() === '');
+  }
+
+  const rawCriteria = criteriaVal.value.trim();
+  const opMatch = rawCriteria.match(/^(<=|>=|<>|!=|=|<|>)(.*)$/);
+  if (opMatch) {
+    const op = opMatch[1];
+    const rhsRaw = opMatch[2].trim();
+    const rhsNum = parseCellNumericValue(rhsRaw);
+
+    if (rhsNum !== null) {
+      let lhsNum: number | null = null;
+      if (cellVal.kind === 'number') lhsNum = cellVal.value;
+      else if (cellVal.kind === 'string') lhsNum = parseCellNumericValue(cellVal.value);
+      if (lhsNum === null) return op === '<>' || op === '!=';
+
+      if (op === '=') return lhsNum === rhsNum;
+      if (op === '<>' || op === '!=') return lhsNum !== rhsNum;
+      if (op === '<') return lhsNum < rhsNum;
+      if (op === '>') return lhsNum > rhsNum;
+      if (op === '<=') return lhsNum <= rhsNum;
+      return lhsNum >= rhsNum;
+    }
+
+    const lhsStr =
+      cellVal.kind === 'string'
+        ? cellVal.value.trim().toLowerCase()
+        : cellVal.kind === 'number'
+          ? String(cellVal.value)
+          : cellVal.kind === 'boolean'
+            ? (cellVal.value ? 'verdadero' : 'falso')
+            : '';
+    const rhsStr = rhsRaw.toLowerCase();
+    if (op === '=') return lhsStr === rhsStr;
+    if (op === '<>' || op === '!=') return lhsStr !== rhsStr;
+    if (op === '<') return lhsStr < rhsStr;
+    if (op === '>') return lhsStr > rhsStr;
+    if (op === '<=') return lhsStr <= rhsStr;
+    return lhsStr >= rhsStr;
+  }
+
+  // Coincidencia directa por texto o número contenido en string
+  const criteriaNum = parseCellNumericValue(rawCriteria);
+  if (criteriaNum !== null) {
+    if (cellVal.kind === 'number') return cellVal.value === criteriaNum;
+    if (cellVal.kind === 'string') {
+      const cellNum = parseCellNumericValue(cellVal.value);
+      if (cellNum !== null) return cellNum === criteriaNum;
+    }
+  }
+
+  const cellText =
+    cellVal.kind === 'string'
+      ? cellVal.value.trim().toLowerCase()
+      : cellVal.kind === 'number'
+        ? String(cellVal.value)
+        : cellVal.kind === 'boolean'
+          ? (cellVal.value ? 'verdadero' : 'falso')
+          : '';
+  return cellText === rawCriteria.toLowerCase();
+}
+
+function flattenRangeOrSingle(val: EvalValue): EvalValue[] {
+  return val.kind === 'range' ? val.cells : [val];
+}
+
+function callFunction(name: string, argEvaluators: Array<() => EvalValue>): EvalValue {
   const fn = name.toUpperCase();
+
+  // Funciones con evaluación perezosa (lazy / short-circuit)
+  if (fn === 'IF' || fn === 'SI') {
+    if (argEvaluators.length < 2 || argEvaluators.length > 3) throw new FormulaEvalError('#ERROR!');
+    const cond = toBoolean(argEvaluators[0]());
+    if (cond) return argEvaluators[1]();
+    return argEvaluators.length === 3 ? argEvaluators[2]() : { kind: 'boolean', value: false };
+  }
+
+  if (fn === 'AND' || fn === 'Y') {
+    if (argEvaluators.length === 0) throw new FormulaEvalError('#ERROR!');
+    for (const evalArg of argEvaluators) {
+      const val = evalArg();
+      if (val.kind === 'range') {
+        for (const cellVal of val.cells) {
+          if (cellVal.kind === 'empty') continue;
+          if (!toBoolean(cellVal)) return { kind: 'boolean', value: false };
+        }
+      } else if (!toBoolean(val)) {
+        return { kind: 'boolean', value: false };
+      }
+    }
+    return { kind: 'boolean', value: true };
+  }
+
+  if (fn === 'OR' || fn === 'O') {
+    if (argEvaluators.length === 0) throw new FormulaEvalError('#ERROR!');
+    for (const evalArg of argEvaluators) {
+      const val = evalArg();
+      if (val.kind === 'range') {
+        for (const cellVal of val.cells) {
+          if (cellVal.kind === 'empty') continue;
+          if (toBoolean(cellVal)) return { kind: 'boolean', value: true };
+        }
+      } else if (toBoolean(val)) {
+        return { kind: 'boolean', value: true };
+      }
+    }
+    return { kind: 'boolean', value: false };
+  }
+
+  const args = argEvaluators.map((fnArg) => fnArg());
 
   switch (fn) {
     case 'SUM':
@@ -580,6 +737,61 @@ function callFunction(name: string, args: EvalValue[]): EvalValue {
       return { kind: 'number', value: nums.length };
     }
 
+    case 'COUNTA':
+    case 'CONTARA': {
+      let count = 0;
+      for (const arg of args) {
+        for (const cellVal of flattenRangeOrSingle(arg)) {
+          if (cellVal.kind === 'empty') continue;
+          if (cellVal.kind === 'string' && cellVal.value.trim() === '') continue;
+          count++;
+        }
+      }
+      return { kind: 'number', value: count };
+    }
+
+    case 'NOT':
+    case 'NO': {
+      if (args.length !== 1) throw new FormulaEvalError('#ERROR!');
+      return { kind: 'boolean', value: !toBoolean(args[0]) };
+    }
+
+    case 'SUMIF':
+    case 'SUMAR.SI':
+    case 'SUMARSI': {
+      if (args.length < 2 || args.length > 3) throw new FormulaEvalError('#ERROR!');
+      const condCells = flattenRangeOrSingle(args[0]);
+      const criteria = args[1];
+      const sumCells = args.length === 3 ? flattenRangeOrSingle(args[2]) : condCells;
+      let total = 0;
+      const len = Math.min(condCells.length, sumCells.length);
+      for (let idx = 0; idx < len; idx++) {
+        if (matchesCriteria(condCells[idx], criteria)) {
+          const target = sumCells[idx];
+          if (target.kind === 'number') total += target.value;
+          else if (target.kind === 'boolean') total += target.value ? 1 : 0;
+          else if (target.kind === 'string') {
+            const parsed = parseCellNumericValue(target.value);
+            if (parsed !== null) total += parsed;
+          }
+        }
+      }
+      return { kind: 'number', value: total };
+    }
+
+    case 'COUNTIF':
+    case 'CONTAR.SI':
+    case 'CONTARSI': {
+      if (args.length !== 2) throw new FormulaEvalError('#ERROR!');
+      const condCells = flattenRangeOrSingle(args[0]);
+      const criteria = args[1];
+      let count = 0;
+      for (const cellVal of condCells) {
+        if (matchesCriteria(cellVal, criteria)) count++;
+      }
+      return { kind: 'number', value: count };
+    }
+
     case 'ABS': {
       if (args.length !== 1) throw new FormulaEvalError('#ERROR!');
       return { kind: 'number', value: Math.abs(toNumber(args[0])) };
@@ -592,14 +804,6 @@ function callFunction(name: string, args: EvalValue[]): EvalValue {
       const digits = args.length === 2 ? Math.trunc(toNumber(args[1])) : 0;
       const factor = Math.pow(10, digits);
       return { kind: 'number', value: Math.round(num * factor) / factor };
-    }
-
-    case 'IF':
-    case 'SI': {
-      if (args.length < 2 || args.length > 3) throw new FormulaEvalError('#ERROR!');
-      const cond = toBoolean(args[0]);
-      if (cond) return args[1];
-      return args.length === 3 ? args[2] : { kind: 'boolean', value: false };
     }
 
     default:
@@ -724,6 +928,14 @@ function evaluateFormulaExpression(
   if (!expr) return { kind: 'empty' };
 
   const tokens = tokenize(expr);
+  return evaluateTokenSlice(tokens.slice(0, -1), resolveCell);
+}
+
+function evaluateTokenSlice(
+  sliceTokens: Token[],
+  resolveCell: (row: number, col: number) => EvalValue
+): EvalValue {
+  const tokens = [...sliceTokens, { type: 'eof' } as Token];
   let pos = 0;
 
   const peek = (): Token => tokens[pos] || { type: 'eof' };
@@ -839,20 +1051,43 @@ function evaluateFormulaExpression(
     if (tok.type === 'ident') {
       consume();
 
-      // Llamada a función: IDENT(...)
+      // Llamada a función: IDENT(...) con evaluación perezosa por argumento
       if (peek().type === 'lparen') {
         consume();
-        const args: EvalValue[] = [];
+        const argEvaluators: Array<() => EvalValue> = [];
+
         if (peek().type !== 'rparen') {
-          args.push(parseComparison());
-          while (peek().type === 'sep') {
-            consume();
-            args.push(parseComparison());
+          let depth = 0;
+          let currentSlice: Token[] = [];
+
+          while (peek().type !== 'eof') {
+            const t = peek();
+            if (t.type === 'lparen') {
+              depth++;
+              currentSlice.push(consume());
+            } else if (t.type === 'rparen') {
+              if (depth === 0) break;
+              depth--;
+              currentSlice.push(consume());
+            } else if (t.type === 'sep' && depth === 0) {
+              consume();
+              if (currentSlice.length === 0) throw new FormulaEvalError('#ERROR!');
+              const captured = currentSlice;
+              argEvaluators.push(() => evaluateTokenSlice(captured, resolveCell));
+              currentSlice = [];
+            } else {
+              currentSlice.push(consume());
+            }
           }
+
+          if (currentSlice.length === 0) throw new FormulaEvalError('#ERROR!');
+          const captured = currentSlice;
+          argEvaluators.push(() => evaluateTokenSlice(captured, resolveCell));
         }
+
         if (peek().type !== 'rparen') throw new FormulaEvalError('#ERROR!');
         consume();
-        return callFunction(tok.value, args);
+        return callFunction(tok.value, argEvaluators);
       }
 
       // Rango: A1:B5

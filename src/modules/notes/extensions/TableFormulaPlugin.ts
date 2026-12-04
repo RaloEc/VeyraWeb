@@ -10,7 +10,10 @@ import {
   coordsToCellRef,
   evaluateTableGrid,
   extractFormulaReferences,
+  FORMULA_FUNCTION_CATALOG,
+  isFormulaError,
   parseCellNumericValue,
+  type FormulaFunctionInfo,
   type TableGridCellInput,
 } from '../utils/tableFormulaEngine';
 
@@ -23,6 +26,7 @@ export interface ActiveFormulaSession {
   originalText: string;
   lastInsertedRange: { start: number; end: number } | null;
   source: 'cell' | 'bar';
+  autocompleteIndex?: number;
 }
 
 export interface TableFormulaPluginState {
@@ -54,7 +58,8 @@ type TableFormulaMeta =
     }
   | { type: 'commit'; skipAppend?: boolean }
   | { type: 'cancel'; skipAppend?: boolean }
-  | { type: 'recalculate'; skipAppend?: boolean };
+  | { type: 'recalculate'; skipAppend?: boolean }
+  | { type: 'autocomplete-nav'; index: number; skipAppend?: boolean };
 
 export const tableFormulaPluginKey = new PluginKey<TableFormulaPluginState>('tableFormula');
 
@@ -335,21 +340,8 @@ function computeReferenceInsertion(
   };
 }
 
-/**
- * Obtiene el rango inteligente contiguo de números arriba o a la izquierda para Auto-Suma.
- */
-export function getSmartAutoSumRange(editor: Editor | null): string | null {
-  if (!editor || editor.isDestroyed) return null;
-  const pluginState = tableFormulaPluginKey.getState(editor.state);
-  if (pluginState?.activeTablePos === null || pluginState?.activeCellPos === null || !pluginState) {
-    return null;
-  }
-
-  const tableNode = editor.state.doc.nodeAt(pluginState.activeTablePos);
-  if (!tableNode || tableNode.type.name !== 'table') return null;
-
-  const info = inspectTable(tableNode, pluginState.activeTablePos);
-  const activeCell = info.cellPosToInfo.get(pluginState.activeCellPos);
+function getSmartAutoSumRangeFromInfo(info: TableStructureInfo, cellPos: number): string | null {
+  const activeCell = info.cellPosToInfo.get(cellPos);
   if (!activeCell) return null;
 
   // 1. Buscar hacia arriba en la misma columna
@@ -361,10 +353,7 @@ export function getSmartAutoSumRange(editor: Editor | null): string | null {
     const num = parseCellNumericValue(cell.cellNode.textContent || '');
     if (num !== null || isFormula) {
       upCoords.push(r);
-    } else if (upCoords.length > 0) {
-      break;
     } else {
-      // Permitir saltar 1 celda de cabecera o seguir buscando solo si es adyacente
       break;
     }
   }
@@ -400,6 +389,182 @@ export function getSmartAutoSumRange(editor: Editor | null): string | null {
   }
 
   return null;
+}
+
+const RANGE_SUGGEST_FUNCTIONS = new Set([
+  'SUM',
+  'SUMA',
+  'AVG',
+  'AVERAGE',
+  'PROMEDIO',
+  'MIN',
+  'MAX',
+  'COUNT',
+  'CONTAR',
+  'COUNTA',
+  'CONTARA',
+  'PRODUCT',
+  'PRODUCTO',
+  'MUL',
+]);
+
+export interface FormulaSuggestion {
+  displayFormula: string;
+  fullFormula: string;
+  range: string;
+  preview: string | null;
+}
+
+function computeFormulaSuggestion(
+  info: TableStructureInfo,
+  cellPos: number,
+  draftFormula: string
+): FormulaSuggestion | null {
+  const trimmed = draftFormula.trim();
+  if (!trimmed.startsWith('=')) return null;
+
+  let fnName: string | null = null;
+  if (trimmed === '=') {
+    fnName = 'SUMA';
+  } else {
+    const match = trimmed.match(/^=\s*([A-Za-z.]+)\s*\(?$/);
+    if (match && RANGE_SUGGEST_FUNCTIONS.has(match[1].toUpperCase())) {
+      fnName = match[1].toUpperCase();
+    }
+  }
+
+  if (!fnName) return null;
+
+  const smartRange = getSmartAutoSumRangeFromInfo(info, cellPos);
+  if (!smartRange) return null;
+
+  const activeCell = info.cellPosToInfo.get(cellPos);
+  if (!activeCell) return null;
+
+  const displayFormula = `${fnName}(${smartRange})`;
+  const fullFormula = `=${displayFormula}`;
+
+  const patchedInputs = info.gridInputs.map((item) =>
+    item.row === activeCell.row && item.col === activeCell.col
+      ? { ...item, formula: fullFormula }
+      : item
+  );
+  const { results } = evaluateTableGrid(info.map.width, info.map.height, patchedInputs);
+  const previewRaw = results.get(`${activeCell.row},${activeCell.col}`) ?? null;
+  const preview = previewRaw && !isFormulaError(previewRaw) ? previewRaw : null;
+
+  return {
+    displayFormula,
+    fullFormula,
+    range: smartRange,
+    preview,
+  };
+}
+
+function acceptFormulaSuggestionInView(
+  view: EditorView,
+  editing: ActiveFormulaSession,
+  suggestion: FormulaSuggestion
+): boolean {
+  const { state } = view;
+  const cellNode = state.doc.nodeAt(editing.cellPos);
+  if (!cellNode) return false;
+
+  const tr = state.tr;
+  tr.setNodeMarkup(editing.cellPos, null, {
+    ...cellNode.attrs,
+    formula: suggestion.fullFormula,
+  });
+  recalculateTableInTr(tr, editing.tablePos, state.schema, null);
+  tr.setMeta(tableFormulaPluginKey, {
+    type: 'commit',
+    skipAppend: true,
+  } satisfies TableFormulaMeta);
+  view.dispatch(tr);
+  view.focus();
+  return true;
+}
+
+export interface AutocompleteContext {
+  query: string;
+  startOffset: number;
+  items: FormulaFunctionInfo[];
+}
+
+function getAutocompleteContext(draftFormula: string): AutocompleteContext | null {
+  if (!draftFormula.startsWith('=')) return null;
+  const match = draftFormula.match(/(?:^=|[+\-*/^(=,;<>!]\s*)([A-Za-z.]*)$/);
+  if (!match) return null;
+
+  const query = match[1] || '';
+  const startOffset = draftFormula.length - query.length;
+  const upper = query.toUpperCase();
+
+  const items = FORMULA_FUNCTION_CATALOG.filter(
+    (fn) =>
+      upper.length === 0 ||
+      fn.name.startsWith(upper) ||
+      fn.aliases.some((alias) => alias.startsWith(upper))
+  );
+
+  if (items.length === 0) return null;
+  return { query, startOffset, items };
+}
+
+function insertAutocompleteFunctionInView(
+  view: EditorView,
+  editing: ActiveFormulaSession,
+  fnName: string,
+  ctx: AutocompleteContext
+): boolean {
+  const { state } = view;
+  const cellNode = state.doc.nodeAt(editing.cellPos);
+  if (!cellNode) return false;
+
+  const currentText = cellNode.textContent || editing.draftFormula;
+  const nextText =
+    currentText.slice(0, ctx.startOffset) +
+    `${fnName}(` +
+    currentText.slice(ctx.startOffset + ctx.query.length);
+  const nextCursorOffset = ctx.startOffset + fnName.length + 1;
+
+  const tr = state.tr;
+  replaceCellTextInTr(tr, editing.cellPos, nextText, state.schema);
+  const updatedCell = tr.doc.nodeAt(editing.cellPos);
+  if (updatedCell) {
+    const contentStart = editing.cellPos + 2;
+    const maxPos = editing.cellPos + 1 + (updatedCell.firstChild?.nodeSize ?? 2) - 1;
+    tr.setSelection(TextSelection.create(tr.doc, Math.min(maxPos, contentStart + nextCursorOffset)));
+  }
+
+  tr.setMeta(tableFormulaPluginKey, {
+    type: 'update-draft',
+    draftFormula: nextText,
+    lastInsertedRange: null,
+    source: 'cell',
+    skipAppend: true,
+  } satisfies TableFormulaMeta);
+
+  view.dispatch(tr);
+  view.focus();
+  return true;
+}
+
+/**
+ * Obtiene el rango inteligente contiguo de números arriba o a la izquierda para Auto-Suma.
+ */
+export function getSmartAutoSumRange(editor: Editor | null): string | null {
+  if (!editor || editor.isDestroyed) return null;
+  const pluginState = tableFormulaPluginKey.getState(editor.state);
+  if (pluginState?.activeTablePos === null || pluginState?.activeCellPos === null || !pluginState) {
+    return null;
+  }
+
+  const tableNode = editor.state.doc.nodeAt(pluginState.activeTablePos);
+  if (!tableNode || tableNode.type.name !== 'table') return null;
+
+  const info = inspectTable(tableNode, pluginState.activeTablePos);
+  return getSmartAutoSumRangeFromInfo(info, pluginState.activeCellPos);
 }
 
 /**
@@ -776,6 +941,11 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
 
           if (!cellNode || !tableNode || tableNode.type.name !== 'table') {
             nextEditing = null;
+          } else if (meta?.type === 'autocomplete-nav') {
+            nextEditing = {
+              ...nextEditing,
+              autocompleteIndex: meta.index,
+            };
           } else if (meta?.type === 'update-draft') {
             nextEditing = {
               ...nextEditing,
@@ -787,6 +957,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
                   ? meta.lastInsertedRange
                   : nextEditing.lastInsertedRange,
               source: meta.source ?? nextEditing.source,
+              autocompleteIndex: undefined,
             };
           } else {
             // Si el usuario salió de la celda en edición (y no es source === 'bar' con foco en barra)
@@ -811,6 +982,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
                   cellPos: mappedCellPos,
                   draftFormula: nextEditing.source === 'cell' ? currentText : nextEditing.draftFormula,
                   lastInsertedRange: textChanged ? null : nextEditing.lastInsertedRange,
+                  autocompleteIndex: textChanged ? undefined : nextEditing.autocompleteIndex,
                 };
               }
             }
@@ -982,14 +1154,33 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         const { activeTablePos, editing } = pluginState;
 
         // Mapa de celdas referenciadas si estamos editando una fórmula
-        const refColorByCoord = new Map<string, number>();
+        const refInfoByCoord = new Map<
+          string,
+          { colorIndex: number; top: boolean; bottom: boolean; left: boolean; right: boolean }
+        >();
         if (editing) {
           const spans = extractFormulaReferences(editing.draftFormula);
           for (const span of spans) {
+            let minR = Infinity;
+            let maxR = -Infinity;
+            let minC = Infinity;
+            let maxC = -Infinity;
+            for (const c of span.cells) {
+              if (c.row < minR) minR = c.row;
+              if (c.row > maxR) maxR = c.row;
+              if (c.col < minC) minC = c.col;
+              if (c.col > maxC) maxC = c.col;
+            }
             for (const c of span.cells) {
               const key = `${c.row},${c.col}`;
-              if (!refColorByCoord.has(key)) {
-                refColorByCoord.set(key, span.colorIndex);
+              if (!refInfoByCoord.has(key)) {
+                refInfoByCoord.set(key, {
+                  colorIndex: span.colorIndex,
+                  top: c.row === minR,
+                  bottom: c.row === maxR,
+                  left: c.col === minC,
+                  right: c.col === maxC,
+                });
               }
             }
           }
@@ -1012,6 +1203,39 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           }
 
           const info = inspectTable(node, pos);
+          const activeSuggestion =
+            isEditingThisTable && editing
+              ? computeFormulaSuggestion(info, editing.cellPos, editing.draftFormula)
+              : null;
+
+          const suggestRangeCoords = new Map<
+            string,
+            { top: boolean; bottom: boolean; left: boolean; right: boolean }
+          >();
+          if (activeSuggestion) {
+            const suggestSpans = extractFormulaReferences(activeSuggestion.fullFormula);
+            for (const span of suggestSpans) {
+              let minR = Infinity;
+              let maxR = -Infinity;
+              let minC = Infinity;
+              let maxC = -Infinity;
+              for (const c of span.cells) {
+                if (c.row < minR) minR = c.row;
+                if (c.row > maxR) maxR = c.row;
+                if (c.col < minC) minC = c.col;
+                if (c.col > maxC) maxC = c.col;
+              }
+              for (const c of span.cells) {
+                suggestRangeCoords.set(`${c.row},${c.col}`, {
+                  top: c.row === minR,
+                  bottom: c.row === maxR,
+                  left: c.col === minC,
+                  right: c.col === maxC,
+                });
+              }
+            }
+          }
+
           for (const cell of info.uniqueCells) {
             const attrs: Record<string, string> = {};
             const classes: string[] = [];
@@ -1038,9 +1262,22 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
               if (cell.cellPos === editing.cellPos) {
                 classes.push('veyra-formula-editing-cell');
               } else {
-                const refColor = refColorByCoord.get(`${cell.row},${cell.col}`);
-                if (refColor !== undefined) {
-                  classes.push('veyra-formula-ref', `veyra-formula-ref-color-${refColor}`);
+                const refInfo = refInfoByCoord.get(`${cell.row},${cell.col}`);
+                if (refInfo !== undefined) {
+                  classes.push('veyra-formula-ref', `veyra-formula-ref-color-${refInfo.colorIndex}`);
+                  if (refInfo.top) classes.push('veyra-formula-range-top');
+                  if (refInfo.bottom) classes.push('veyra-formula-range-bottom');
+                  if (refInfo.left) classes.push('veyra-formula-range-left');
+                  if (refInfo.right) classes.push('veyra-formula-range-right');
+                } else {
+                  const suggestEdge = suggestRangeCoords.get(`${cell.row},${cell.col}`);
+                  if (suggestEdge) {
+                    classes.push('veyra-formula-suggest-range');
+                    if (suggestEdge.top) classes.push('veyra-formula-range-top');
+                    if (suggestEdge.bottom) classes.push('veyra-formula-range-bottom');
+                    if (suggestEdge.left) classes.push('veyra-formula-range-left');
+                    if (suggestEdge.right) classes.push('veyra-formula-range-right');
+                  }
                 }
               }
             }
@@ -1101,12 +1338,74 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           const hasTrailingRef = /(\$?[A-Za-z]{1,3}\$?[1-9]\d*(?::\$?[A-Za-z]{1,3}\$?[1-9]\d*)?)$/.test(
             textBeforeCursor
           );
-          if (!canInsertCellReferenceAtCursor(textBeforeCursor) && !hasTrailingRef && !editing.lastInsertedRange) {
+          const trailingFnMatch = textBeforeCursor.match(
+            /^=(?:.*[^A-Za-z0-9_.])?([A-Za-z][A-Za-z0-9_.]*)$/
+          );
+          const isTrailingFnWithoutParen = Boolean(
+            trailingFnMatch && !/^(\$?[A-Za-z]{1,3}\$?[1-9]\d*)$/.test(trailingFnMatch[1])
+          );
+
+          if (
+            !canInsertCellReferenceAtCursor(textBeforeCursor) &&
+            !hasTrailingRef &&
+            !editing.lastInsertedRange &&
+            !isTrailingFnWithoutParen
+          ) {
             return false;
           }
 
           event.preventDefault();
           event.stopPropagation();
+
+          let activeEditingSession = editing;
+          if (isTrailingFnWithoutParen && !canInsertCellReferenceAtCursor(textBeforeCursor)) {
+            const currentCellNode = view.state.doc.nodeAt(editing.cellPos);
+            if (currentCellNode) {
+              const currentText = isBarInputFocused
+                ? activeEl.value
+                : currentCellNode.textContent || editing.draftFormula;
+              const cursorPos = isBarInputFocused
+                ? (activeEl.selectionStart ?? currentText.length)
+                : (() => {
+                    const contentStart = editing.cellPos + 2;
+                    const selFrom = view.state.selection.from;
+                    return selFrom >= contentStart &&
+                      selFrom <= editing.cellPos + currentCellNode.nodeSize - 1
+                      ? selFrom - contentStart
+                      : currentText.length;
+                  })();
+              const withParen =
+                currentText.slice(0, cursorPos) + '(' + currentText.slice(cursorPos);
+              const parenTr = view.state.tr;
+              replaceCellTextInTr(parenTr, editing.cellPos, withParen, view.state.schema);
+              if (!isBarInputFocused) {
+                const updated = parenTr.doc.nodeAt(editing.cellPos);
+                if (updated) {
+                  const maxP =
+                    editing.cellPos + 1 + (updated.firstChild?.nodeSize ?? 2) - 1;
+                  parenTr.setSelection(
+                    TextSelection.create(
+                      parenTr.doc,
+                      Math.min(maxP, editing.cellPos + 2 + cursorPos + 1)
+                    )
+                  );
+                }
+              }
+              parenTr.setMeta(tableFormulaPluginKey, {
+                type: 'update-draft',
+                draftFormula: withParen,
+                lastInsertedRange: null,
+                skipAppend: true,
+              } satisfies TableFormulaMeta);
+              view.dispatch(parenTr);
+              if (isBarInputFocused) {
+                activeEl.value = withParen;
+                activeEl.setSelectionRange(cursorPos + 1, cursorPos + 1);
+              }
+              activeEditingSession =
+                tableFormulaPluginKey.getState(view.state)?.editing ?? activeEditingSession;
+            }
+          }
 
           const anchorRow = targetCell.row;
           const anchorCol = targetCell.col;
@@ -1114,7 +1413,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           let lastEndCol = anchorCol;
 
           const initialRef = coordsToCellRef(anchorRow, anchorCol);
-          dispatchReferenceInsert(view, editing, initialRef);
+          dispatchReferenceInsert(view, activeEditingSession, initialRef);
 
           const onMouseMove = (moveEvent: MouseEvent) => {
             const hoverCell = findCellFromDOMTarget(view, moveEvent.target);
@@ -1205,8 +1504,52 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
 
         // Modo edición activo
         if (pluginState.editing) {
-          if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+          const cellNodeForAc = view.state.doc.nodeAt(pluginState.editing.cellPos);
+          const draftForAc = cellNodeForAc?.textContent || pluginState.editing.draftFormula;
+          const autocompleteCtx =
+            pluginState.editing.source === 'cell' ? getAutocompleteContext(draftForAc) : null;
+
+          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && autocompleteCtx) {
             event.preventDefault();
+            const len = autocompleteCtx.items.length;
+            const currentIdx = pluginState.editing.autocompleteIndex ?? -1;
+            const nextIdx =
+              event.key === 'ArrowDown'
+                ? currentIdx + 1 >= len
+                  ? 0
+                  : currentIdx + 1
+                : currentIdx <= 0
+                  ? len - 1
+                  : currentIdx - 1;
+            const tr = view.state.tr.setMeta(tableFormulaPluginKey, {
+              type: 'autocomplete-nav',
+              index: nextIdx,
+              skipAppend: true,
+            } satisfies TableFormulaMeta);
+            view.dispatch(tr);
+            return true;
+          }
+
+          if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault();
+            if (
+              autocompleteCtx &&
+              (autocompleteCtx.query.length > 0 ||
+                (pluginState.editing.autocompleteIndex !== undefined &&
+                  pluginState.editing.autocompleteIndex >= 0))
+            ) {
+              const targetIdx = Math.max(0, pluginState.editing.autocompleteIndex ?? 0);
+              const chosen = autocompleteCtx.items[targetIdx];
+              if (chosen) {
+                return insertAutocompleteFunctionInView(
+                  view,
+                  pluginState.editing,
+                  chosen.name,
+                  autocompleteCtx
+                );
+              }
+            }
+
             const cellNode = view.state.doc.nodeAt(pluginState.editing.cellPos);
             const rawText = (cellNode?.textContent || pluginState.editing.draftFormula).trim();
             const tr = view.state.tr;
@@ -1225,6 +1568,24 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
               });
               replaceCellTextInTr(tr, pluginState.editing.cellPos, rawText, view.state.schema);
               recalculateTableInTr(tr, pluginState.editing.tablePos, view.state.schema, null);
+            }
+
+            // Mover a la celda inferior (Enter) o superior (Shift+Enter) tras confirmar
+            const updatedTable = tr.doc.nodeAt(pluginState.editing.tablePos);
+            if (updatedTable && updatedTable.type.name === 'table') {
+              const map = TableMap.get(updatedTable);
+              const tableStart = pluginState.editing.tablePos + 1;
+              const rect = map.findCell(pluginState.editing.cellPos - tableStart);
+              const targetRow = event.shiftKey ? rect.top - 1 : rect.bottom;
+              if (targetRow >= 0 && targetRow < map.height) {
+                const targetRel = map.map[targetRow * map.width + rect.left];
+                const targetCellPos = tableStart + targetRel;
+                const targetCell = updatedTable.nodeAt(targetRel);
+                if (targetCell) {
+                  const endAnchor = Math.max(targetCellPos + 1, targetCellPos + targetCell.nodeSize - 1);
+                  tr.setSelection(TextSelection.near(tr.doc.resolve(endAnchor), -1)).scrollIntoView();
+                }
+              }
             }
 
             tr.setMeta(tableFormulaPluginKey, {
@@ -1263,6 +1624,36 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           }
 
           if (event.key === 'Tab') {
+            const acIdx = pluginState.editing.autocompleteIndex;
+            // Si el usuario no navegó manualmente por la lista y hay sugerencia inteligente, aceptarla con Tab
+            if (acIdx === undefined || acIdx < 0) {
+              const tableNode = view.state.doc.nodeAt(pluginState.editing.tablePos);
+              if (tableNode && tableNode.type.name === 'table') {
+                const info = inspectTable(tableNode, pluginState.editing.tablePos);
+                const cellNode = view.state.doc.nodeAt(pluginState.editing.cellPos);
+                const draft = cellNode?.textContent || pluginState.editing.draftFormula;
+                const suggestion = computeFormulaSuggestion(info, pluginState.editing.cellPos, draft);
+                if (suggestion && (draft.trim() === '=' || !autocompleteCtx || autocompleteCtx.query.length === 0)) {
+                  event.preventDefault();
+                  return acceptFormulaSuggestionInView(view, pluginState.editing, suggestion);
+                }
+              }
+            }
+
+            if (autocompleteCtx && autocompleteCtx.items.length > 0) {
+              event.preventDefault();
+              const targetIdx = Math.max(0, acIdx ?? 0);
+              const chosen = autocompleteCtx.items[targetIdx];
+              if (chosen) {
+                return insertAutocompleteFunctionInView(
+                  view,
+                  pluginState.editing,
+                  chosen.name,
+                  autocompleteCtx
+                );
+              }
+            }
+
             // Confirmar fórmula y dejar que ProseMirror/TipTap avance a la celda siguiente/anterior
             const cellNode = view.state.doc.nodeAt(pluginState.editing.cellPos);
             const rawText = (cellNode?.textContent || pluginState.editing.draftFormula).trim();
@@ -1314,6 +1705,208 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
 
         return false;
       },
+    },
+
+    view(editorView) {
+      let popupEl: HTMLDivElement | null = null;
+      let lastKey = '';
+
+      const removePopup = () => {
+        if (popupEl && popupEl.parentNode) {
+          popupEl.parentNode.removeChild(popupEl);
+        }
+        popupEl = null;
+        lastKey = '';
+      };
+
+      const positionPopup = (editing: ActiveFormulaSession) => {
+        if (!popupEl) return;
+        const dom = editorView.nodeDOM(editing.cellPos);
+        if (!(dom instanceof HTMLElement)) {
+          removePopup();
+          return;
+        }
+        const rect = dom.getBoundingClientRect();
+        const popupHeight = popupEl.offsetHeight || 220;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const top =
+          spaceBelow >= popupHeight + 12 || spaceBelow >= 140
+            ? rect.bottom + 6
+            : Math.max(8, rect.top - popupHeight - 6);
+        const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - 330));
+        popupEl.style.top = `${Math.round(top)}px`;
+        popupEl.style.left = `${Math.round(left)}px`;
+      };
+
+      const syncPopup = (view: EditorView) => {
+        if (typeof document === 'undefined' || !view.editable) {
+          removePopup();
+          return;
+        }
+        const pluginState = tableFormulaPluginKey.getState(view.state);
+        const editing = pluginState?.editing;
+        if (!editing || editing.source !== 'cell') {
+          removePopup();
+          return;
+        }
+
+        const tableNode = view.state.doc.nodeAt(editing.tablePos);
+        if (!tableNode || tableNode.type.name !== 'table') {
+          removePopup();
+          return;
+        }
+
+        const info = inspectTable(tableNode, editing.tablePos);
+        const activeSuggestion = computeFormulaSuggestion(info, editing.cellPos, editing.draftFormula);
+        const autocompleteCtx = getAutocompleteContext(editing.draftFormula);
+
+        if (!activeSuggestion && (!autocompleteCtx || autocompleteCtx.items.length === 0)) {
+          removePopup();
+          return;
+        }
+
+        const activeIdx =
+          editing.autocompleteIndex !== undefined
+            ? editing.autocompleteIndex
+            : editing.draftFormula.trim() === '=' && activeSuggestion
+              ? -1
+              : 0;
+
+        const nextKey = `${editing.cellPos}|${editing.draftFormula}|${activeIdx}|${activeSuggestion?.fullFormula || ''}`;
+
+        if (!popupEl) {
+          popupEl = document.createElement('div');
+          popupEl.className = 'veyra-formula-autocomplete';
+          document.body.appendChild(popupEl);
+        }
+
+        if (nextKey !== lastKey) {
+          lastKey = nextKey;
+          popupEl.innerHTML = '';
+
+          if (activeSuggestion) {
+            const pill = document.createElement('div');
+            pill.className = 'veyra-formula-suggest-header';
+
+            const tabKey = document.createElement('kbd');
+            tabKey.className = 'veyra-formula-suggest-tab';
+            tabKey.textContent = 'Tab';
+
+            const formulaSpan = document.createElement('span');
+            formulaSpan.className = 'veyra-formula-suggest-expr';
+            formulaSpan.textContent = activeSuggestion.displayFormula;
+
+            pill.appendChild(tabKey);
+            pill.appendChild(formulaSpan);
+
+            if (activeSuggestion.preview !== null) {
+              const previewSpan = document.createElement('span');
+              previewSpan.className = 'veyra-formula-suggest-preview';
+              previewSpan.textContent = activeSuggestion.preview;
+              pill.appendChild(previewSpan);
+            }
+
+            pill.addEventListener('mousedown', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              const latestState = tableFormulaPluginKey.getState(view.state);
+              if (latestState?.editing) {
+                acceptFormulaSuggestionInView(view, latestState.editing, activeSuggestion);
+              }
+            });
+
+            popupEl.appendChild(pill);
+          }
+
+          if (autocompleteCtx && autocompleteCtx.items.length > 0) {
+            const list = document.createElement('div');
+            list.className = 'veyra-formula-autocomplete-list';
+
+            autocompleteCtx.items.forEach((fn, idx) => {
+              const item = document.createElement('button');
+              item.type = 'button';
+              item.className =
+                idx === activeIdx
+                  ? 'veyra-formula-autocomplete-item is-active'
+                  : 'veyra-formula-autocomplete-item';
+
+              const left = document.createElement('div');
+              left.className = 'veyra-formula-autocomplete-left';
+
+              const nameEl = document.createElement('span');
+              nameEl.className = 'veyra-formula-autocomplete-name';
+              nameEl.textContent = fn.name;
+
+              const descEl = document.createElement('span');
+              descEl.className = 'veyra-formula-autocomplete-desc';
+              descEl.textContent = fn.description;
+
+              left.appendChild(nameEl);
+              left.appendChild(descEl);
+
+              const syntaxEl = document.createElement('code');
+              syntaxEl.className = 'veyra-formula-autocomplete-syntax';
+              syntaxEl.textContent = fn.syntax;
+
+              item.appendChild(left);
+              item.appendChild(syntaxEl);
+
+              item.addEventListener('mousedown', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const latestState = tableFormulaPluginKey.getState(view.state);
+                if (latestState?.editing) {
+                  insertAutocompleteFunctionInView(
+                    view,
+                    latestState.editing,
+                    fn.name,
+                    autocompleteCtx
+                  );
+                }
+              });
+
+              list.appendChild(item);
+              if (idx === activeIdx) {
+                requestAnimationFrame(() => item.scrollIntoView({ block: 'nearest' }));
+              }
+            });
+
+            popupEl.appendChild(list);
+          }
+        }
+
+        requestAnimationFrame(() => {
+          const latestEditing = tableFormulaPluginKey.getState(view.state)?.editing;
+          if (latestEditing) positionPopup(latestEditing);
+        });
+      };
+
+      const onReposition = () => {
+        const latestEditing = tableFormulaPluginKey.getState(editorView.state)?.editing;
+        if (latestEditing && popupEl) {
+          positionPopup(latestEditing);
+        }
+      };
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('scroll', onReposition, true);
+        window.addEventListener('resize', onReposition);
+      }
+
+      syncPopup(editorView);
+
+      return {
+        update(view) {
+          syncPopup(view);
+        },
+        destroy() {
+          if (typeof window !== 'undefined') {
+            window.removeEventListener('scroll', onReposition, true);
+            window.removeEventListener('resize', onReposition);
+          }
+          removePopup();
+        },
+      };
     },
   });
 }

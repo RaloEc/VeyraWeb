@@ -772,7 +772,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
         title={noteTitle ? `Panel lateral de: ${noteTitle}` : 'Panel lateral'}
       >
         {/* Segmented Control / Tabs: Solo Hojas y Esquema con ancho óptimo */}
-        <div className="flex items-center bg-veyra-elevated/70 p-0.5 rounded-lg border border-veyra-border/60">
+        <div className="flex items-center min-w-0 bg-veyra-elevated/70 p-0.5 rounded-lg border border-veyra-border/60">
           {/* Tab 1: Hojas */}
           <button
             type="button"
@@ -781,7 +781,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
               setShowStatsDrawer(false);
             }}
             className={cn(
-              'flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+              'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer shrink-0',
               activeTab === 'pages'
                 ? 'bg-veyra-card text-accent font-semibold shadow-2xs border border-veyra-border/40'
                 : 'text-veyra-subtle hover:text-veyra-text hover:bg-white/5'
@@ -810,7 +810,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
               setShowStatsDrawer(false);
             }}
             className={cn(
-              'flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+              'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer shrink-0',
               activeTab === 'outline'
                 ? 'bg-veyra-card text-accent font-semibold shadow-2xs border border-veyra-border/40'
                 : 'text-veyra-subtle hover:text-veyra-text hover:bg-white/5'
@@ -855,7 +855,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Barra de herramientas: Búsqueda + Toggle de vista (Visual / Compacta) */}
           <div className="px-3 py-1.5 border-b border-veyra-border shrink-0 bg-veyra-canvas flex items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-3 h-3 text-veyra-subtle absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -1583,9 +1583,9 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
           </div>
 
           {/* Pie del tab Hojas: Contador, botón rápido + y reordenamiento con flechas */}
-          <div className="p-2 border-t border-veyra-border shrink-0 bg-veyra-card flex items-center justify-between text-[11px] text-veyra-muted">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-veyra-subtle font-mono">
+          <div className="p-2 border-t border-veyra-border shrink-0 bg-veyra-card flex items-center justify-between gap-2 text-[11px] text-veyra-muted">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[10px] text-veyra-subtle font-mono truncate">
                 {pagesMeta.length} {pagesMeta.length === 1 ? 'hoja total' : 'hojas en total'}
               </span>
               {!isA4Mode && (

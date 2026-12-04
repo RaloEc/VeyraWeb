@@ -10,6 +10,7 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  AlignJustify,
   ChevronDown,
   ArrowUp,
   ArrowDown,
@@ -74,10 +75,19 @@ const BORDER_COLORS = [
 ];
 
 const EXTRA_FORMULAS = [
+  { id: 'product', label: 'PRODUCTO', syntax: '=PRODUCTO(A1:A5)', desc: 'Multiplica valores', snippet: '=PRODUCTO(' },
   { id: 'min', label: 'MIN', syntax: '=MIN(A1:A5)', desc: 'Valor mínimo', snippet: '=MIN(' },
   { id: 'max', label: 'MAX', syntax: '=MAX(A1:A5)', desc: 'Valor máximo', snippet: '=MAX(' },
   { id: 'count', label: 'CONTAR', syntax: '=CONTAR(A1:A5)', desc: 'Cuenta celdas numéricas', snippet: '=CONTAR(' },
+  { id: 'counta', label: 'CONTARA', syntax: '=CONTARA(A1:A5)', desc: 'Cuenta celdas no vacías', snippet: '=CONTARA(' },
+  { id: 'sumif', label: 'SUMAR.SI', syntax: '=SUMAR.SI(A1:A5, ">0")', desc: 'Suma con condición', snippet: '=SUMAR.SI(' },
+  { id: 'countif', label: 'CONTAR.SI', syntax: '=CONTAR.SI(A1:A5, ">0")', desc: 'Cuenta con condición', snippet: '=CONTAR.SI(' },
   { id: 'if', label: 'SI', syntax: '=SI(A1>0, "OK", "No")', desc: 'Condición lógica', snippet: '=SI(' },
+  { id: 'and', label: 'Y', syntax: '=Y(A1>0, B1>0)', desc: 'Verdadero si todo se cumple', snippet: '=Y(' },
+  { id: 'or', label: 'O', syntax: '=O(A1>0, B1>0)', desc: 'Verdadero si algo se cumple', snippet: '=O(' },
+  { id: 'not', label: 'NO', syntax: '=NO(A1>0)', desc: 'Invierte condición lógica', snippet: '=NO(' },
+  { id: 'abs', label: 'ABS', syntax: '=ABS(A1)', desc: 'Valor absoluto', snippet: '=ABS(' },
+  { id: 'round', label: 'REDONDEAR', syntax: '=REDONDEAR(A1, 2)', desc: 'Redondea a N decimales', snippet: '=REDONDEAR(' },
   { id: 'custom', label: 'Escribir fórmula (=)', syntax: '=A1+B1', desc: 'Expresión libre con clics', snippet: '=' },
 ];
 
@@ -545,27 +555,59 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 px-1">
-              <span className="text-[10px] text-veyra-muted font-medium">Alinear tabla:</span>
-              <div className="inline-flex items-center gap-0.5 bg-black/5 dark:bg-white/5 rounded-md p-0.5">
-                {iconBtn(
-                  currentTableAttrs.tableAlign === 'left',
-                  () => setTableAttr('tableAlign', 'left'),
-                  <AlignLeft className="w-3 h-3" />,
-                  'Alinear tabla a la izquierda'
-                )}
-                {iconBtn(
-                  currentTableAttrs.tableAlign === 'center',
-                  () => setTableAttr('tableAlign', 'center'),
-                  <AlignCenter className="w-3 h-3" />,
-                  'Centrar tabla en la hoja'
-                )}
-                {iconBtn(
-                  currentTableAttrs.tableAlign === 'right',
-                  () => setTableAttr('tableAlign', 'right'),
-                  <AlignRight className="w-3 h-3" />,
-                  'Alinear tabla a la derecha'
-                )}
+            <div className="flex items-center gap-2 px-1">
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] text-veyra-muted font-medium">Tabla:</span>
+                <div className="inline-flex items-center gap-0.5 bg-black/5 dark:bg-white/5 rounded-md p-0.5">
+                  {iconBtn(
+                    currentTableAttrs.tableAlign === 'left',
+                    () => setTableAttr('tableAlign', 'left'),
+                    <AlignLeft className="w-3 h-3" />,
+                    'Alinear tabla a la izquierda'
+                  )}
+                  {iconBtn(
+                    currentTableAttrs.tableAlign === 'center',
+                    () => setTableAttr('tableAlign', 'center'),
+                    <AlignCenter className="w-3 h-3" />,
+                    'Centrar tabla en la hoja'
+                  )}
+                  {iconBtn(
+                    currentTableAttrs.tableAlign === 'right',
+                    () => setTableAttr('tableAlign', 'right'),
+                    <AlignRight className="w-3 h-3" />,
+                    'Alinear tabla a la derecha'
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] text-veyra-muted font-medium">Texto:</span>
+                <div className="inline-flex items-center gap-0.5 bg-black/5 dark:bg-white/5 rounded-md p-0.5">
+                  {iconBtn(
+                    editor.isActive({ textAlign: 'left' }),
+                    () => editor.chain().focus().setTextAlign('left').run(),
+                    <AlignLeft className="w-3 h-3" />,
+                    'Alinear texto de celda a la izquierda'
+                  )}
+                  {iconBtn(
+                    editor.isActive({ textAlign: 'center' }),
+                    () => editor.chain().focus().setTextAlign('center').run(),
+                    <AlignCenter className="w-3 h-3" />,
+                    'Centrar texto de celda'
+                  )}
+                  {iconBtn(
+                    editor.isActive({ textAlign: 'right' }),
+                    () => editor.chain().focus().setTextAlign('right').run(),
+                    <AlignRight className="w-3 h-3" />,
+                    'Alinear texto de celda a la derecha'
+                  )}
+                  {iconBtn(
+                    editor.isActive({ textAlign: 'justify' }),
+                    () => editor.chain().focus().setTextAlign('justify').run(),
+                    <AlignJustify className="w-3 h-3" />,
+                    'Justificar texto de celda'
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -835,7 +877,7 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
               <div className="px-1 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider">
                 Estilo de tabla
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 max-h-[260px] overflow-y-auto pr-0.5">
                 {TABLE_PRESETS.map((preset) => {
                   const isActive = currentTableAttrs.tableStyle === preset.id;
                   return (
@@ -913,7 +955,7 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
             <div className="px-2 pt-0.5 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider">
               Más funciones
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 max-h-[260px] overflow-y-auto pr-0.5">
               {EXTRA_FORMULAS.map((preset) => (
                 <button
                   key={preset.id}

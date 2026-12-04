@@ -3995,7 +3995,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         <div
           className={cn(
             'absolute inset-y-0 right-0 z-30 md:relative md:z-auto h-full border-l border-veyra-border bg-veyra-card flex flex-col shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-2xl md:shadow-none',
-            isPagesSidebarOpen ? 'w-80 max-w-[85vw] opacity-100' : 'w-0 opacity-0 pointer-events-none border-l-0',
+            isPagesSidebarOpen ? 'w-[320px] max-w-[85vw] opacity-100' : 'w-0 opacity-0 pointer-events-none border-l-0',
             animPhase === 'closing'
               ? 'veyra-note-pages-closing'
               : entryMode === 'open' && isPagesSidebarOpen
@@ -4006,9 +4006,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
           )}
         >
           <div
-            style={{ width: '320px' }}
             className={cn(
-              'h-full max-w-[85vw] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              'w-[320px] max-w-full h-full flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
               isPagesSidebarOpen ? 'translate-x-0' : 'translate-x-full'
             )}
           >

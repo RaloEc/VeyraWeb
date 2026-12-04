@@ -19,6 +19,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { toast } from '../../lib/toast';
+import { compressImage } from '../../lib/image-pipeline';
 import {
   parseQuickAddWithAI,
   fileToBase64Attachment,
@@ -311,7 +312,15 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
 
   const attachImageFile = async (file: File) => {
     try {
-      const attachment = await fileToBase64Attachment(file);
+      let processedBlob: Blob = file;
+      if (file.type.startsWith('image/')) {
+        try {
+          processedBlob = await compressImage(file);
+        } catch (compressErr) {
+          console.warn('[QuickAdd] Falló la compresión de imagen, usando original:', compressErr);
+        }
+      }
+      const attachment = await fileToBase64Attachment(processedBlob);
       const displayName = file.name && file.name !== 'image.png'
         ? file.name
         : `Imagen pegada (${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}).png`;

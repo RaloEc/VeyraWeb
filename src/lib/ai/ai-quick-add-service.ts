@@ -235,11 +235,12 @@ export async function parseQuickAddWithAI(params: {
   });
 
   const maxAttempts = 2;
+  const timeoutMs = hasAttachments ? 65000 : 45000;
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 35000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(`${supabaseUrl}/functions/v1/ai`, {
@@ -307,7 +308,12 @@ export async function parseQuickAddWithAI(params: {
     } catch (err: any) {
       clearTimeout(timeoutId);
       if (err?.name === 'AbortError') {
-        throw new Error('Tiempo de espera agotado al conectar con Kuraly IA.');
+        lastError = new Error('Tiempo de espera agotado al conectar con Kuraly IA.');
+        if (attempt < maxAttempts) {
+          console.warn('[QuickAdd AI] Timeout en intento', attempt, '- reintentando...');
+          continue;
+        }
+        throw lastError;
       }
       lastError = err instanceof Error ? err : new Error(String(err));
       if (attempt >= maxAttempts) {
@@ -319,7 +325,7 @@ export async function parseQuickAddWithAI(params: {
   throw lastError || new Error('No se pudo procesar con Kuraly IA.');
 }
 
-export function fileToBase64Attachment(file: File): Promise<QuickAddAttachment> {
+export function fileToBase64Attachment(file: Blob): Promise<QuickAddAttachment> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
