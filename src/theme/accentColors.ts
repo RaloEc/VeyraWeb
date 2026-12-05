@@ -8,6 +8,10 @@ export interface AccentPalette {
 
 export const DEFAULT_ACCENT_THEME: AccentTheme = 'teal';
 
+export function isValidAccentTheme(value: unknown): value is AccentTheme {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ACCENT_PALETTES, value);
+}
+
 export const ACCENT_PALETTES: Record<AccentTheme, { light: AccentPalette; dark: AccentPalette }> = {
   teal: {
     light: { primary: '#0D9488', primaryMuted: '#5EEAD4', primaryBg: 'rgba(13, 148, 136, 0.08)' },

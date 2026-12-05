@@ -1,7 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { supabase } from '../lib/supabase';
-import { ACCENT_PALETTES, type AccentTheme, type AccentPalette } from './accentColors';
+import { toast } from '../lib/toast';
+import {
+  ACCENT_PALETTES,
+  DEFAULT_ACCENT_THEME,
+  isValidAccentTheme,
+  type AccentTheme,
+  type AccentPalette,
+} from './accentColors';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type NotePaperMode = 'auto' | 'light' | 'dark';
@@ -11,7 +18,7 @@ export interface ThemeContextType {
   mode: ThemeMode;
   setMode: (mode: ThemeMode, options?: { animate?: boolean }) => void;
   accentTheme: AccentTheme;
-  setAccentTheme: (theme: AccentTheme) => Promise<void>;
+  setAccentTheme: (theme: AccentTheme, options?: { persist?: boolean }) => Promise<void>;
   isDark: boolean;
   amoledEnabled: boolean;
   setAmoledEnabled: (enabled: boolean) => void;
@@ -40,6 +47,33 @@ function readMigratedStorage(newKey: string, legacyKey: string): string | null {
     } catch { /* noop */ }
   }
   return legacy;
+}
+
+const ACCENT_STORAGE_KEY = 'kuraly_web_accent_theme';
+const LEGACY_ACCENT_STORAGE_KEY = 'veyra_web_accent_theme';
+
+function readInitialAccentTheme(): AccentTheme {
+  if (typeof window === 'undefined') return DEFAULT_ACCENT_THEME;
+  const stored = readMigratedStorage(ACCENT_STORAGE_KEY, LEGACY_ACCENT_STORAGE_KEY);
+  if (isValidAccentTheme(stored)) return stored;
+
+  // Fallback desde la caché unificada de ajustes si aún no existía la clave dedicada
+  try {
+    const cachedSettings =
+      localStorage.getItem('kuraly_user_settings_cache_v1') ||
+      localStorage.getItem('veyra_user_settings_cache_v1');
+    if (cachedSettings) {
+      const parsed = JSON.parse(cachedSettings);
+      if (isValidAccentTheme(parsed?.accentTheme)) {
+        localStorage.setItem(ACCENT_STORAGE_KEY, parsed.accentTheme);
+        return parsed.accentTheme;
+      }
+    }
+  } catch {
+    /* noop */
+  }
+
+  return DEFAULT_ACCENT_THEME;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -205,9 +239,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // 2. Color de acento: Sincronizado en tiempo real con el móvil
-  const [accentTheme, setAccentThemeState] = useState<AccentTheme>('teal');
-  const [userId, setUserId] = useState<string | null>(null);
+  // 2. Color de acento: Persistido en localStorage y sincronizado en tiempo real con la nube y el móvil
+  const [accentTheme, setAccentThemeState] = useState<AccentTheme>(readInitialAccentTheme);
+  const activeChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const subscribedUserIdRef = useRef<string | null>(null);
+  const persistingAccentCountRef = useRef<number>(0);
+  const accentSaveSeqRef = useRef<number>(0);
+
+  const applyLocalAccentTheme = useCallback((nextAccent: AccentTheme) => {
+    setAccentThemeState(nextAccent);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(ACCENT_STORAGE_KEY, nextAccent);
+      } catch {
+        /* noop */
+      }
+    }
+  }, []);
 
   const setMode = useCallback(
     (newMode: ThemeMode, options?: { animate?: boolean }) => {
@@ -256,71 +304,134 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [accentTheme, amoledEnabled, applyThemeToDom, contrastLevel, reducedMotion, resolveIsDark]
   );
 
-  // Carga inicial y escucha de WebSockets en tiempo real
+  // Carga inicial, reacción a cambios de sesión y escucha de WebSockets en tiempo real
   useEffect(() => {
-    let activeChannel: any = null;
+    let isMounted = true;
 
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return;
-      setUserId(user.id);
-
-      // Acento inicial guardado en la cuenta
-      const cloudAccent = user.user_metadata?.settings?.accentTheme || user.user_metadata?.accentTheme;
-      if (cloudAccent && ACCENT_PALETTES[cloudAccent as AccentTheme]) {
-        setAccentThemeState(cloudAccent as AccentTheme);
+    const cleanupChannel = () => {
+      if (activeChannelRef.current) {
+        supabase.removeChannel(activeChannelRef.current).catch(() => {});
+        activeChannelRef.current = null;
+        subscribedUserIdRef.current = null;
       }
-      if (
-        typeof user.user_metadata?.settings?.amoledEnabled === 'boolean' &&
-        localStorage.getItem('kuraly_web_amoled_enabled') === null &&
-        localStorage.getItem('veyra_web_amoled_enabled') === null
-      ) {
-        setAmoledEnabledState(user.user_metadata.settings.amoledEnabled);
-        localStorage.setItem('kuraly_web_amoled_enabled', String(user.user_metadata.settings.amoledEnabled));
-      }
+    };
 
-      // Canal WebSocket compartido con el móvil (collab_sync_${userId})
-      activeChannel = supabase.channel(`collab_sync_${user.id}`, { config: { private: true } })
-        .on('broadcast', { event: 'THEME_CHANGED' }, ({ payload }) => {
-          if (payload?.accentTheme && ACCENT_PALETTES[payload.accentTheme as AccentTheme]) {
-            console.log('🎨 [Realtime Theme] Nuevo acento recibido desde el móvil:', payload.accentTheme);
-            setAccentThemeState(payload.accentTheme as AccentTheme);
+    const syncFromUser = async () => {
+      try {
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (!isMounted || error || !user) return;
+
+        // Acento guardado en la cuenta (no pisar si hay un guardado local en curso)
+        if (persistingAccentCountRef.current === 0) {
+          const cloudAccent = user.user_metadata?.settings?.accentTheme || user.user_metadata?.accentTheme;
+          if (isValidAccentTheme(cloudAccent)) {
+            applyLocalAccentTheme(cloudAccent);
           }
-        })
-        .subscribe();
+        }
+
+        if (
+          typeof user.user_metadata?.settings?.amoledEnabled === 'boolean' &&
+          localStorage.getItem('kuraly_web_amoled_enabled') === null &&
+          localStorage.getItem('veyra_web_amoled_enabled') === null
+        ) {
+          setAmoledEnabledState(user.user_metadata.settings.amoledEnabled);
+          localStorage.setItem('kuraly_web_amoled_enabled', String(user.user_metadata.settings.amoledEnabled));
+        }
+
+        // Mantener una única suscripción WebSocket por usuario en ThemeProvider
+        if (subscribedUserIdRef.current !== user.id) {
+          cleanupChannel();
+          subscribedUserIdRef.current = user.id;
+          activeChannelRef.current = supabase
+            .channel(`collab_sync_${user.id}`, { config: { private: true } })
+            .on('broadcast', { event: 'THEME_CHANGED' }, ({ payload }) => {
+              if (isValidAccentTheme(payload?.accentTheme)) {
+                applyLocalAccentTheme(payload.accentTheme);
+              }
+            })
+            .subscribe();
+        }
+      } catch (err) {
+        console.warn('[ThemeProvider] Error syncing theme from account:', err);
+      }
+    };
+
+    syncFromUser();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') {
+        syncFromUser();
+      } else if (event === 'USER_UPDATED' && persistingAccentCountRef.current === 0) {
+        syncFromUser();
+      } else if (event === 'SIGNED_OUT') {
+        cleanupChannel();
+      }
     });
 
     return () => {
-      if (activeChannel) {
-        supabase.removeChannel(activeChannel).catch(() => {});
-      }
+      isMounted = false;
+      authListener?.subscription?.unsubscribe();
+      cleanupChannel();
     };
-  }, []);
+  }, [applyLocalAccentTheme]);
 
-  // Cambiar el color desde la Web (emite a la app móvil y guarda en Supabase)
-  const setAccentTheme = async (newAccent: AccentTheme) => {
-    setAccentThemeState(newAccent);
-    if (!userId) return;
+  // Cambiar el color desde la Web (actualiza localStorage, emite a la app móvil y guarda en Supabase)
+  const setAccentTheme = useCallback(
+    async (newAccent: AccentTheme, options?: { persist?: boolean }) => {
+      if (!isValidAccentTheme(newAccent)) return;
 
-    // 1. Emitir por WebSocket para actualización instantánea en el móvil (100–250ms)
-    supabase.channel(`collab_sync_${userId}`, { config: { private: true } }).send({
-      type: 'broadcast',
-      event: 'THEME_CHANGED',
-      payload: { accentTheme: newAccent },
-    }).catch(() => {});
+      applyLocalAccentTheme(newAccent);
 
-    // 2. Persistir en la cuenta en la nube
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await supabase.auth.updateUser({
-        data: {
-          settings: {
-            ...(user.user_metadata?.settings || {}),
-            accentTheme: newAccent,
+      if (options?.persist === false) {
+        return;
+      }
+
+      const seq = ++accentSaveSeqRef.current;
+      persistingAccentCountRef.current += 1;
+
+      try {
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        if (userError || !user) return;
+
+        // 1. Emitir por WebSocket para actualización instantánea en el móvil
+        const targetChannel =
+          activeChannelRef.current && subscribedUserIdRef.current === user.id
+            ? activeChannelRef.current
+            : supabase.channel(`collab_sync_${user.id}`, { config: { private: true } });
+
+        targetChannel
+          .send({
+            type: 'broadcast',
+            event: 'THEME_CHANGED',
+            payload: { accentTheme: newAccent },
+          })
+          .catch(() => {});
+
+        // Si el usuario ya eligió otro color más reciente, evitar pisar la nube con una selección vieja
+        if (seq !== accentSaveSeqRef.current) return;
+
+        // 2. Persistir en la cuenta en la nube
+        const { error: updateError } = await supabase.auth.updateUser({
+          data: {
+            settings: {
+              ...(user.user_metadata?.settings || {}),
+              accentTheme: newAccent,
+            },
           },
-        },
-      });
-    }
-  };
+        });
+
+        if (updateError) {
+          throw updateError;
+        }
+      } catch (err) {
+        console.error('[ThemeProvider] Error persisting accentTheme:', err);
+        toast.error('No se pudo guardar el color de acento en la nube');
+      } finally {
+        persistingAccentCountRef.current = Math.max(0, persistingAccentCountRef.current - 1);
+      }
+    },
+    [applyLocalAccentTheme]
+  );
 
   // Resolver si la vista es oscura según modo o preferencias del sistema
   const isDark = mode === 'system'

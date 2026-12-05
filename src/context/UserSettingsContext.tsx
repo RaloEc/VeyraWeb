@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useTheme, type ReducedMotionMode } from '../theme/ThemeProvider';
-import type { AccentTheme } from '../theme/accentColors';
+import { isValidAccentTheme, type AccentTheme } from '../theme/accentColors';
 import { DeviceService } from '../lib/deviceService';
 import { PushService } from '../lib/pushService';
 import { clearAllWebLocalData } from '../lib/clearLocalData';
@@ -165,7 +165,11 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const isSavingRef = useRef<boolean>(false);
+  const savingCountRef = useRef<number>(0);
+  const activeChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const subscribedUserIdRef = useRef<string | null>(null);
+  const settingsRef = useRef<GlobalUserSettings>(settings);
+  settingsRef.current = settings;
 
   // Guardar en localStorage cada vez que cambien
   useEffect(() => {
@@ -261,14 +265,22 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   // 2. Cargar ajustes desde Supabase al autenticarse y suscribirse a Realtime
   useEffect(() => {
-    let activeChannel: ReturnType<typeof supabase.channel> | null = null;
+    let isMounted = true;
+
+    const cleanupChannel = () => {
+      if (activeChannelRef.current) {
+        supabase.removeChannel(activeChannelRef.current).catch(() => {});
+        activeChannelRef.current = null;
+        subscribedUserIdRef.current = null;
+      }
+    };
 
     const initSettings = async () => {
       try {
         const { data: userData, error: userError } = await supabase.auth.getUser();
         const user = userData?.user;
-        if (userError || !user) {
-          setIsLoading(false);
+        if (!isMounted || userError || !user) {
+          if (isMounted) setIsLoading(false);
           return;
         }
 
@@ -277,6 +289,8 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // A) Leer metadata de auth (donde syncService y useStore de la app móvil guardan)
         const remoteSettings = user.user_metadata?.settings || {};
         const profileName = user.user_metadata?.full_name || user.user_metadata?.name || '';
+        const rawCloudAccent = remoteSettings.accentTheme ?? user.user_metadata?.accentTheme;
+        const cloudAccent = isValidAccentTheme(rawCloudAccent) ? rawCloudAccent : null;
 
         // B) Leer tabla profiles para default_control_level (con fallback seguro)
         let profileRow: { default_control_level?: string | null } | null = null;
@@ -289,6 +303,12 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
           profileRow = data;
         } catch {
           // Ignorar fallas de red silenciosamente
+        }
+
+        if (!isMounted) return;
+
+        if (cloudAccent && savingCountRef.current === 0) {
+          setAccentTheme(cloudAccent, { persist: false });
         }
 
         setSettings((prev) => {
@@ -306,7 +326,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
             defaultControlLevel: normalizeControlLevel(
               profileRow?.default_control_level || remoteSettings.defaultControlLevel || prev.defaultControlLevel
             ),
-            accentTheme: remoteSettings.accentTheme || DEFAULT_USER_SETTINGS.accentTheme,
+            accentTheme: cloudAccent || prev.accentTheme || DEFAULT_USER_SETTINGS.accentTheme,
             // themeMode es independiente por dispositivo (Web vs Móvil)
             themeMode: prev.themeMode,
             amoledEnabled: Boolean(resolvedAmoled),
@@ -315,54 +335,67 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
           return merged;
         });
 
-        // C) Suscripción Realtime por WebSocket (canal `collab_sync_${user.id}`) para sincronización instantánea con el móvil
-        activeChannel = supabase.channel(`collab_sync_${user.id}`, { config: { private: true } })
-          .on('broadcast', { event: 'THEME_CHANGED' }, ({ payload }) => {
-            if (payload?.accentTheme) {
-              setSettings((s) => ({ ...s, accentTheme: payload.accentTheme }));
-            }
-          })
-          .on('broadcast', { event: 'SETTINGS_CHANGED' }, ({ payload }) => {
-            if (payload?.settings) {
-              const { theme: _ignoredMobileTheme, ...otherRemoteSettings } = payload.settings;
-              setSettings((s) => ({
-                ...s,
-                ...otherRemoteSettings,
-                ...(payload.settings.notePaperMode === 'light' ||
-                payload.settings.notePaperMode === 'dark' ||
-                payload.settings.notePaperMode === 'auto'
-                  ? { notePaperMode: payload.settings.notePaperMode }
-                  : {}),
-                ...(payload.settings.defaultControlLevel
-                  ? { defaultControlLevel: normalizeControlLevel(payload.settings.defaultControlLevel) }
-                  : {}),
-              }));
-            }
-          })
-          .on('broadcast', { event: 'FORCE_SIGNOUT_DEVICE' }, async ({ payload }) => {
-            try {
-              const myDeviceId = DeviceService.getOrCreateDeviceId();
-              const myEndpoint = (await PushService.getExistingSubscription())?.endpoint;
-              const isTarget =
-                payload?.targetDeviceId === '*' ||
-                (payload?.targetDeviceId && payload.targetDeviceId === myDeviceId) ||
-                (payload?.targetEndpoint && myEndpoint && payload.targetEndpoint === myEndpoint);
-              if (isTarget) {
-                await clearAllWebLocalData();
-                await supabase.auth.signOut();
-                if (typeof window !== 'undefined') {
-                  window.location.href = '/';
-                }
+        // C) Suscripción Realtime única por usuario (canal `collab_sync_${user.id}`) para sincronización instantánea con el móvil
+        if (subscribedUserIdRef.current !== user.id) {
+          cleanupChannel();
+          subscribedUserIdRef.current = user.id;
+          activeChannelRef.current = supabase
+            .channel(`collab_sync_${user.id}`, { config: { private: true } })
+            .on('broadcast', { event: 'THEME_CHANGED' }, ({ payload }) => {
+              if (isValidAccentTheme(payload?.accentTheme)) {
+                setAccentTheme(payload.accentTheme, { persist: false });
+                setSettings((s) => (s.accentTheme === payload.accentTheme ? s : { ...s, accentTheme: payload.accentTheme }));
               }
-            } catch (err) {
-              console.warn('[UserSettings] Error handling FORCE_SIGNOUT_DEVICE:', err);
-            }
-          })
-          .subscribe();
+            })
+            .on('broadcast', { event: 'SETTINGS_CHANGED' }, ({ payload }) => {
+              if (payload?.settings) {
+                const { theme: _ignoredMobileTheme, ...otherRemoteSettings } = payload.settings;
+                const incomingAccent = isValidAccentTheme(payload.settings.accentTheme)
+                  ? payload.settings.accentTheme
+                  : null;
+                if (incomingAccent) {
+                  setAccentTheme(incomingAccent, { persist: false });
+                }
+                setSettings((s) => ({
+                  ...s,
+                  ...otherRemoteSettings,
+                  ...(incomingAccent ? { accentTheme: incomingAccent } : { accentTheme: s.accentTheme }),
+                  ...(payload.settings.notePaperMode === 'light' ||
+                  payload.settings.notePaperMode === 'dark' ||
+                  payload.settings.notePaperMode === 'auto'
+                    ? { notePaperMode: payload.settings.notePaperMode }
+                    : {}),
+                  ...(payload.settings.defaultControlLevel
+                    ? { defaultControlLevel: normalizeControlLevel(payload.settings.defaultControlLevel) }
+                    : {}),
+                }));
+              }
+            })
+            .on('broadcast', { event: 'FORCE_SIGNOUT_DEVICE' }, async ({ payload }) => {
+              try {
+                const myDeviceId = DeviceService.getOrCreateDeviceId();
+                const myEndpoint = (await PushService.getExistingSubscription())?.endpoint;
+                const isTarget =
+                  payload?.targetDeviceId === '*' ||
+                  (payload?.targetDeviceId && payload.targetDeviceId === myDeviceId) ||
+                  (payload?.targetEndpoint && myEndpoint && payload.targetEndpoint === myEndpoint);
+                if (isTarget) {
+                  await clearAllWebLocalData();
+                  await supabase.auth.signOut();
+                  if (typeof window !== 'undefined') {
+                    window.location.href = '/';
+                  }
+                }
+              } catch (err) {
+                console.warn('[UserSettings] Error handling FORCE_SIGNOUT_DEVICE:', err);
+              }
+            })
+            .subscribe();
+        }
       } catch (err) {
         console.warn('[UserSettings] Error loading remote settings:', err);
       } finally {
-        setIsLoading(false);
+        if (isMounted) setIsLoading(false);
       }
     };
 
@@ -371,24 +404,24 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN') {
         initSettings();
-      } else if (event === 'USER_UPDATED' && !isSavingRef.current) {
+      } else if (event === 'USER_UPDATED' && savingCountRef.current === 0) {
         initSettings();
       } else if (event === 'SIGNED_OUT') {
         setCurrentUserId(null);
+        cleanupChannel();
       }
     });
 
     return () => {
+      isMounted = false;
       authListener?.subscription?.unsubscribe();
-      if (activeChannel) {
-        supabase.removeChannel(activeChannel).catch(() => { });
-      }
+      cleanupChannel();
     };
-  }, []);
+  }, [setAccentTheme]);
 
   // 3. Persistir ajustes combinando Supabase Auth metadata + Postgres Profiles + Realtime Broadcast
   const saveSettingsToCloud = useCallback(async (newSettings: GlobalUserSettings) => {
-    isSavingRef.current = true;
+    savingCountRef.current += 1;
     setIsSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -428,13 +461,16 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       };
 
       // 1. Guardar en user_metadata (rápido, sin migración de esquema)
-      await supabase.auth.updateUser({
+      const { error: authUpdateError } = await supabase.auth.updateUser({
         data: {
           full_name: newSettings.userName || undefined,
           name: newSettings.userName || undefined,
           settings: settingsPayload,
         },
       });
+      if (authUpdateError) {
+        throw authUpdateError;
+      }
 
       // 2. Reflejar en la tabla profiles usando UPDATE por id (evita 403 en INSERT/upsert)
       await supabase
@@ -445,9 +481,13 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         })
         .eq('id', user.id);
 
-      // 3. Broadcast instantáneo por WebSocket hacia la App Móvil
-      supabase
-        .channel(`collab_sync_${resolvedUserId}`, { config: { private: true } })
+      // 3. Broadcast instantáneo por WebSocket hacia la App Móvil reutilizando el canal suscrito
+      const targetChannel =
+        activeChannelRef.current && subscribedUserIdRef.current === resolvedUserId
+          ? activeChannelRef.current
+          : supabase.channel(`collab_sync_${resolvedUserId}`, { config: { private: true } });
+
+      targetChannel
         .send({
           type: 'broadcast',
           event: 'SETTINGS_CHANGED',
@@ -455,10 +495,9 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         })
         .catch(() => { });
 
-      // Si cambió el color de acento, emitir también el evento THEME_CHANGED que escucha nativamente la app móvil
+      // Si hay color de acento, emitir también el evento THEME_CHANGED que escucha nativamente la app móvil
       if (newSettings.accentTheme) {
-        supabase
-          .channel(`collab_sync_${resolvedUserId}`, { config: { private: true } })
+        targetChannel
           .send({
             type: 'broadcast',
             event: 'THEME_CHANGED',
@@ -470,20 +509,23 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       console.error('[UserSettings] Error saving settings to cloud:', err);
       toast.error('No se pudieron guardar algunos ajustes en la nube');
     } finally {
-      isSavingRef.current = false;
-      setIsSaving(false);
+      savingCountRef.current = Math.max(0, savingCountRef.current - 1);
+      if (savingCountRef.current === 0) {
+        setIsSaving(false);
+      }
     }
   }, [currentUserId]);
 
   const updateSetting = useCallback(
     async <K extends keyof GlobalUserSettings>(key: K, value: GlobalUserSettings[K]) => {
-      // Optimistic update
-      const next = { ...settings, [key]: value };
+      // Optimistic update usando el último estado real
+      const next = { ...settingsRef.current, [key]: value };
+      settingsRef.current = next;
       setSettings(next);
 
-      // Sincronizar estados visuales inmediatos
+      // Sincronizar estados visuales inmediatos (sin duplicar updateUser para accentTheme)
       if (key === 'accentTheme') {
-        setAccentTheme(value as AccentTheme);
+        setAccentTheme(value as AccentTheme, { persist: false });
       } else if (key === 'themeMode') {
         setMode(value as 'dark' | 'light' | 'system', { animate: true });
         // El tema claro/oscuro es local a la Web y no se sincroniza con Android
@@ -500,16 +542,17 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       await saveSettingsToCloud(next);
     },
-    [settings, saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]
+    [saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]
   );
 
   const updateSettings = useCallback(
     async (partial: Partial<GlobalUserSettings>) => {
-      const next = { ...settings, ...partial };
+      const next = { ...settingsRef.current, ...partial };
+      settingsRef.current = next;
       setSettings(next);
 
       if (partial.accentTheme) {
-        setAccentTheme(partial.accentTheme);
+        setAccentTheme(partial.accentTheme, { persist: false });
       }
       if (partial.themeMode) {
         setMode(partial.themeMode);
@@ -532,12 +575,13 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         await saveSettingsToCloud(next);
       }
     },
-    [settings, saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]
+    [saveSettingsToCloud, setAccentTheme, setMode, setAmoledEnabled, setNotePaperMode, setContrastLevel, setReducedMotion]
   );
 
   const resetToDefaults = useCallback(async () => {
+    settingsRef.current = DEFAULT_USER_SETTINGS;
     setSettings(DEFAULT_USER_SETTINGS);
-    setAccentTheme(DEFAULT_USER_SETTINGS.accentTheme);
+    setAccentTheme(DEFAULT_USER_SETTINGS.accentTheme, { persist: false });
     setMode(DEFAULT_USER_SETTINGS.themeMode === 'system' ? 'dark' : DEFAULT_USER_SETTINGS.themeMode);
     setAmoledEnabled(DEFAULT_USER_SETTINGS.amoledEnabled);
     setNotePaperMode(DEFAULT_USER_SETTINGS.notePaperMode);
