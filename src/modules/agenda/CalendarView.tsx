@@ -52,6 +52,79 @@ const MONTH_NAMES = [
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
 
+const WEEK_HOUR_HEIGHT = 48;
+
+interface PositionedWeekItem {
+  item: CalendarOccurrenceItem;
+  topPx: number;
+  heightPx: number;
+  col: number;
+  totalCols: number;
+}
+
+function layoutWeekDayItems(
+  items: CalendarOccurrenceItem[],
+  dayStartMs: number
+): PositionedWeekItem[] {
+  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
+  const normalized = items
+    .map((item) => {
+      const clampedStart = Math.max(item.startMs, dayStartMs);
+      const rawEnd = item.endMs > item.startMs ? item.endMs : item.startMs + 30 * 60 * 1000;
+      const clampedEnd = Math.min(Math.max(rawEnd, clampedStart + 15 * 60 * 1000), dayEndMs);
+      const startMin = (clampedStart - dayStartMs) / 60_000;
+      const endMin = Math.max(startMin + 15, (clampedEnd - dayStartMs) / 60_000);
+      return {
+        item,
+        startMin,
+        endMin,
+        topPx: (startMin / 60) * WEEK_HOUR_HEIGHT,
+        heightPx: Math.max(20, ((endMin - startMin) / 60) * WEEK_HOUR_HEIGHT - 2),
+      };
+    })
+    .sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+
+  const result: PositionedWeekItem[] = [];
+  let cluster: Array<(typeof normalized)[number] & { col: number }> = [];
+  let clusterEnd = -1;
+  let colEnds: number[] = [];
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const totalCols = Math.max(...cluster.map((c) => c.col)) + 1;
+    for (const c of cluster) {
+      result.push({
+        item: c.item,
+        topPx: c.topPx,
+        heightPx: c.heightPx,
+        col: c.col,
+        totalCols,
+      });
+    }
+    cluster = [];
+    clusterEnd = -1;
+    colEnds = [];
+  };
+
+  for (const entry of normalized) {
+    if (cluster.length > 0 && entry.startMin >= clusterEnd) {
+      flushCluster();
+    }
+    let col = colEnds.findIndex((end) => end <= entry.startMin);
+    if (col === -1) {
+      col = colEnds.length;
+      colEnds.push(entry.endMin);
+    } else {
+      colEnds[col] = entry.endMin;
+    }
+    cluster.push({ ...entry, col });
+    clusterEnd = Math.max(clusterEnd, entry.endMin);
+  }
+  flushCluster();
+
+  return result;
+}
+
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
 }
@@ -140,7 +213,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const reminders = remindersHook?.reminders || [];
   const todayYmd = toLocalYmd(now);
   const currentHour = now.getHours();
-  const currentMinutePct = (now.getMinutes() / 60) * 100;
 
   const weekdayHeaders = useMemo(() => {
     const sunFirst = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -558,6 +630,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       {/* WEEK VIEW */}
       {viewMode === 'week' && (() => {
         const isTodayInWeek = gridDays.some((d) => toLocalYmd(d) === todayYmd);
+        const nowTopPx = ((currentHour * 60 + now.getMinutes()) / 60) * WEEK_HOUR_HEIGHT;
+        const hasAllDayInWeek = gridDays.some((d) =>
+          (itemsByDate.get(toLocalYmd(d)) || []).some((it) => it.isAllDay)
+        );
         return (
           <div className="flex-1 flex flex-col overflow-x-auto overflow-y-hidden">
             <div className="min-w-[640px] flex-1 flex flex-col overflow-hidden">
@@ -595,86 +671,168 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 })}
               </div>
 
-              <div ref={weekScrollRef} className="flex-1 overflow-y-auto">
-                {hours.map((hour) => {
-                  const isCurrentHourRow = isTodayInWeek && hour === currentHour;
-                  return (
-                    <div
-                      key={hour}
-                      className="grid grid-cols-[60px_repeat(7,1fr)] border-b border-veyra-border/40 min-h-[48px]"
-                    >
-                      <div className="relative p-1.5 text-right text-[10px] text-veyra-subtle border-r border-veyra-border/50">
-                        <span className={cn(isCurrentHourRow && 'opacity-40')}>
-                          {formatHour(hour, settings.timeFormat24h)}
-                        </span>
-                        {isCurrentHourRow && (
-                          <span
-                            className="pointer-events-none absolute right-1 z-30 -translate-y-1/2 px-1 py-0.5 rounded bg-red-500 text-white text-[9px] font-bold leading-none shadow-sm"
-                            style={{ top: `${currentMinutePct}%` }}
-                          >
-                            {formatTimeMs(now.getTime(), settings.timeFormat24h)}
-                          </span>
+              {hasAllDayInWeek && (
+                <div className="grid grid-cols-[60px_repeat(7,1fr)] border-b border-veyra-border/70 bg-veyra-card/20 shrink-0">
+                  <div className="px-1.5 py-1 text-right text-[9px] text-veyra-subtle border-r border-veyra-border/50 flex items-center justify-end">
+                    Todo el día
+                  </div>
+                  {gridDays.map((day) => {
+                    const ymd = toLocalYmd(day);
+                    const isToday = ymd === todayYmd;
+                    const allDayItems = (itemsByDate.get(ymd) || []).filter((it) => it.isAllDay);
+                    return (
+                      <div
+                        key={`allday-${ymd}`}
+                        className={cn(
+                          'p-1 border-r last:border-r-0 border-veyra-border/40 space-y-0.5',
+                          isToday && 'bg-accent/[0.025]'
                         )}
+                      >
+                        {allDayItems.map((item) => (
+                          <button
+                            key={`${item.kind}-${item.id}-${item.startMs}`}
+                            type="button"
+                            onClick={() => {
+                              if (item.kind === 'event') onSelectEvent?.(item.id);
+                              else onSelectReminder?.(item.id);
+                            }}
+                            className={cn(
+                              'w-full text-left px-1.5 py-0.5 rounded text-[10px] font-medium truncate cursor-pointer',
+                              item.completed && 'line-through opacity-60'
+                            )}
+                            style={{
+                              backgroundColor: `${item.color}22`,
+                              color: item.color,
+                              borderLeft: `2px solid ${item.color}`,
+                            }}
+                          >
+                            {item.title}
+                          </button>
+                        ))}
                       </div>
-                      {gridDays.map((day) => {
-                        const ymd = toLocalYmd(day);
-                        const isToday = ymd === todayYmd;
-                        const slotItems = (itemsByDate.get(ymd) || []).filter((it) => {
-                          if (it.isAllDay) return hour === 0;
-                          return new Date(it.startMs).getHours() === hour;
-                        });
-                        return (
+                    );
+                  })}
+                </div>
+              )}
+
+              <div ref={weekScrollRef} className="flex-1 overflow-y-auto">
+                <div
+                  className="grid grid-cols-[60px_repeat(7,1fr)] relative"
+                  style={{ height: 24 * WEEK_HOUR_HEIGHT }}
+                >
+                  {/* Time axis */}
+                  <div className="relative border-r border-veyra-border/50 select-none">
+                    {hours.map((hour) => {
+                      const isCurrentHourRow = isTodayInWeek && hour === currentHour;
+                      return (
+                        <div
+                          key={hour}
+                          style={{ height: WEEK_HOUR_HEIGHT }}
+                          className="p-1.5 text-right text-[10px] text-veyra-subtle border-b border-veyra-border/40"
+                        >
+                          <span className={cn(isCurrentHourRow && 'opacity-40')}>
+                            {formatHour(hour, settings.timeFormat24h)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {isTodayInWeek && (
+                      <span
+                        className="pointer-events-none absolute right-1 z-30 -translate-y-1/2 px-1 py-0.5 rounded bg-red-500 text-white text-[9px] font-bold leading-none shadow-sm"
+                        style={{ top: nowTopPx }}
+                      >
+                        {formatTimeMs(now.getTime(), settings.timeFormat24h)}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Day columns */}
+                  {gridDays.map((day) => {
+                    const ymd = toLocalYmd(day);
+                    const isToday = ymd === todayYmd;
+                    const timedItems = (itemsByDate.get(ymd) || []).filter((it) => !it.isAllDay);
+                    const positionedItems = layoutWeekDayItems(timedItems, startOfDay(day).getTime());
+
+                    return (
+                      <div
+                        key={ymd}
+                        className={cn(
+                          'relative border-r last:border-r-0 border-veyra-border/40',
+                          isToday && 'bg-accent/[0.025]'
+                        )}
+                      >
+                        {/* Clickable hour background slots */}
+                        {hours.map((hour) => (
                           <div
                             key={`${ymd}-${hour}`}
+                            style={{ height: WEEK_HOUR_HEIGHT }}
                             onClick={(e) => openQuickCreateMenu(e, ymd, hour)}
-                            className={cn(
-                              'relative p-1 border-r last:border-r-0 border-veyra-border/40 hover:bg-veyra-elevated/30 cursor-pointer space-y-1',
-                              isToday && 'bg-accent/[0.025]'
-                            )}
+                            className="border-b border-veyra-border/40 hover:bg-veyra-elevated/30 cursor-pointer"
+                          />
+                        ))}
+
+                        {/* Current time indicator */}
+                        {isTodayInWeek && isToday && (
+                          <div
+                            className="pointer-events-none absolute left-0 right-0 z-20 flex items-center -translate-y-1/2"
+                            style={{ top: nowTopPx }}
                           >
-                            {isCurrentHourRow && isToday && (
-                              <div
-                                className="pointer-events-none absolute left-0 right-0 z-20 flex items-center -translate-y-1/2"
-                                style={{ top: `${currentMinutePct}%` }}
-                              >
-                                <span className="w-2.5 h-2.5 rounded-full bg-red-500 -ml-[5px] shadow-[0_0_8px_rgba(239,68,68,0.85)] shrink-0" />
-                                <span className="flex-1 h-[2px] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]" />
-                              </div>
-                            )}
-                            {isCurrentHourRow && !isToday && (
-                              <div
-                                className="pointer-events-none absolute left-0 right-0 z-10 h-px bg-red-500/20 -translate-y-1/2"
-                                style={{ top: `${currentMinutePct}%` }}
-                              />
-                            )}
-                            {slotItems.map((item) => (
-                              <button
-                                key={`${item.kind}-${item.id}-${item.startMs}`}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (item.kind === 'event') onSelectEvent?.(item.id);
-                                  else onSelectReminder?.(item.id);
-                                }}
-                                className={cn(
-                                  'w-full text-left px-1.5 py-0.5 rounded text-[10.5px] truncate cursor-pointer relative z-10',
-                                  item.completed && 'line-through opacity-60'
-                                )}
-                                style={{
-                                  backgroundColor: `${item.color}22`,
-                                  color: item.color,
-                                  borderLeft: `2px solid ${item.color}`,
-                                }}
-                              >
-                                {item.title}
-                              </button>
-                            ))}
+                            <span className="w-2.5 h-2.5 rounded-full bg-red-500 -ml-[5px] shadow-[0_0_8px_rgba(239,68,68,0.85)] shrink-0" />
+                            <span className="flex-1 h-[2px] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]" />
                           </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
+                        )}
+                        {isTodayInWeek && !isToday && (
+                          <div
+                            className="pointer-events-none absolute left-0 right-0 z-10 h-px bg-red-500/20 -translate-y-1/2"
+                            style={{ top: nowTopPx }}
+                          />
+                        )}
+
+                        {/* Duration-proportioned timed items */}
+                        {positionedItems.map(({ item, topPx, heightPx, col, totalCols }) => {
+                          const leftPct = (col / totalCols) * 100;
+                          const widthPct = (1 / totalCols) * 100;
+                          const showTimeRange = heightPx >= 36 && item.kind === 'event';
+                          return (
+                            <button
+                              key={`${item.kind}-${item.id}-${item.startMs}`}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (item.kind === 'event') onSelectEvent?.(item.id);
+                                else onSelectReminder?.(item.id);
+                              }}
+                              title={`${item.title} (${formatTimeMs(item.startMs, settings.timeFormat24h)} - ${formatTimeMs(item.endMs, settings.timeFormat24h)})`}
+                              className={cn(
+                                'absolute z-10 text-left px-1.5 py-1 rounded text-[10.5px] overflow-hidden cursor-pointer flex flex-col justify-start transition-opacity hover:opacity-90',
+                                item.completed && 'line-through opacity-60'
+                              )}
+                              style={{
+                                top: topPx + 1,
+                                height: heightPx,
+                                left: `calc(${leftPct}% + 2px)`,
+                                width: `calc(${widthPct}% - 4px)`,
+                                backgroundColor: `${item.color}26`,
+                                color: item.color,
+                                borderLeft: `3px solid ${item.color}`,
+                              }}
+                            >
+                              <span className="font-medium leading-tight truncate w-full">
+                                {item.title}
+                              </span>
+                              {showTimeRange && (
+                                <span className="text-[9.5px] opacity-80 leading-tight truncate w-full mt-0.5">
+                                  {formatTimeMs(item.startMs, settings.timeFormat24h)} –{' '}
+                                  {formatTimeMs(item.endMs, settings.timeFormat24h)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

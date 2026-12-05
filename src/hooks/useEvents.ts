@@ -16,6 +16,15 @@ export function useEvents(userId?: string) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [nowMinuteTick, setNowMinuteTick] = useState<number>(() => Math.floor(Date.now() / 60_000));
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const nextTick = Math.floor(Date.now() / 60_000);
+      setNowMinuteTick((prev) => (prev === nextTick ? prev : nextTick));
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // 1. Initial instant load from IndexedDB (0 ms offline start)
   useEffect(() => {
@@ -386,6 +395,7 @@ export function useEvents(userId?: string) {
 
   const todayEvents = useMemo(() => {
     const now = new Date();
+    const nowMs = now.getTime();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
     const todayStartMs = todayStart.getTime();
@@ -405,7 +415,7 @@ export function useEvents(userId?: string) {
         } else {
           const sMs = Number(e.start_time_ms);
           const eMs = Number(e.end_time_ms || e.start_time_ms);
-          if (eMs >= todayStartMs && sMs <= todayEndMs) {
+          if (eMs > nowMs && eMs >= todayStartMs && sMs <= todayEndMs) {
             list.push(e);
           }
         }
@@ -425,19 +435,22 @@ export function useEvents(userId?: string) {
           todayEnd
         );
 
-        if (occurrences.length > 0) {
-          const firstOcc = occurrences[0];
+        const activeOcc = e.is_all_day
+          ? occurrences[0]
+          : occurrences.find((occ) => occ.endTimeMs > nowMs);
+
+        if (activeOcc) {
           list.push({
             ...e,
-            start_time_ms: firstOcc.startTimeMs,
-            end_time_ms: firstOcc.endTimeMs,
+            start_time_ms: activeOcc.startTimeMs,
+            end_time_ms: activeOcc.endTimeMs,
           });
         }
       }
     }
 
     return list.sort((a, b) => Number(a.start_time_ms) - Number(b.start_time_ms));
-  }, [events]);
+  }, [events, nowMinuteTick]);
 
   const upcomingEvents = useMemo(() => {
     const now = new Date();
@@ -498,12 +511,11 @@ export function useEvents(userId?: string) {
     }
 
     return list.sort((a, b) => Number(a.start_time_ms) - Number(b.start_time_ms));
-  }, [events]);
+  }, [events, nowMinuteTick]);
 
   const pastEvents = useMemo(() => {
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const todayStartMs = todayStart.getTime();
+    const nowMs = now.getTime();
     const todayYmd = formatYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
 
     return events
@@ -513,10 +525,10 @@ export function useEvents(userId?: string) {
         if (e.is_all_day && e.all_day_date) {
           return e.all_day_date < todayYmd;
         }
-        return Number(e.end_time_ms || e.start_time_ms) < todayStartMs;
+        return Number(e.end_time_ms || e.start_time_ms) <= nowMs;
       })
       .sort((a, b) => Number(b.start_time_ms) - Number(a.start_time_ms));
-  }, [events]);
+  }, [events, nowMinuteTick]);
 
   return {
     events,
