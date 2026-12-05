@@ -28,6 +28,7 @@ import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
 import { KeyboardClipboard } from './extensions/KeyboardClipboard';
 import { toast } from '../../lib/toast';
+import { supabase } from '../../lib/supabase';
 import * as Y from 'yjs';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import { EditorBubbleMenu } from './EditorBubbleMenu';
@@ -919,17 +920,83 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     };
   }, [showHeaderMenu, updateHeaderMenuPosition]);
 
+  const userRoleRef = useRef<ResourceUserRole>(userRole);
+  useEffect(() => {
+    userRoleRef.current = userRole;
+  }, [userRole]);
+
   useEffect(() => {
     let active = true;
-    CollaborationService.getUserRoleForResource('note', note.id, note.user_id, currentUserId)
-      .then((role) => {
-        if (active) setUserRole(role);
-      })
-      .catch(() => { });
+    const refreshRole = async (notifyOnChange: boolean) => {
+      try {
+        const nextRole = await CollaborationService.getUserRoleForResource(
+          'note',
+          note.id,
+          note.user_id,
+          currentUserId
+        );
+        if (!active) return;
+        const prevRole = userRoleRef.current;
+        if (prevRole !== nextRole) {
+          userRoleRef.current = nextRole;
+          setUserRole(nextRole);
+          if (notifyOnChange) {
+            if (nextRole === 'viewer') {
+              toast.info('Tus permisos cambiaron a Solo lectura');
+            } else if (nextRole === 'editor') {
+              toast.success('Ahora tienes permiso de Editor');
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    void refreshRole(false);
+
+    if (!currentUserId || (note.user_id && note.user_id === currentUserId)) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const roleChannel = supabase
+      .channel(`note-role-${note.id}-${currentUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'collaborations',
+          filter: `member_id=eq.${currentUserId}`,
+        },
+        (payload) => {
+          if (!active) return;
+          const row = (payload.new || payload.old) as {
+            target_type?: string;
+            target_id?: string;
+          } | null;
+          const matchesNote = row?.target_type === 'note' && row?.target_id === note.id;
+          const matchesFolder =
+            Boolean(note.folder_id) &&
+            row?.target_type === 'folder' &&
+            row?.target_id === note.folder_id;
+          if (!matchesNote && !matchesFolder) return;
+
+          if (payload.eventType === 'DELETE') {
+            toast.info('Se actualizó tu acceso a esta nota');
+          }
+          void refreshRole(true);
+        }
+      )
+      .subscribe();
+
     return () => {
       active = false;
+      supabase.removeChannel(roleChannel);
     };
-  }, [note.id, note.user_id, currentUserId]);
+  }, [note.id, note.user_id, note.folder_id, currentUserId]);
 
   // Si loadYjsNote obtuvo un título más reciente (desde Supabase o Y.Doc meta) que aún no estaba en el listado de notas (Explorador), sincronizarlo de inmediato
   useEffect(() => {

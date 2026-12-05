@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -20,11 +20,12 @@ import {
   Folder,
   Bell,
   Calendar,
-  Sparkles,
   CheckCircle2,
   RotateCcw,
   Clock,
   UserPlus,
+  RefreshCw,
+  Search,
 } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '../../lib/utils';
@@ -37,6 +38,7 @@ import {
   type CollabTargetType,
   type CollaboratorMember,
   type CollaborationActivity,
+  type ResourceOwnerInfo,
   type ShareInvitation,
 } from '../../lib/collaborationService';
 
@@ -57,27 +59,27 @@ type ShareTab = 'link' | 'members' | 'activity';
 
 const TARGET_META: Record<
   CollabTargetType,
-  { label: string; icon: React.ComponentType<{ className?: string }>; badgeClass: string }
+  { label: string; icon: React.ComponentType<{ className?: string }>; toneClass: string }
 > = {
   note: {
     label: 'Nota',
     icon: FileText,
-    badgeClass: 'bg-blue-500/12 text-blue-400 border-blue-500/20',
+    toneClass: 'text-blue-400 bg-blue-500/12',
   },
   folder: {
     label: 'Carpeta',
     icon: Folder,
-    badgeClass: 'bg-amber-500/12 text-amber-400 border-amber-500/20',
+    toneClass: 'text-amber-400 bg-amber-500/12',
   },
   reminder: {
     label: 'Recordatorio',
     icon: Bell,
-    badgeClass: 'bg-violet-500/12 text-violet-400 border-violet-500/20',
+    toneClass: 'text-violet-400 bg-violet-500/12',
   },
   event: {
     label: 'Evento',
     icon: Calendar,
-    badgeClass: 'bg-emerald-500/12 text-emerald-400 border-emerald-500/20',
+    toneClass: 'text-emerald-400 bg-emerald-500/12',
   },
 };
 
@@ -88,42 +90,42 @@ const ACTION_META: Record<
   added: {
     label: 'compartió o se unió',
     icon: UserPlus,
-    toneClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
+    toneClass: 'text-emerald-400 bg-emerald-500/12',
   },
   edited: {
     label: 'editó',
     icon: Edit3,
-    toneClass: 'bg-blue-500/15 text-blue-400 border-blue-500/25',
+    toneClass: 'text-blue-400 bg-blue-500/12',
   },
   completed: {
     label: 'completó',
     icon: CheckCircle2,
-    toneClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
+    toneClass: 'text-emerald-400 bg-emerald-500/12',
   },
   uncompleted: {
     label: 'reactivó',
     icon: RotateCcw,
-    toneClass: 'bg-amber-500/15 text-amber-400 border-amber-500/25',
+    toneClass: 'text-amber-400 bg-amber-500/12',
   },
   snoozed: {
     label: 'pospuso',
     icon: Clock,
-    toneClass: 'bg-violet-500/15 text-violet-400 border-violet-500/25',
+    toneClass: 'text-violet-400 bg-violet-500/12',
   },
   deleted: {
     label: 'eliminó',
     icon: Trash2,
-    toneClass: 'bg-red-500/15 text-red-400 border-red-500/25',
+    toneClass: 'text-red-400 bg-red-500/12',
   },
 };
 
 const AVATAR_TONES = [
-  'bg-blue-500/18 text-blue-400 border-blue-500/25',
-  'bg-emerald-500/18 text-emerald-400 border-emerald-500/25',
-  'bg-violet-500/18 text-violet-400 border-violet-500/25',
-  'bg-amber-500/18 text-amber-400 border-amber-500/25',
-  'bg-rose-500/18 text-rose-400 border-rose-500/25',
-  'bg-cyan-500/18 text-cyan-400 border-cyan-500/25',
+  'bg-blue-500/15 text-blue-400',
+  'bg-emerald-500/15 text-emerald-400',
+  'bg-violet-500/15 text-violet-400',
+  'bg-amber-500/15 text-amber-400',
+  'bg-rose-500/15 text-rose-400',
+  'bg-cyan-500/15 text-cyan-400',
 ];
 
 function getInitials(name: string): string {
@@ -157,6 +159,19 @@ function formatRelativeTime(isoDate?: string | null): string {
   return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
+function formatExpiry(expiresAt?: string | null): string {
+  if (!expiresAt) return 'Sin caducidad';
+  const diffMs = new Date(expiresAt).getTime() - Date.now();
+  if (diffMs <= 0) return 'Expirado';
+  const diffHours = Math.ceil(diffMs / 3600000);
+  if (diffHours < 24) return `Expira en ${diffHours}h`;
+  const diffDays = Math.ceil(diffHours / 24);
+  return `Expira en ${diffDays}d`;
+}
+
+type ExpiryOption = '24' | '168' | '720' | 'never';
+type MaxUsesOption = 'unlimited' | '1' | '5' | '10' | '25';
+
 export const SharePanel: React.FC<SharePanelProps> = ({
   isOpen,
   onClose,
@@ -172,15 +187,23 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   const [selectedRole, setSelectedRole] = useState<CollabRole>(
     targetType === 'reminder' ? 'viewer' : 'editor'
   );
+  const [expiryOption, setExpiryOption] = useState<ExpiryOption>('168');
+  const [maxUsesOption, setMaxUsesOption] = useState<MaxUsesOption>('unlimited');
   const [invitations, setInvitations] = useState<ShareInvitation[]>([]);
   const [collaborators, setCollaborators] = useState<CollaboratorMember[]>([]);
+  const [ownerInfo, setOwnerInfo] = useState<ResourceOwnerInfo | null>(null);
   const [activities, setActivities] = useState<CollaborationActivity[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [creating, setCreating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [memberSearch, setMemberSearch] = useState('');
   const [resolvedUserId, setResolvedUserId] = useState<string | null>(currentUserId || null);
   const [maxCollaborators, setMaxCollaborators] = useState<number>(() =>
     getCollaboratorLimit(targetType, 'free')
@@ -208,26 +231,48 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    setSelectedRole(targetType === 'reminder' ? 'viewer' : 'editor');
+    setExpiryOption('168');
+    setMaxUsesOption('unlimited');
+    setInvitations([]);
+    setCollaborators([]);
+    setOwnerInfo(null);
+    setActivities([]);
+    setHasLoadedOnce(false);
+    setConfirmLeave(false);
+    setConfirmRevokeId(null);
+    setConfirmRemoveId(null);
+    setCopiedId(null);
+    setMemberSearch('');
+  }, [targetType, targetId]);
+
   const effectiveUserId = currentUserId || resolvedUserId;
   const isOwner = !ownerId || !effectiveUserId || ownerId === effectiveUserId;
   const isLimitReached = collaborators.length >= maxCollaborators;
-  const capacityPct = Math.min(100, Math.round((collaborators.length / Math.max(1, maxCollaborators)) * 100));
+  const capacityPct = Math.min(
+    100,
+    Math.round((collaborators.length / Math.max(1, maxCollaborators)) * 100)
+  );
 
   const loadAll = useCallback(async () => {
     if (!isOpen || !targetId) return;
     setLoading(true);
     try {
       const limitUserId = ownerId || effectiveUserId;
-      const [invs, members, acts, tier] = await Promise.all([
+      const [invs, members, ownerData, acts, tier] = await Promise.all([
         isOwner ? CollaborationService.getActiveInvitations(targetType, targetId) : Promise.resolve([]),
         CollaborationService.getCollaborators(targetType, targetId),
+        CollaborationService.getOwnerInfo(targetType, targetId, ownerId),
         CollaborationService.getActivity(targetType, targetId, 30),
         limitUserId ? CollaborationService.resolveUserTier(limitUserId) : Promise.resolve('free' as const),
       ]);
       setInvitations(invs);
       setCollaborators(members);
+      setOwnerInfo(ownerData);
       setActivities(acts);
       setMaxCollaborators(getCollaboratorLimit(targetType, tier));
+      setHasLoadedOnce(true);
     } catch (err) {
       console.warn('[SharePanel] Error loading sharing state:', err);
     } finally {
@@ -241,6 +286,30 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     }
   }, [isOpen, targetType, targetId, loadAll]);
 
+  // Real-time updates when collaborators join, leave, or have their role changed
+  useEffect(() => {
+    if (!isOpen || !targetId) return;
+    const channel = supabase
+      .channel(`share-panel-collab-${targetType}-${targetId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'collaborations',
+          filter: `target_id=eq.${targetId}`,
+        },
+        () => {
+          void loadAll();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isOpen, targetType, targetId, loadAll]);
+
   const handleCopy = async (text: string, id: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -252,15 +321,39 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     }
   };
 
+  const buildJoinUrl = (code: string) => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://veyra-lake.vercel.app';
+    return `${origin}/join?code=${code}`;
+  };
+
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const handleNativeShare = async (joinUrl: string, code: string) => {
+    if (!canNativeShare) return;
+    try {
+      await navigator.share({
+        title: `Compartir ${TARGET_META[targetType].label}: ${targetName}`,
+        text: `Únete en Veyra con el código ${code}`,
+        url: joinUrl,
+      });
+    } catch {
+      // User cancelled native share sheet
+    }
+  };
+
   const handleCreateInvitation = async () => {
     setCreating(true);
     try {
+      const expiresInHours = expiryOption === 'never' ? null : Number(expiryOption);
+      const maxUses = maxUsesOption === 'unlimited' ? null : Number(maxUsesOption);
       const { invitation, inviteUrl } = await CollaborationService.createInvitation(
         targetType,
         targetId,
         targetName || TARGET_META[targetType].label,
         selectedRole,
-        true
+        true,
+        { expiresInHours, maxUses }
       );
       setInvitations((prev) => [invitation, ...prev]);
       await handleCopy(inviteUrl, `url-${invitation.id}`, 'Enlace de invitación');
@@ -272,12 +365,16 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   };
 
   const handleRevokeInvitation = async (id: string) => {
+    setRevokingId(id);
     try {
       await CollaborationService.revokeInvitation(id);
       setInvitations((prev) => prev.filter((inv) => inv.id !== id));
+      setConfirmRevokeId(null);
       toast.success('Invitación revocada');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error al revocar invitación');
+    } finally {
+      setRevokingId(null);
     }
   };
 
@@ -310,6 +407,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
       setCollaborators((prev) =>
         prev.filter((m) => m.collaboration_id !== member.collaboration_id)
       );
+      setConfirmRemoveId(null);
       toast.success(`Se quitó el acceso a ${member.name}`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'No se pudo quitar al miembro');
@@ -357,16 +455,35 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [isOpen]);
 
-  const buildJoinUrl = (code: string) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://veyra-lake.vercel.app';
-    return `${origin}/join?code=${code}`;
-  };
+  const activeInvitationForRole = useMemo(
+    () => invitations.find((inv) => inv.role === selectedRole) ?? null,
+    [invitations, selectedRole]
+  );
+
+  const filteredCollaborators = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return collaborators;
+    return collaborators.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        (m.email && m.email.toLowerCase().includes(q))
+    );
+  }, [collaborators, memberSearch]);
 
   if (!shouldRender || typeof document === 'undefined') return null;
 
   const meta = TARGET_META[targetType];
   const TargetIcon = meta.icon;
   const isShared = collaborators.length > 0 || invitations.length > 0;
+  const isInitialLoading = loading && !hasLoadedOnce;
+
+  const statusLabel = isInitialLoading
+    ? 'Sincronizando...'
+    : collaborators.length > 0
+      ? `${collaborators.length + 1} personas`
+      : invitations.length > 0
+        ? 'Con enlace activo'
+        : 'Privado';
 
   const panelContent = (
     <>
@@ -392,624 +509,822 @@ export const SharePanel: React.FC<SharePanelProps> = ({
             ? cn(
                 'fixed inset-0 z-50 md:static md:z-auto md:shrink-0 md:h-full',
                 isVisible
-                  ? 'translate-x-0 opacity-100 md:w-[380px] md:border-l'
+                  ? 'translate-x-0 opacity-100 md:w-[376px] md:border-l'
                   : 'translate-x-full opacity-0 pointer-events-none md:translate-x-0 md:w-0 md:border-l-0'
               )
             : cn(
-                'fixed inset-0 z-50 md:inset-y-0 md:left-auto md:right-0 md:w-[380px] md:border-l',
+                'fixed inset-0 z-50 md:inset-y-0 md:left-auto md:right-0 md:w-[376px] md:border-l',
                 isVisible
                   ? 'translate-x-0 opacity-100'
                   : 'translate-x-full opacity-0 pointer-events-none'
               )
         )}
       >
-        <div className="w-full md:w-[380px] h-full flex flex-col shrink-0">
-        {/* Header */}
-        <header className="px-4 pt-3.5 pb-3.5 border-b border-veyra-border shrink-0 bg-veyra-card">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div
-                className={cn(
-                  'w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5',
-                  meta.badgeClass
-                )}
-              >
-                <TargetIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-veyra-muted">
-                    Compartir {meta.label}
-                  </span>
-                  <span className="text-veyra-subtle text-[10px]">•</span>
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border',
-                      isShared
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : 'bg-veyra-elevated text-veyra-muted border-veyra-border'
-                    )}
-                  >
+        <div className="w-full md:w-[376px] h-full flex flex-col shrink-0">
+          {/* Flat Header */}
+          <header className="px-4 pt-3.5 pb-0 border-b border-veyra-border shrink-0">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div
+                  className={cn(
+                    'w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5',
+                    meta.toneClass
+                  )}
+                >
+                  <TargetIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-veyra-text truncate leading-snug">
+                    {targetName || `${meta.label} sin título`}
+                  </h2>
+                  <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-veyra-muted">
+                    <span>Compartir {meta.label.toLowerCase()}</span>
+                    <span className="text-veyra-subtle">•</span>
                     <span
                       className={cn(
-                        'w-1.5 h-1.5 rounded-full',
-                        isShared ? 'bg-emerald-400' : 'bg-veyra-subtle'
+                        'inline-flex items-center gap-1.5 font-medium',
+                        isInitialLoading
+                          ? 'text-veyra-muted'
+                          : isShared
+                            ? 'text-emerald-400'
+                            : 'text-veyra-muted'
                       )}
-                    />
-                    {collaborators.length > 0
-                      ? `${collaborators.length + 1} personas`
-                      : invitations.length > 0
-                        ? 'Con enlace'
-                        : 'Privado'}
-                  </span>
+                    >
+                      <span
+                        className={cn(
+                          'w-1.5 h-1.5 rounded-full',
+                          isInitialLoading
+                            ? 'bg-veyra-subtle animate-pulse'
+                            : isShared
+                              ? 'bg-emerald-400'
+                              : 'bg-veyra-subtle'
+                        )}
+                      />
+                      {statusLabel}
+                    </span>
+                  </div>
                 </div>
-                <h2 className="text-[15px] font-semibold text-veyra-text truncate mt-0.5 leading-snug">
-                  {targetName || `${meta.label} sin título`}
-                </h2>
+              </div>
+
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={loadAll}
+                  disabled={loading}
+                  title="Actualizar estado"
+                  aria-label="Actualizar estado"
+                  className="p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-veyra-hover transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  title="Cerrar panel (Esc)"
+                  aria-label="Cerrar panel"
+                  className="p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-veyra-hover transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              title="Cerrar panel (Esc)"
-              className="p-1.5 rounded-lg text-veyra-muted hover:text-veyra-text hover:bg-veyra-hover transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Segmented Navigation */}
-          <div className="grid grid-cols-3 gap-1 p-1 mt-3.5 rounded-lg bg-veyra-canvas border border-veyra-border">
-            <button
-              type="button"
-              onClick={() => setActiveTab('link')}
-              className={cn(
-                'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer',
-                activeTab === 'link'
-                  ? 'bg-veyra-elevated text-veyra-text border border-veyra-border'
-                  : 'text-veyra-muted hover:text-veyra-text border border-transparent'
-              )}
-            >
-              <LinkIcon className={cn('w-3.5 h-3.5', activeTab === 'link' && 'text-accent')} />
-              <span>Acceso</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('members')}
-              className={cn(
-                'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer',
-                activeTab === 'members'
-                  ? 'bg-veyra-elevated text-veyra-text border border-veyra-border'
-                  : 'text-veyra-muted hover:text-veyra-text border border-transparent'
-              )}
-            >
-              <Users className={cn('w-3.5 h-3.5', activeTab === 'members' && 'text-accent')} />
-              <span>Miembros</span>
-              <span
+            {/* Flat Underline Tabs */}
+            <nav className="flex items-center gap-1 mt-2.5 -mb-px" aria-label="Secciones de compartir">
+              <button
+                type="button"
+                onClick={() => setActiveTab('link')}
                 className={cn(
-                  'px-1.5 py-0.2 rounded-full text-[10px] font-semibold',
-                  activeTab === 'members'
-                    ? 'bg-accent/15 text-accent'
-                    : 'bg-veyra-card text-veyra-muted'
+                  'relative flex-1 flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-medium transition-colors cursor-pointer border-b-2',
+                  activeTab === 'link'
+                    ? 'border-accent text-veyra-text'
+                    : 'border-transparent text-veyra-muted hover:text-veyra-text'
                 )}
               >
-                {collaborators.length + 1}
-              </span>
-            </button>
+                <LinkIcon className={cn('w-3.5 h-3.5', activeTab === 'link' && 'text-accent')} />
+                <span>Acceso</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('activity')}
-              className={cn(
-                'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer',
-                activeTab === 'activity'
-                  ? 'bg-veyra-elevated text-veyra-text border border-veyra-border'
-                  : 'text-veyra-muted hover:text-veyra-text border border-transparent'
-              )}
-            >
-              <Activity className={cn('w-3.5 h-3.5', activeTab === 'activity' && 'text-accent')} />
-              <span>Actividad</span>
-              {activities.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('members')}
+                className={cn(
+                  'relative flex-1 flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-medium transition-colors cursor-pointer border-b-2',
+                  activeTab === 'members'
+                    ? 'border-accent text-veyra-text'
+                    : 'border-transparent text-veyra-muted hover:text-veyra-text'
+                )}
+              >
+                <Users className={cn('w-3.5 h-3.5', activeTab === 'members' && 'text-accent')} />
+                <span>Miembros</span>
                 <span
                   className={cn(
-                    'px-1.5 py-0.2 rounded-full text-[10px] font-semibold',
-                    activeTab === 'activity'
-                      ? 'bg-accent/15 text-accent'
-                      : 'bg-veyra-card text-veyra-muted'
+                    'text-[10.5px] font-semibold tabular-nums',
+                    activeTab === 'members' ? 'text-accent' : 'text-veyra-subtle'
                   )}
                 >
-                  {activities.length}
+                  {collaborators.length + 1}
                 </span>
-              )}
-            </button>
-          </div>
-        </header>
+              </button>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 text-xs">
-          {/* TAB 1: ACCESS / INVITATIONS */}
-          {activeTab === 'link' && (
-            <div className="space-y-4">
-              {isOwner ? (
-                <>
-                  {/* Quick Share Builder Card */}
-                  <section className="p-3.5 rounded-lg bg-veyra-card border border-veyra-border space-y-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-accent" />
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-veyra-text">
-                          Crear invitación
+              <button
+                type="button"
+                onClick={() => setActiveTab('activity')}
+                className={cn(
+                  'relative flex-1 flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-medium transition-colors cursor-pointer border-b-2',
+                  activeTab === 'activity'
+                    ? 'border-accent text-veyra-text'
+                    : 'border-transparent text-veyra-muted hover:text-veyra-text'
+                )}
+              >
+                <Activity className={cn('w-3.5 h-3.5', activeTab === 'activity' && 'text-accent')} />
+                <span>Actividad</span>
+                {activities.length > 0 && (
+                  <span
+                    className={cn(
+                      'text-[10.5px] font-semibold tabular-nums',
+                      activeTab === 'activity' ? 'text-accent' : 'text-veyra-subtle'
+                    )}
+                  >
+                    {activities.length >= 30 ? '30+' : activities.length}
+                  </span>
+                )}
+              </button>
+            </nav>
+          </header>
+
+          {/* Scrollable Flat Content */}
+          <div className="flex-1 overflow-y-auto px-4 pt-4 pb-20 text-xs">
+            {/* TAB 1: ACCESS / INVITATIONS */}
+            {activeTab === 'link' && (
+              <div className="space-y-5">
+                {isInitialLoading ? (
+                  <div className="space-y-3 animate-pulse">
+                    <div className="h-8 rounded-md bg-veyra-elevated/60" />
+                    <div className="h-9 rounded-md bg-veyra-elevated/60" />
+                    <div className="h-14 rounded-md bg-veyra-elevated/40 mt-4" />
+                  </div>
+                ) : isOwner ? (
+                  <>
+                    {/* Flat Invite Section */}
+                    <section className="space-y-3 pb-4 border-b border-veyra-border/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-veyra-subtle">
+                          Invitar por enlace
+                        </span>
+                        <span
+                          className={cn(
+                            'text-[11px] font-medium tabular-nums',
+                            isLimitReached ? 'text-amber-400' : 'text-veyra-muted'
+                          )}
+                        >
+                          {collaborators.length} / {maxCollaborators}
                         </span>
                       </div>
-                      <span
-                        className={cn(
-                          'px-2 py-0.5 rounded-full text-[10px] font-semibold border',
-                          isLimitReached
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                            : 'bg-veyra-elevated text-veyra-muted border-veyra-border'
-                        )}
-                      >
-                        {collaborators.length} / {maxCollaborators} personas
-                      </span>
-                    </div>
 
-                    {/* Capacity progress bar */}
-                    <div className="h-1 w-full rounded-full bg-veyra-canvas overflow-hidden">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all duration-300',
-                          isLimitReached ? 'bg-amber-400' : 'bg-accent'
-                        )}
-                        style={{ width: `${capacityPct}%` }}
-                      />
-                    </div>
-
-                    {/* Role Selection */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRole('editor')}
-                        className={cn(
-                          'relative flex items-start gap-2.5 p-2.5 rounded-lg border text-left transition-colors cursor-pointer',
-                          selectedRole === 'editor'
-                            ? 'bg-accent/12 border-accent/60 text-veyra-text'
-                            : 'bg-veyra-elevated border-veyra-border text-veyra-muted hover:text-veyra-text'
-                        )}
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                          <Edit3 className="w-3.5 h-3.5" />
+                      {collaborators.length > 0 && (
+                        <div className="h-1 w-full rounded-full bg-veyra-elevated overflow-hidden">
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all duration-300',
+                              isLimitReached ? 'bg-amber-400' : 'bg-accent'
+                            )}
+                            style={{ width: `${capacityPct}%` }}
+                          />
                         </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-xs text-veyra-text">Editor</p>
-                          <p className="text-[10.5px] text-veyra-muted leading-tight mt-0.5">
-                            Puede ver y editar
-                          </p>
+                      )}
+
+                      {/* Flat Segmented Role Selector */}
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-2 p-0.5 rounded-md bg-veyra-elevated/80">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRole('editor')}
+                            className={cn(
+                              'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded text-xs font-medium transition-colors cursor-pointer',
+                              selectedRole === 'editor'
+                                ? 'bg-veyra-card text-veyra-text shadow-xs'
+                                : 'text-veyra-muted hover:text-veyra-text'
+                            )}
+                          >
+                            <Edit3
+                              className={cn(
+                                'w-3.5 h-3.5',
+                                selectedRole === 'editor' ? 'text-emerald-400' : 'text-veyra-muted'
+                              )}
+                            />
+                            <span>Editor</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRole('viewer')}
+                            className={cn(
+                              'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded text-xs font-medium transition-colors cursor-pointer',
+                              selectedRole === 'viewer'
+                                ? 'bg-veyra-card text-veyra-text shadow-xs'
+                                : 'text-veyra-muted hover:text-veyra-text'
+                            )}
+                          >
+                            <Eye
+                              className={cn(
+                                'w-3.5 h-3.5',
+                                selectedRole === 'viewer' ? 'text-blue-400' : 'text-veyra-muted'
+                              )}
+                            />
+                            <span>Lector</span>
+                          </button>
                         </div>
-                      </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRole('viewer')}
-                        className={cn(
-                          'relative flex items-start gap-2.5 p-2.5 rounded-lg border text-left transition-colors cursor-pointer',
-                          selectedRole === 'viewer'
-                            ? 'bg-accent/12 border-accent/60 text-veyra-text'
-                            : 'bg-veyra-elevated border-veyra-border text-veyra-muted hover:text-veyra-text'
-                        )}
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-                          <Eye className="w-3.5 h-3.5" />
+                        <p className="text-[11px] text-veyra-muted px-0.5">
+                          {selectedRole === 'editor'
+                            ? 'Quien abra el enlace podrá ver y editar este elemento.'
+                            : 'Quien abra el enlace solo tendrá acceso de lectura.'}
+                        </p>
+                      </div>
+
+                      {/* Expiration & Usage Limit */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block space-y-1">
+                          <span className="text-[10.5px] font-medium text-veyra-muted flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            Caducidad
+                          </span>
+                          <select
+                            value={expiryOption}
+                            onChange={(e) => setExpiryOption(e.target.value as ExpiryOption)}
+                            className="w-full h-7 px-2 rounded bg-veyra-elevated/70 border border-veyra-border/80 text-[11px] text-veyra-text focus:outline-none focus:border-accent/60 cursor-pointer"
+                          >
+                            <option value="24">24 horas</option>
+                            <option value="168">7 días</option>
+                            <option value="720">30 días</option>
+                            <option value="never">Sin caducidad</option>
+                          </select>
+                        </label>
+
+                        <label className="block space-y-1">
+                          <span className="text-[10.5px] font-medium text-veyra-muted flex items-center gap-1">
+                            <Users className="w-3 h-3" />
+                            Límite de usos
+                          </span>
+                          <select
+                            value={maxUsesOption}
+                            onChange={(e) => setMaxUsesOption(e.target.value as MaxUsesOption)}
+                            className="w-full h-7 px-2 rounded bg-veyra-elevated/70 border border-veyra-border/80 text-[11px] text-veyra-text focus:outline-none focus:border-accent/60 cursor-pointer"
+                          >
+                            <option value="unlimited">Ilimitado</option>
+                            <option value="1">1 uso</option>
+                            <option value="5">5 usos</option>
+                            <option value="10">10 usos</option>
+                            <option value="25">25 usos</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      {isLimitReached && (
+                        <p className="text-[11px] text-amber-400 py-1">
+                          Límite alcanzado ({maxCollaborators} personas). Próximamente podrás ampliarlo con un plan superior.
+                        </p>
+                      )}
+
+                      {activeInvitationForRole &&
+                      expiryOption === '168' &&
+                      maxUsesOption === 'unlimited' ? (
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <Button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                buildJoinUrl(activeInvitationForRole.invite_code),
+                                `quick-${activeInvitationForRole.id}`,
+                                'Enlace de invitación'
+                              )
+                            }
+                            className="flex-1 rounded-md h-8 font-semibold"
+                            size="sm"
+                          >
+                            {copiedId === `quick-${activeInvitationForRole.id}` ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Enlace copiado</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>
+                                  Copiar enlace ({selectedRole === 'editor' ? 'Editor' : 'Lector'})
+                                </span>
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            loading={creating}
+                            disabled={isLimitReached}
+                            onClick={handleCreateInvitation}
+                            title="Generar un enlace nuevo"
+                            className="h-8 px-2.5 rounded-md shrink-0 text-veyra-muted hover:text-veyra-text"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Nuevo</span>
+                          </Button>
                         </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-xs text-veyra-text">Lector</p>
-                          <p className="text-[10.5px] text-veyra-muted leading-tight mt-0.5">
-                            Solo lectura
-                          </p>
-                        </div>
-                      </button>
-                    </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          onClick={handleCreateInvitation}
+                          loading={creating}
+                          disabled={isLimitReached}
+                          className="w-full rounded-md h-8 font-semibold"
+                          size="sm"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Generar y copiar enlace</span>
+                        </Button>
+                      )}
+                    </section>
 
-                    {isLimitReached && (
-                      <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-2">
-                        Límite alcanzado ({maxCollaborators} personas). Próximamente podrás ampliarlo con un plan superior.
-                      </p>
-                    )}
-
-                    <Button
-                      type="button"
-                      onClick={handleCreateInvitation}
-                      loading={creating}
-                      disabled={isLimitReached}
-                      className="w-full rounded-xl h-9 font-semibold"
-                      size="sm"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Generar y copiar enlace</span>
-                    </Button>
-                  </section>
-
-                  {/* Active Invitations */}
-                  <section className="space-y-2.5">
-                    <div className="flex items-center justify-between px-0.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-veyra-muted">
+                    {/* Flat Active Invitations List */}
+                    <section className="space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-veyra-subtle">
                         Enlaces activos ({invitations.length})
                       </h3>
-                      {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-accent" />}
-                    </div>
 
-                    {invitations.length === 0 ? (
-                      <div className="p-5 rounded-lg border border-dashed border-veyra-border bg-veyra-card text-center space-y-1.5">
-                        <div className="w-8 h-8 rounded-full bg-veyra-card border border-veyra-border flex items-center justify-center mx-auto text-veyra-muted">
-                          <LinkIcon className="w-3.5 h-3.5" />
+                      {invitations.length === 0 ? (
+                        <div className="py-8 text-center space-y-1.5">
+                          <LinkIcon className="w-5 h-5 text-veyra-subtle mx-auto" />
+                          <p className="font-medium text-veyra-text text-xs">
+                            Sin enlaces activos
+                          </p>
+                          <p className="text-[11px] text-veyra-muted max-w-[240px] mx-auto leading-relaxed">
+                            Genera un enlace arriba para invitar colaboradores desde la web o la app móvil.
+                          </p>
                         </div>
-                        <p className="font-medium text-veyra-text text-xs">
-                          Sin enlaces activos
-                        </p>
-                        <p className="text-[11px] text-veyra-muted max-w-[260px] mx-auto leading-relaxed">
-                          Genera un enlace para invitar colaboradores desde la web o la app móvil.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {invitations.map((inv) => {
-                          const joinUrl = buildJoinUrl(inv.invite_code);
-                          const isUrlCopied = copiedId === `url-${inv.id}`;
-                          const isCodeCopied = copiedId === `code-${inv.id}`;
-                          return (
-                            <div
-                              key={inv.id}
-                              className="p-3 rounded-lg bg-veyra-card border border-veyra-border space-y-2.5 transition-colors"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-1.5 min-w-0">
+                      ) : (
+                        <div className="divide-y divide-veyra-border/60">
+                          {invitations.map((inv) => {
+                            const joinUrl = buildJoinUrl(inv.invite_code);
+                            const isUrlCopied = copiedId === `url-${inv.id}`;
+                            const isCodeCopied = copiedId === `code-${inv.id}`;
+                            const isConfirmingRevoke = confirmRevokeId === inv.id;
+                            const isRevoking = revokingId === inv.id;
+
+                            return (
+                              <div key={inv.id} className="py-2.5 first:pt-1 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                                    <span
+                                      className={cn(
+                                        'px-1.5 py-0.5 rounded text-[10px] font-semibold',
+                                        inv.role === 'editor'
+                                          ? 'bg-emerald-500/12 text-emerald-400'
+                                          : 'bg-blue-500/12 text-blue-400'
+                                      )}
+                                    >
+                                      {inv.role === 'editor' ? 'Editor' : 'Lector'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleCopy(inv.invite_code, `code-${inv.id}`, 'Código')
+                                      }
+                                      title="Copiar código"
+                                      className="font-mono text-[11px] font-semibold text-veyra-text hover:text-accent transition-colors cursor-pointer inline-flex items-center gap-1"
+                                    >
+                                      <span>{inv.invite_code}</span>
+                                      {isCodeCopied ? (
+                                        <Check className="w-2.5 h-2.5 text-emerald-400" />
+                                      ) : (
+                                        <Copy className="w-2.5 h-2.5 text-veyra-subtle" />
+                                      )}
+                                    </button>
+                                  </div>
+
+                                  {isConfirmingRevoke ? (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        disabled={isRevoking}
+                                        onClick={() => setConfirmRevokeId(null)}
+                                        className="px-2 py-0.5 rounded text-[10.5px] font-medium text-veyra-muted hover:text-veyra-text hover:bg-veyra-hover cursor-pointer"
+                                      >
+                                        No
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isRevoking}
+                                        onClick={() => handleRevokeInvitation(inv.id)}
+                                        className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-red-500/15 text-red-400 hover:bg-red-500/25 cursor-pointer inline-flex items-center gap-1"
+                                      >
+                                        {isRevoking && (
+                                          <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                        )}
+                                        Revocar
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-0.5 shrink-0">
+                                      {canNativeShare && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleNativeShare(joinUrl, inv.invite_code)}
+                                          title="Compartir enlace"
+                                          className="p-1 rounded text-veyra-subtle hover:text-veyra-text hover:bg-veyra-hover transition-colors cursor-pointer"
+                                        >
+                                          <Share2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmRevokeId(inv.id)}
+                                        title="Revocar invitación"
+                                        className="p-1 rounded text-veyra-subtle hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <span className="flex-1 min-w-0 text-[11px] text-veyra-muted font-mono truncate select-all">
+                                    {joinUrl}
+                                  </span>
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      handleCopy(inv.invite_code, `code-${inv.id}`, 'Código')
-                                    }
-                                    title="Copiar código de invitación"
-                                    className="px-2 py-0.5 rounded-md bg-veyra-elevated border border-veyra-border font-mono text-[11px] font-semibold text-accent hover:border-accent/50 transition-colors cursor-pointer flex items-center gap-1"
-                                  >
-                                    <span>{inv.invite_code}</span>
-                                    {isCodeCopied ? (
-                                      <Check className="w-2.5 h-2.5 text-emerald-400" />
-                                    ) : (
-                                      <Copy className="w-2.5 h-2.5 opacity-60" />
-                                    )}
-                                  </button>
-                                  <span
+                                    onClick={() => handleCopy(joinUrl, `url-${inv.id}`, 'Enlace')}
                                     className={cn(
-                                      'px-2 py-0.5 rounded-md text-[10px] font-semibold',
-                                      inv.role === 'editor'
-                                        ? 'bg-emerald-500/12 text-emerald-400'
-                                        : 'bg-blue-500/12 text-blue-400'
+                                      'px-2 py-1 rounded text-[11px] font-medium flex items-center gap-1 cursor-pointer shrink-0 transition-colors',
+                                      isUrlCopied
+                                        ? 'bg-emerald-500/15 text-emerald-400'
+                                        : 'text-accent hover:bg-accent/12'
                                     )}
                                   >
-                                    {inv.role === 'editor' ? 'Editor' : 'Lector'}
+                                    {isUrlCopied ? (
+                                      <Check className="w-3 h-3" />
+                                    ) : (
+                                      <Copy className="w-3 h-3" />
+                                    )}
+                                    <span>{isUrlCopied ? 'Copiado' : 'Copiar'}</span>
+                                  </button>
+                                </div>
+
+                                <div className="flex items-center gap-2 text-[10.5px] text-veyra-subtle">
+                                  <span>{formatExpiry(inv.expires_at)}</span>
+                                  <span>•</span>
+                                  <span>
+                                    {inv.max_uses !== null && inv.max_uses !== undefined
+                                      ? `${inv.uses_count ?? 0} / ${inv.max_uses} ${inv.max_uses === 1 ? 'uso' : 'usos'}`
+                                      : inv.uses_count > 0
+                                        ? `${inv.uses_count} ${inv.uses_count === 1 ? 'uso' : 'usos'} (ilimitado)`
+                                        : 'Usos ilimitados'}
                                   </span>
-                                  {inv.created_at && (
-                                    <span className="text-[10px] text-veyra-subtle">
-                                      {formatRelativeTime(inv.created_at)}
-                                    </span>
-                                  )}
                                 </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleRevokeInvitation(inv.id)}
-                                  title="Revocar invitación"
-                                  className="p-1.5 rounded-lg text-veyra-subtle hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
                               </div>
-
-                              <div className="flex items-center gap-1.5">
-                                <div className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-veyra-canvas border border-veyra-border text-[11px] text-veyra-muted font-mono truncate select-all">
-                                  {joinUrl}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopy(joinUrl, `url-${inv.id}`, 'Enlace')}
-                                  className={cn(
-                                    'px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1 cursor-pointer shrink-0 transition-colors',
-                                    isUrlCopied
-                                      ? 'bg-emerald-500/15 text-emerald-400'
-                                      : 'bg-accent/15 hover:bg-accent/25 text-accent'
-                                  )}
-                                >
-                                  {isUrlCopied ? (
-                                    <Check className="w-3 h-3" />
-                                  ) : (
-                                    <Copy className="w-3 h-3" />
-                                  )}
-                                  <span>{isUrlCopied ? 'Copiado' : 'Copiar'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleCopy(inv.invite_code, `code-${inv.id}`, 'Código')
-                                  }
-                                  title="Copiar solo código"
-                                  className="p-1.5 rounded-lg bg-veyra-elevated hover:bg-veyra-hover border border-veyra-border text-veyra-text cursor-pointer shrink-0 transition-colors"
-                                >
-                                  {isCodeCopied ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                  ) : (
-                                    <Share2 className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </>
+                ) : (
+                  <div className="space-y-4 py-1">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-md bg-accent/12 text-accent flex items-center justify-center shrink-0">
+                        <Shield className="w-4 h-4" />
                       </div>
-                    )}
-                  </section>
-                </>
-              ) : (
-                <div className="p-4 rounded-xl bg-veyra-card border border-veyra-border space-y-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center shrink-0">
-                      <Shield className="w-4 h-4" />
+                      <div>
+                        <p className="text-veyra-text font-semibold text-xs">
+                          Acceso de colaborador
+                        </p>
+                        <p className="text-[11px] text-veyra-muted mt-0.5 leading-relaxed">
+                          Solo el propietario puede generar o revocar enlaces de invitación.
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-veyra-text font-semibold text-xs">
-                        Acceso de colaborador
-                      </p>
-                      <p className="text-[11px] text-veyra-muted">
-                        Solo el propietario puede generar o revocar enlaces.
-                      </p>
-                    </div>
-                  </div>
 
-                  {!confirmLeave ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setConfirmLeave(true)}
-                      className="w-full"
-                    >
-                      <LogOut className="w-3.5 h-3.5 text-red-400" />
-                      <span>Abandonar recurso compartido</span>
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-2 pt-1">
+                    {!confirmLeave ? (
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setConfirmLeave(false)}
-                        className="flex-1"
+                        onClick={() => setConfirmLeave(true)}
+                        className="w-full"
                       >
-                        Cancelar
+                        <LogOut className="w-3.5 h-3.5 text-red-400" />
+                        <span>Abandonar recurso compartido</span>
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        loading={leaving}
-                        onClick={handleLeave}
-                        className="flex-1 bg-red-500/90 hover:bg-red-500 text-white"
-                      >
-                        Confirmar salida
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 2: MEMBERS */}
-          {activeTab === 'members' && (
-            <div className="space-y-2.5">
-              {/* Owner Card */}
-              <div className="p-3 rounded-lg bg-veyra-card border border-veyra-border flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-400 flex items-center justify-center shrink-0">
-                    <Crown className="w-3.5 h-3.5" />
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setConfirmLeave(false)}
+                          className="flex-1"
+                        >
+                          Cancelar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          loading={leaving}
+                          onClick={handleLeave}
+                          className="flex-1"
+                        >
+                          Confirmar salida
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-veyra-text truncate">
-                      {isOwner ? 'Tú (Propietario)' : 'Propietario'}
-                    </p>
-                    <p className="text-[10.5px] text-veyra-muted">Control total del recurso</p>
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-400 text-[10px] font-semibold shrink-0">
-                  Propietario
-                </span>
+                )}
               </div>
+            )}
 
-              {collaborators.length === 0 ? (
-                <div className="p-5 rounded-lg border border-dashed border-veyra-border bg-veyra-card text-center space-y-1.5">
-                  <div className="w-8 h-8 rounded-full bg-veyra-card border border-veyra-border flex items-center justify-center mx-auto text-veyra-muted">
-                    <Users className="w-3.5 h-3.5" />
+            {/* TAB 2: MEMBERS */}
+            {activeTab === 'members' && (
+              <div className="space-y-3">
+                {collaborators.length >= 5 && (
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-veyra-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={memberSearch}
+                      onChange={(e) => setMemberSearch(e.target.value)}
+                      placeholder="Buscar miembro..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-md bg-veyra-elevated/60 border border-veyra-border/80 text-xs text-veyra-text placeholder:text-veyra-subtle focus:outline-none focus:border-accent/60"
+                    />
                   </div>
-                  <p className="font-medium text-veyra-text text-xs">
-                    Aún no hay colaboradores
-                  </p>
-                  <p className="text-[11px] text-veyra-muted">
-                    Quienes acepten tu enlace aparecerán aquí.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {collaborators.map((m) => {
-                    const isSelf = Boolean(effectiveUserId && m.member_id === effectiveUserId);
-                    const isBusy = updatingMemberId === m.collaboration_id;
-                    return (
-                      <div
-                        key={m.collaboration_id}
-                        className="p-3 rounded-lg bg-veyra-card border border-veyra-border flex items-center justify-between gap-2.5"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className={cn(
-                              'w-8 h-8 rounded-full border flex items-center justify-center text-[11px] font-semibold shrink-0',
-                              getAvatarTone(m.member_id || m.name)
-                            )}
-                          >
-                            {getInitials(m.name)}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="font-semibold text-veyra-text truncate">{m.name}</p>
-                              {isSelf && (
-                                <span className="px-1.5 py-0.2 rounded bg-accent/15 text-accent text-[9.5px] font-semibold shrink-0">
-                                  Tú
-                                </span>
-                              )}
-                            </div>
-                            {m.email && (
-                              <p className="text-[10.5px] text-veyra-muted truncate">{m.email}</p>
-                            )}
-                          </div>
-                        </div>
+                )}
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {isOwner ? (
-                            <>
-                              <div className="inline-flex p-0.5 rounded-lg bg-veyra-canvas border border-veyra-border">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleRoleChange(m, 'editor')}
-                                  className={cn(
-                                    'px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer',
-                                    m.role === 'editor'
-                                      ? 'bg-emerald-500/18 text-emerald-400 font-semibold'
-                                      : 'text-veyra-muted hover:text-veyra-text'
-                                  )}
-                                >
-                                  Editor
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleRoleChange(m, 'viewer')}
-                                  className={cn(
-                                    'px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer',
-                                    m.role === 'viewer'
-                                      ? 'bg-blue-500/18 text-blue-400 font-semibold'
-                                      : 'text-veyra-muted hover:text-veyra-text'
-                                  )}
-                                >
-                                  Lector
-                                </button>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleRemoveMember(m)}
-                                title="Quitar acceso"
-                                className="p-1.5 rounded-lg text-veyra-subtle hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                              >
-                                {isBusy ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                            </>
+                <div className="divide-y divide-veyra-border/60">
+                  {/* Owner Row */}
+                  <div className="py-2.5 first:pt-0 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {ownerInfo?.avatar_url ? (
+                        <img
+                          src={ownerInfo.avatar_url}
+                          alt={ownerInfo.name}
+                          className="w-7 h-7 rounded-full object-cover shrink-0 ring-1 ring-amber-500/30"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center text-[10.5px] font-semibold shrink-0">
+                          {ownerInfo?.name ? (
+                            getInitials(ownerInfo.name)
                           ) : (
-                            <span
-                              className={cn(
-                                'px-2 py-0.5 rounded-md text-[10.5px] font-semibold',
-                                m.role === 'editor'
-                                  ? 'bg-emerald-500/12 text-emerald-400'
-                                  : 'bg-blue-500/12 text-blue-400'
-                              )}
-                            >
-                              {m.role === 'editor' ? 'Editor' : 'Lector'}
+                            <Crown className="w-3.5 h-3.5" />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-semibold text-veyra-text truncate">
+                            {ownerInfo?.name || (isOwner ? 'Tú' : 'Propietario')}
+                          </p>
+                          {isOwner && (
+                            <span className="px-1 py-0.2 rounded bg-accent/15 text-accent text-[9.5px] font-semibold shrink-0">
+                              Tú
                             </span>
                           )}
                         </div>
+                        <p className="text-[10.5px] text-veyra-muted truncate">
+                          {ownerInfo?.email || 'Control total del recurso'}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/12 text-amber-400 text-[10px] font-semibold shrink-0">
+                      <Crown className="w-2.5 h-2.5" />
+                      <span>Propietario</span>
+                    </span>
+                  </div>
 
-              {!isOwner && (
-                <div className="pt-2">
-                  {!confirmLeave ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setConfirmLeave(true)}
-                      className="w-full"
-                    >
-                      <LogOut className="w-3.5 h-3.5 text-red-400" />
-                      <span>Abandonar este recurso</span>
-                    </Button>
+                  {collaborators.length === 0 ? (
+                    <div className="py-8 text-center space-y-1.5">
+                      <Users className="w-5 h-5 text-veyra-subtle mx-auto" />
+                      <p className="font-medium text-veyra-text text-xs">
+                        Aún no hay colaboradores
+                      </p>
+                      <p className="text-[11px] text-veyra-muted">
+                        Quienes acepten tu enlace aparecerán aquí.
+                      </p>
+                    </div>
+                  ) : filteredCollaborators.length === 0 ? (
+                    <p className="text-center text-veyra-muted py-6 text-[11px]">
+                      No se encontraron miembros con &ldquo;{memberSearch}&rdquo;.
+                    </p>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    filteredCollaborators.map((m) => {
+                      const isSelf = Boolean(effectiveUserId && m.member_id === effectiveUserId);
+                      const isBusy = updatingMemberId === m.collaboration_id;
+                      const isConfirmingRemove = confirmRemoveId === m.collaboration_id;
+
+                      return (
+                        <div key={m.collaboration_id} className="py-2.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={cn(
+                                  'w-7 h-7 rounded-full flex items-center justify-center text-[10.5px] font-semibold shrink-0',
+                                  getAvatarTone(m.member_id || m.name)
+                                )}
+                              >
+                                {getInitials(m.name)}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <p className="font-semibold text-veyra-text truncate">{m.name}</p>
+                                  {isSelf && (
+                                    <span className="px-1 py-0.2 rounded bg-accent/15 text-accent text-[9.5px] font-semibold shrink-0">
+                                      Tú
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[10.5px] text-veyra-muted truncate">
+                                  {m.email ||
+                                    (m.joined_at
+                                      ? `Se unió ${formatRelativeTime(m.joined_at).toLowerCase()}`
+                                      : 'Colaborador')}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isOwner ? (
+                                <>
+                                  <div className="inline-flex p-0.5 rounded bg-veyra-elevated/80">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleRoleChange(m, 'editor')}
+                                      className={cn(
+                                        'px-2 py-0.5 rounded text-[10.5px] font-medium transition-colors cursor-pointer',
+                                        m.role === 'editor'
+                                          ? 'bg-emerald-500/18 text-emerald-400 font-semibold'
+                                          : 'text-veyra-muted hover:text-veyra-text'
+                                      )}
+                                    >
+                                      Editor
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleRoleChange(m, 'viewer')}
+                                      className={cn(
+                                        'px-2 py-0.5 rounded text-[10.5px] font-medium transition-colors cursor-pointer',
+                                        m.role === 'viewer'
+                                          ? 'bg-blue-500/18 text-blue-400 font-semibold'
+                                          : 'text-veyra-muted hover:text-veyra-text'
+                                      )}
+                                    >
+                                      Lector
+                                    </button>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      setConfirmRemoveId(
+                                        isConfirmingRemove ? null : m.collaboration_id
+                                      )
+                                    }
+                                    title="Quitar acceso"
+                                    className={cn(
+                                      'p-1 rounded transition-colors cursor-pointer',
+                                      isConfirmingRemove
+                                        ? 'text-red-400 bg-red-500/15'
+                                        : 'text-veyra-subtle hover:text-red-400 hover:bg-red-500/10'
+                                    )}
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                </>
+                              ) : (
+                                <span
+                                  className={cn(
+                                    'px-2 py-0.5 rounded text-[10.5px] font-semibold',
+                                    m.role === 'editor'
+                                      ? 'bg-emerald-500/12 text-emerald-400'
+                                      : 'bg-blue-500/12 text-blue-400'
+                                  )}
+                                >
+                                  {m.role === 'editor' ? 'Editor' : 'Lector'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {isConfirmingRemove && isOwner && (
+                            <div className="flex items-center justify-between gap-2 pl-9 pt-1">
+                              <span className="text-[11px] text-veyra-muted">
+                                ¿Quitar acceso a {m.name}?
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setConfirmRemoveId(null)}
+                                  className="px-2 py-0.5 rounded text-[10.5px] font-medium text-veyra-muted hover:text-veyra-text hover:bg-veyra-hover cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleRemoveMember(m)}
+                                  className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-red-500/15 text-red-400 hover:bg-red-500/25 cursor-pointer"
+                                >
+                                  Quitar
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {!isOwner && (
+                  <div className="pt-2">
+                    {!confirmLeave ? (
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setConfirmLeave(false)}
-                        className="flex-1"
+                        onClick={() => setConfirmLeave(true)}
+                        className="w-full"
                       >
-                        Cancelar
+                        <LogOut className="w-3.5 h-3.5 text-red-400" />
+                        <span>Abandonar este recurso</span>
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        loading={leaving}
-                        onClick={handleLeave}
-                        className="flex-1 bg-red-500/90 hover:bg-red-500 text-white"
-                      >
-                        Confirmar salida
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 3: ACTIVITY */}
-          {activeTab === 'activity' && (
-            <div className="space-y-1">
-              {activities.length === 0 ? (
-                <div className="p-5 rounded-lg border border-dashed border-veyra-border bg-veyra-card text-center space-y-1.5">
-                  <div className="w-8 h-8 rounded-full bg-veyra-card border border-veyra-border flex items-center justify-center mx-auto text-veyra-muted">
-                    <Activity className="w-3.5 h-3.5" />
-                  </div>
-                  <p className="font-medium text-veyra-text text-xs">
-                    Sin actividad reciente
-                  </p>
-                  <p className="text-[11px] text-veyra-muted">
-                    Los cambios y colaboraciones aparecerán aquí.
-                  </p>
-                </div>
-              ) : (
-                <div className="relative pl-4 space-y-2.5 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-px before:bg-veyra-border">
-                  {activities.map((act) => {
-                    const actionMeta = ACTION_META[act.action] || {
-                      label: act.action,
-                      icon: Activity,
-                      toneClass: 'bg-veyra-elevated text-veyra-muted border-veyra-border',
-                    };
-                    const ActionIcon = actionMeta.icon;
-                    return (
-                      <div key={act.id} className="relative flex items-start gap-2.5 pl-2">
-                        <div
-                          className={cn(
-                            'absolute -left-4 top-1.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0',
-                            actionMeta.toneClass
-                          )}
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setConfirmLeave(false)}
+                          className="flex-1"
                         >
-                          <ActionIcon className="w-2.5 h-2.5" />
-                        </div>
-                        <div className="flex-1 min-w-0 p-2.5 rounded-lg bg-veyra-card border border-veyra-border">
-                          <div className="flex items-start justify-between gap-2">
+                          Cancelar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          loading={leaving}
+                          onClick={handleLeave}
+                          className="flex-1"
+                        >
+                          Confirmar salida
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: ACTIVITY */}
+            {activeTab === 'activity' && (
+              <div>
+                {activities.length === 0 ? (
+                  <div className="py-8 text-center space-y-1.5">
+                    <Activity className="w-5 h-5 text-veyra-subtle mx-auto" />
+                    <p className="font-medium text-veyra-text text-xs">
+                      Sin actividad reciente
+                    </p>
+                    <p className="text-[11px] text-veyra-muted">
+                      Los cambios y colaboraciones aparecerán aquí.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="relative pl-5 space-y-3 before:content-[''] before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-px before:bg-veyra-border/70">
+                    {activities.map((act) => {
+                      const actionMeta = ACTION_META[act.action] || {
+                        label: act.action,
+                        icon: Activity,
+                        toneClass: 'bg-veyra-elevated text-veyra-muted',
+                      };
+                      const ActionIcon = actionMeta.icon;
+                      return (
+                        <div key={act.id} className="relative flex items-start justify-between gap-2">
+                          <div
+                            className={cn(
+                              'absolute -left-5 top-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ring-2 ring-veyra-canvas',
+                              actionMeta.toneClass
+                            )}
+                          >
+                            <ActionIcon className="w-2.5 h-2.5" />
+                          </div>
+                          <div className="min-w-0 flex-1 pl-1.5">
                             <p className="text-veyra-text leading-snug">
                               <span className="font-semibold">
                                 {act.actor_name || 'Colaborador'}
@@ -1022,29 +1337,28 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                                 </span>
                               ) : null}
                             </p>
-                            {act.created_at && (
-                              <span
-                                title={new Date(act.created_at).toLocaleString()}
-                                className="text-[10px] text-veyra-subtle shrink-0 mt-0.5"
-                              >
-                                {formatRelativeTime(act.created_at)}
-                              </span>
+                            {act.details && (
+                              <p className="text-[10.5px] text-veyra-muted mt-0.5 truncate">
+                                {act.details}
+                              </p>
                             )}
                           </div>
-                          {act.details && (
-                            <p className="text-[10.5px] text-veyra-muted mt-1 truncate">
-                              {act.details}
-                            </p>
+                          {act.created_at && (
+                            <span
+                              title={new Date(act.created_at).toLocaleString()}
+                              className="text-[10px] text-veyra-subtle shrink-0 mt-0.5"
+                            >
+                              {formatRelativeTime(act.created_at)}
+                            </span>
                           )}
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </>

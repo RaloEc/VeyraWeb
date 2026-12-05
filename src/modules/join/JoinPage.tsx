@@ -82,9 +82,19 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
         setErrorMsg('Invitación no válida o expirada');
         setInvitation(null);
       } else {
-        // Validate expiration if present
-        if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) {
+        // Validate expiration and usage limit if present
+        const isExpired =
+          Boolean(data.expires_at) && new Date(data.expires_at as string).getTime() < Date.now();
+        const isExhausted =
+          data.max_uses !== null &&
+          data.max_uses !== undefined &&
+          (data.uses_count ?? 0) >= data.max_uses;
+
+        if (isExpired) {
           setErrorMsg('Invitación no válida o expirada');
+          setInvitation(null);
+        } else if (isExhausted) {
+          setErrorMsg('Este enlace ya alcanzó su límite máximo de usos');
           setInvitation(null);
         } else {
           setInvitation(data);

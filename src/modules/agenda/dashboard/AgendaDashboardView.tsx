@@ -6,6 +6,7 @@ import type { ReminderPriority, ReminderControlLevel } from '../../../types/remi
 import type { NoteTemplate } from '../../notes/templates/templatesData';
 import { GreetingWidget } from './widgets/GreetingWidget';
 import { QuickScratchpadWidget } from './widgets/QuickScratchpadWidget';
+import { JoinWithCodeWidget } from './widgets/JoinWithCodeWidget';
 import { UnifiedNotesWidget } from './widgets/UnifiedNotesWidget';
 import { QuickTemplatesWidget } from './widgets/QuickTemplatesWidget';
 import { useSharedNotes } from './useSharedNotes';
@@ -53,6 +54,7 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
   onSelectEvent,
   onSelectReminder,
   onSelectNote,
+  onSelectFolder,
   onCreateFromTemplate,
   onCreateNote,
   onOpenFullCalendar,
@@ -142,6 +144,30 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
 
   const handleOpenNewNote = () => onCreateNote(null, null, 'Nota rápida');
 
+  const handleJoinedResource = async ({
+    targetType,
+    targetId,
+  }: {
+    targetType?: string;
+    targetId?: string;
+    targetName?: string;
+    isBatch?: boolean;
+  }) => {
+    if (targetType === 'event') {
+      await eventsHook?.refresh?.();
+      if (targetId) onSelectEvent(targetId);
+    } else if (targetType === 'reminder') {
+      await remindersHook?.refresh?.();
+      if (targetId) onSelectReminder(targetId);
+    } else if (targetType === 'note') {
+      if (targetId) onSelectNote(targetId);
+    } else if (targetType === 'folder') {
+      if (targetId) onSelectFolder?.(targetId);
+    } else {
+      await Promise.all([eventsHook?.refresh?.(), remindersHook?.refresh?.()]);
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-[#F4F4F6] dark:bg-veyra-canvas overflow-hidden">
       <main className="flex-1 overflow-y-auto px-4 sm:px-6 xl:px-10 pt-4 xl:pt-5 2xl:pt-6 pb-12 custom-scrollbar">
@@ -165,6 +191,9 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
             }}
             onSelectNote={onSelectNote}
           />
+
+          {/* Join shared note, event or reminder by code */}
+          <JoinWithCodeWidget onJoinedResource={handleJoinedResource} />
 
           {/* Unified Notes (4 horizontal cards) */}
           <UnifiedNotesWidget

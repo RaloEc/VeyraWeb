@@ -47,6 +47,13 @@ export interface CollaboratorMember {
   joined_at: string | null;
 }
 
+export interface ResourceOwnerInfo {
+  id: string;
+  name: string;
+  email?: string;
+  avatar_url?: string | null;
+}
+
 async function resolveActorName(): Promise<{ userId: string; actorName: string } | null> {
   const {
     data: { user },
@@ -99,7 +106,11 @@ export const CollaborationService = {
     targetId: string,
     targetName: string,
     role: CollabRole = targetType === 'reminder' ? 'viewer' : 'editor',
-    isPublicMembers = true
+    isPublicMembers = true,
+    options?: {
+      expiresInHours?: number | null;
+      maxUses?: number | null;
+    }
   ): Promise<{ invitation: ShareInvitation; inviteUrl: string }> {
     const actor = await resolveActorName();
     if (!actor) {
@@ -126,6 +137,13 @@ export const CollaborationService = {
       role,
       is_public_members: isPublicMembers,
       status: 'pending',
+      ...(options?.expiresInHours === null
+        ? { expires_at: null }
+        : typeof options?.expiresInHours === 'number' && options.expiresInHours > 0
+          ? { expires_at: new Date(Date.now() + options.expiresInHours * 3600 * 1000).toISOString() }
+          : {}),
+      max_uses:
+        typeof options?.maxUses === 'number' && options.maxUses > 0 ? options.maxUses : null,
     };
 
     const { data, error } = await supabase
@@ -172,7 +190,12 @@ export const CollaborationService = {
 
     if (error || !data) return [];
     const now = Date.now();
-    return data.filter((inv) => !inv.expires_at || new Date(inv.expires_at).getTime() > now);
+    return data.filter((inv) => {
+      const notExpired = !inv.expires_at || new Date(inv.expires_at).getTime() > now;
+      const hasUsesLeft =
+        inv.max_uses === null || inv.max_uses === undefined || (inv.uses_count ?? 0) < inv.max_uses;
+      return notExpired && hasUsesLeft;
+    });
   },
 
   async revokeInvitation(invitationId: string): Promise<boolean> {
@@ -185,6 +208,54 @@ export const CollaborationService = {
       throw new Error(error.message || 'No se pudo revocar la invitación');
     }
     return true;
+  },
+
+  async getOwnerInfo(
+    targetType: CollabTargetType,
+    targetId: string,
+    ownerId?: string | null
+  ): Promise<ResourceOwnerInfo | null> {
+    try {
+      const { data, error } = await (supabase as any).rpc('get_resource_owner_info', {
+        p_target_type: targetType,
+        p_target_id: targetId,
+        p_owner_id: ownerId || null,
+      });
+
+      if (!error && data && typeof data === 'object' && data.id) {
+        return {
+          id: String(data.id),
+          name: String(data.name || 'Propietario'),
+          email: data.email ? String(data.email) : undefined,
+          avatar_url: data.avatar_url ? String(data.avatar_url) : null,
+        };
+      }
+    } catch {
+      // Fallback below
+    }
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user && (!ownerId || user.id === ownerId)) {
+        const displayName =
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.user_metadata?.settings?.userName ||
+          (user.email ? user.email.split('@')[0] : 'Propietario');
+        return {
+          id: user.id,
+          name: displayName,
+          email: user.email || undefined,
+          avatar_url: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
+        };
+      }
+    } catch {
+      // ignore
+    }
+
+    return null;
   },
 
   async getCollaborators(

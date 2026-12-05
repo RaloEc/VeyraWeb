@@ -153,6 +153,16 @@ function inspectTable(tableNode: PMNode, tablePos: number): TableStructureInfo {
   };
 }
 
+function findEnclosingTableAndCellFromSelection(
+  state: EditorState
+): { tablePos: number; tableNode: PMNode; cellPos: number; cellNode: PMNode } | null {
+  const { selection, doc } = state;
+  if (selection instanceof CellSelection) {
+    return findEnclosingTableAndCell(doc, selection.$anchorCell.pos + 1);
+  }
+  return findEnclosingTableAndCell(doc, selection.from);
+}
+
 function findEnclosingTableAndCell(
   doc: PMNode,
   pos: number
@@ -189,8 +199,14 @@ function findCellFromDOMTarget(
   view: EditorView,
   target: EventTarget | null
 ): { tablePos: number; cellPos: number; row: number; col: number } | null {
-  if (!(target instanceof HTMLElement)) return null;
-  const cellEl = target.closest('td, th') as HTMLElement | null;
+  const el =
+    target instanceof HTMLElement
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null;
+  if (!el) return null;
+  const cellEl = el.closest('td, th') as HTMLElement | null;
   if (!cellEl) return null;
 
   try {
@@ -228,6 +244,19 @@ function replaceCellTextInTr(
   const firstChild = cellNode.firstChild;
   const paragraphType = schema.nodes.paragraph;
   if (!paragraphType) return;
+
+  // Preservar el nodo <p> existente cuando la celda tiene un solo párrafo para no destruir
+  // el nodo DOM activo durante dblclick (evita pérdida de foco y auto-commit inmediato).
+  if (cellNode.childCount === 1 && firstChild && firstChild.type === paragraphType) {
+    const pContentStart = cellPos + 2;
+    const pContentEnd = cellPos + 1 + firstChild.nodeSize - 1;
+    if (newText) {
+      tr.replaceWith(pContentStart, pContentEnd, schema.text(newText));
+    } else if (pContentEnd > pContentStart) {
+      tr.delete(pContentStart, pContentEnd);
+    }
+    return;
+  }
 
   const paragraphAttrs = firstChild?.type === paragraphType ? firstChild.attrs : undefined;
   const contentNodes = newText ? [schema.text(newText)] : [];
@@ -1180,7 +1209,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
 
       apply(tr, prev, _oldState, newState): TableFormulaPluginState {
         const meta = tr.getMeta(tableFormulaPluginKey) as TableFormulaMeta | undefined;
-        const found = findEnclosingTableAndCell(newState.doc, newState.selection.from);
+        const found = findEnclosingTableAndCellFromSelection(newState);
 
         let activeTablePos: number | null = null;
         let activeCellPos: number | null = null;
@@ -1446,24 +1475,30 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         }
       }
 
-      // 3. Recalcular todas las tablas con fórmulas (saltando la celda actualmente en edición)
-      const editingCellPos = newPlugin?.editing?.cellPos ?? null;
-      const tablePositions: number[] = [];
-      tr.doc.descendants((node, pos) => {
-        if (node.type.name === 'table') {
-          tablePositions.push(pos);
-          return false;
-        }
-        return true;
-      });
+      // 3. Recalcular todas las tablas con fórmulas (saltando la celda actualmente en edición).
+      // IMPORTANTE: No recalcular ante transacciones remotas de Yjs (`y-sync$`) ni hidratación,
+      // porque si otro colaborador (o tu otra ventana abierta) está editando una fórmula (`=...`),
+      // recalcular desde el cliente remoto sobrescribiría su borrador de vuelta al resultado y
+      // le cerraría la edición / movería el cursor inmediatamente.
+      if (!isSyncOrHistorySkip) {
+        const editingCellPos = newPlugin?.editing?.cellPos ?? null;
+        const tablePositions: number[] = [];
+        tr.doc.descendants((node, pos) => {
+          if (node.type.name === 'table') {
+            tablePositions.push(pos);
+            return false;
+          }
+          return true;
+        });
 
-      // Recorrer de atrás hacia adelante para evitar corrimiento de posiciones entre tablas
-      for (let i = tablePositions.length - 1; i >= 0; i--) {
-        const tPos = tablePositions[i];
-        const skipPos =
-          editingCellPos !== null && newPlugin?.editing?.tablePos === tPos ? editingCellPos : null;
-        if (recalculateTableInTr(tr, tPos, newState.schema, skipPos)) {
-          modified = true;
+        // Recorrer de atrás hacia adelante para evitar corrimiento de posiciones entre tablas
+        for (let i = tablePositions.length - 1; i >= 0; i--) {
+          const tPos = tablePositions[i];
+          const skipPos =
+            editingCellPos !== null && newPlugin?.editing?.tablePos === tPos ? editingCellPos : null;
+          if (recalculateTableInTr(tr, tPos, newState.schema, skipPos)) {
+            modified = true;
+          }
         }
       }
 
@@ -1635,6 +1670,57 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         return DecorationSet.create(state.doc, decorations);
       },
 
+      handleDoubleClick(view, pos, event) {
+        if (!view.editable) return false;
+        const pluginState = tableFormulaPluginKey.getState(view.state);
+        if (pluginState?.editing) return false;
+
+        const enclosed = findEnclosingTableAndCell(view.state.doc, pos);
+        const targetCell = enclosed
+          ? { tablePos: enclosed.tablePos, cellPos: enclosed.cellPos }
+          : findCellFromDOMTarget(view, event.target);
+        if (!targetCell) return false;
+
+        const cellNode = view.state.doc.nodeAt(targetCell.cellPos);
+        const formula = cellNode?.attrs?.formula as string | null | undefined;
+        if (!formula) return false;
+
+        const tableNode = view.state.doc.nodeAt(targetCell.tablePos);
+        if (!tableNode || tableNode.type.name !== 'table') return false;
+
+        const info = inspectTable(tableNode, targetCell.tablePos);
+        const mapped = info.cellPosToInfo.get(targetCell.cellPos);
+        if (!mapped) return false;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const tr = view.state.tr;
+        replaceCellTextInTr(tr, targetCell.cellPos, formula, view.state.schema);
+        const updatedCell = tr.doc.nodeAt(targetCell.cellPos);
+        if (updatedCell) {
+          const targetEndPos = Math.max(
+            targetCell.cellPos + 2,
+            targetCell.cellPos + 1 + (updatedCell.firstChild?.nodeSize ?? 2) - 1
+          );
+          tr.setSelection(TextSelection.create(tr.doc, targetEndPos));
+        }
+        tr.setMeta(tableFormulaPluginKey, {
+          type: 'start-edit',
+          tablePos: targetCell.tablePos,
+          cellPos: targetCell.cellPos,
+          cellCoord: mapped.coord,
+          draftFormula: formula,
+          originalFormula: formula,
+          originalText: cellNode?.textContent || '',
+          source: 'cell',
+          skipAppend: true,
+        } satisfies TableFormulaMeta);
+        view.dispatch(tr);
+        view.focus();
+        return true;
+      },
+
       handleDOMEvents: {
         mousedown(view, event) {
           if (!view.editable || event.button !== 0) return false;
@@ -1789,32 +1875,42 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         dblclick(view, event) {
           if (!view.editable) return false;
           const pluginState = tableFormulaPluginKey.getState(view.state);
-          if (pluginState?.editing) return false;
-
           const targetCell = findCellFromDOMTarget(view, event.target);
           if (!targetCell) return false;
+
+          // Si handleDoubleClick ya abrió la edición de esta celda en mousedown #2,
+          // bloquear el dblclick nativo posterior para que no altere selección ni foco.
+          if (pluginState?.editing) {
+            if (pluginState.editing.cellPos === targetCell.cellPos) {
+              event.preventDefault();
+              event.stopPropagation();
+              return true;
+            }
+            return false;
+          }
 
           const cellNode = view.state.doc.nodeAt(targetCell.cellPos);
           const formula = cellNode?.attrs?.formula as string | null | undefined;
           if (!formula) return false;
 
-          const info = inspectTable(
-            view.state.doc.nodeAt(targetCell.tablePos)!,
-            targetCell.tablePos
-          );
+          const tableNode = view.state.doc.nodeAt(targetCell.tablePos);
+          if (!tableNode || tableNode.type.name !== 'table') return false;
+
+          const info = inspectTable(tableNode, targetCell.tablePos);
           const mapped = info.cellPosToInfo.get(targetCell.cellPos);
           if (!mapped) return false;
 
           event.preventDefault();
+          event.stopPropagation();
           const tr = view.state.tr;
           replaceCellTextInTr(tr, targetCell.cellPos, formula, view.state.schema);
           const updatedCell = tr.doc.nodeAt(targetCell.cellPos);
           if (updatedCell) {
-            const endPos = Math.max(
+            const targetEndPos = Math.max(
               targetCell.cellPos + 2,
               targetCell.cellPos + 1 + (updatedCell.firstChild?.nodeSize ?? 2) - 1
             );
-            tr.setSelection(TextSelection.create(tr.doc, endPos));
+            tr.setSelection(TextSelection.create(tr.doc, targetEndPos));
           }
           tr.setMeta(tableFormulaPluginKey, {
             type: 'start-edit',
@@ -2126,16 +2222,71 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         }
       };
 
+      // Track last rendered text of each formula cell DOM node to trigger smooth update animations
+      const lastFormulaTextByDom = new WeakMap<HTMLElement, string>();
+      const animationTimersByDom = new WeakMap<HTMLElement, number>();
+
+      const triggerFormulaCellAnimation = (dom: HTMLElement) => {
+        const existingTimer = animationTimersByDom.get(dom);
+        if (existingTimer !== undefined) {
+          window.clearTimeout(existingTimer);
+        }
+        dom.classList.remove('veyra-formula-updated');
+        // Force reflow so rapid consecutive edits restart the animation smoothly
+        void dom.offsetWidth;
+        dom.classList.add('veyra-formula-updated');
+
+        const cleanupTimer = window.setTimeout(() => {
+          dom.classList.remove('veyra-formula-updated');
+          animationTimersByDom.delete(dom);
+        }, 700);
+        animationTimersByDom.set(dom, cleanupTimer);
+      };
+
+      const syncFormulaCellAnimations = (view: EditorView, animateChanges: boolean) => {
+        if (typeof window === 'undefined') return;
+        const editingCellPos = tableFormulaPluginKey.getState(view.state)?.editing?.cellPos ?? null;
+
+        view.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') {
+            const formula = (node.attrs?.formula as string | null | undefined) || null;
+            if (!formula || !formula.startsWith('=')) return false;
+
+            const dom = view.nodeDOM(pos);
+            if (!(dom instanceof HTMLElement)) return false;
+
+            const nextText = node.textContent || '';
+            if (editingCellPos !== null && pos === editingCellPos) {
+              lastFormulaTextByDom.set(dom, nextText);
+              return false;
+            }
+
+            const prevText = lastFormulaTextByDom.get(dom);
+            lastFormulaTextByDom.set(dom, nextText);
+
+            if (animateChanges && prevText !== undefined && prevText !== nextText) {
+              triggerFormulaCellAnimation(dom);
+            }
+            return false;
+          }
+          return true;
+        });
+      };
+
       if (typeof window !== 'undefined') {
         window.addEventListener('scroll', onReposition, true);
         window.addEventListener('resize', onReposition);
       }
 
       syncPopup(editorView);
+      syncFormulaCellAnimations(editorView, false);
 
       return {
-        update(view) {
+        update(view, prevState) {
           syncPopup(view);
+          if (prevState.doc !== view.state.doc) {
+            syncFormulaCellAnimations(view, true);
+          }
         },
         destroy() {
           if (typeof window !== 'undefined') {

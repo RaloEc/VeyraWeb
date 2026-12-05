@@ -166,6 +166,17 @@ export class YjsSupabaseProvider {
         console.log(`👥 [Yjs Awareness] Colaboradores presentes (${users.length}):`, users.map((u) => u.name));
         this.options.onAwarenessChange?.(users);
       })
+      .on('presence', { event: 'join' }, ({ key }) => {
+        if (this.isDestroyed || !this.channel || this.status !== 'connected') return;
+        if (key === this.clientId) return;
+        // A new collaborator joined: bump local awareness clock so they receive our current cursor immediately
+        try {
+          const currentLocal = this.awareness.getLocalState();
+          if (currentLocal !== null) {
+            this.awareness.setLocalState({ ...currentLocal });
+          }
+        } catch (_) {}
+      })
       .subscribe(async (status) => {
         console.log(`📡 [Yjs Realtime] Estado de suscripción en "${channelName}":`, status);
         if (status === 'SUBSCRIBED') {
@@ -207,31 +218,20 @@ export class YjsSupabaseProvider {
           });
           console.log(`✨ [Yjs Realtime] Presencia registrada como: ${displayName} • PC`);
 
-          // Start periodic awareness heartbeat (every 4s) to prevent mobile watchdog from purging PC cursor
+          // Start periodic awareness heartbeat (every 10s) bumping local awareness clock
+          // so y-protocols' 30s outdatedTimeout never purges an idle collaborator's cursor
           if (this.awarenessHeartbeatInterval) {
             window.clearInterval(this.awarenessHeartbeatInterval);
           }
           this.awarenessHeartbeatInterval = window.setInterval(() => {
             if (this.isDestroyed || !this.channel || this.status !== 'connected') return;
             try {
-              if (this.awareness.getLocalState() !== null) {
-                const hbBytes = awarenessProtocol.encodeAwarenessUpdate(this.awareness, [this.awareness.clientID]);
-                const base64Awareness = uint8ArrayToBase64(hbBytes);
-                const sendPromise = this.channel.send({
-                  type: 'broadcast',
-                  event: 'AWARENESS_UPDATE',
-                  payload: {
-                    senderClientId: this.clientId,
-                    update: base64Awareness,
-                    timestamp: Date.now(),
-                  },
-                });
-                sendPromise?.catch((err) => {
-                  console.error('❌ [Yjs Awareness] Error en heartbeat broadcast:', err);
-                });
+              const currentLocal = this.awareness.getLocalState();
+              if (currentLocal !== null) {
+                this.awareness.setLocalState({ ...currentLocal });
               }
             } catch (_) {}
-          }, 4000);
+          }, 10000);
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           this.setStatus('disconnected');
         }

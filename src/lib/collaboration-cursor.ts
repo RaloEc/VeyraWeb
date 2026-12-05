@@ -62,16 +62,30 @@ export const CollaborationCursor = Extension.create<CollaborationCursorOptions>(
       return [];
     }
 
-    // Wrap setLocalStateField to prevent temporary DOM focus loss (e.g. switching to phone) from clearing remote cursor
+    // Wrap setLocalStateField AND setLocalState to prevent temporary DOM focus loss
+    // (e.g. switching windows or to phone) from clearing the remote cursor.
+    // @tiptap/y-tiptap v3 calls setLocalState({ ...current, cursor: null }) on focusout.
     if (!(awareness as any).__veyra_cursor_wrapped) {
       const originalSetLocalStateField = awareness.setLocalStateField.bind(awareness);
+      const originalSetLocalState = awareness.setLocalState.bind(awareness);
+
       awareness.setLocalStateField = (field: string, value: any) => {
         if (field === 'cursor' && value === null) {
-          // Preserve last known cursor position so collaborators on mobile can still see where the PC user is
           return;
         }
         return originalSetLocalStateField(field, value);
       };
+
+      awareness.setLocalState = (state: Record<string, any> | null) => {
+        if (state && 'cursor' in state && state.cursor === null) {
+          const prevCursor = awareness.getLocalState()?.cursor;
+          if (prevCursor) {
+            return originalSetLocalState({ ...state, cursor: prevCursor });
+          }
+        }
+        return originalSetLocalState(state);
+      };
+
       (awareness as any).__veyra_cursor_wrapped = true;
     }
 
