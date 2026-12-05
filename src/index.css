@@ -1693,31 +1693,27 @@ figcaption,
   border: 1.5px solid var(--table-custom-border, #cbd5e1);
 }
 
+.veyra-table:not(:has(col[style*="width"])) {
+  table-layout: auto;
+}
+
 .dark .veyra-table {
   border-color: var(--table-custom-border, #3f3f46);
 }
 
 /* ─── Alineación de Posición de Tablas (Izquierda, Centro, Derecha) ─── */
-.veyra-table[data-table-align="center"]:not([style*="width"]),
-.veyra-table[align="center"]:not([style*="width"]) {
-  width: fit-content !important;
-  max-width: 100% !important;
-}
-
-.veyra-table[data-table-align="right"]:not([style*="width"]),
-.veyra-table[align="right"]:not([style*="width"]) {
-  width: fit-content !important;
-  max-width: 100% !important;
-}
-
 .veyra-table[data-table-align="center"],
 .veyra-table[align="center"] {
+  width: fit-content !important;
+  max-width: 100% !important;
   margin-left: auto !important;
   margin-right: auto !important;
 }
 
 .veyra-table[data-table-align="right"],
 .veyra-table[align="right"] {
+  width: fit-content !important;
+  max-width: 100% !important;
   margin-left: auto !important;
   margin-right: 0 !important;
 }
@@ -1735,7 +1731,7 @@ figcaption,
 
 .veyra-table td,
 .veyra-table th {
-  min-width: 90px;
+  min-width: 72px;
   padding: 6px 10px;
   border: 1px solid var(--table-custom-border, #cbd5e1);
   vertical-align: middle;
@@ -1743,6 +1739,8 @@ figcaption,
   position: relative;
   text-align: inherit;
   line-height: 1.35;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .veyra-table p {
@@ -1902,6 +1900,37 @@ html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.sel
 .veyra-table .veyra-formula-error {
   color: #ef4444 !important;
   font-weight: 600;
+}
+
+.veyra-table td[data-number-format="currency"],
+.veyra-table th[data-number-format="currency"],
+.veyra-table td[data-number-format="accounting"],
+.veyra-table th[data-number-format="accounting"] {
+  text-align: right !important;
+  padding-left: 24px !important;
+  white-space: nowrap;
+}
+
+.veyra-table td[data-number-format="currency"]::before,
+.veyra-table th[data-number-format="currency"]::before,
+.veyra-table td[data-number-format="accounting"]::before,
+.veyra-table th[data-number-format="accounting"]::before {
+  content: attr(data-currency-symbol);
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  opacity: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+
+.veyra-table td[data-number-format="number"],
+.veyra-table th[data-number-format="number"],
+.veyra-table td[data-number-format="percent"],
+.veyra-table th[data-number-format="percent"] {
+  text-align: right !important;
+  white-space: nowrap;
 }
 
 .veyra-table .veyra-formula-editing-cell {
@@ -2238,7 +2267,7 @@ html:not(.dark) .a4-page-mode .ProseMirror,
   padding-left: 1.8pt;
 }
 
-.a4-page-mode .veyra-table {
+.a4-page-mode .veyra-table:not([data-table-align="center"]):not([data-table-align="right"]) {
   margin: 0 !important;
 }
 

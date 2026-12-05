@@ -31,6 +31,7 @@ import {
   Share2,
   Pin,
   CheckSquare,
+  CopyMinus,
 } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import { MorphIcon } from 'morphicons/react';
@@ -261,6 +262,17 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
   const [isSavingInlineSubfolder, setIsSavingInlineSubfolder] = useState(false);
   const colorPickerRef = useRef<HTMLDivElement>(null);
+
+  const hasAnyExpanded =
+    Object.values(expandedFolders).some(Boolean) ||
+    Object.values(expandedEventCategories).some(Boolean) ||
+    Object.values(expandedEvents).some(Boolean);
+
+  const handleCollapseAll = () => {
+    setExpandedFolders({});
+    setExpandedEventCategories({});
+    setExpandedEvents({});
+  };
 
   // Smooth exit animation state for deleting notes and folders
   const [exitingNoteIds, setExitingNoteIds] = useState<Set<string>>(() => new Set());
@@ -2283,6 +2295,21 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                       title="Nueva carpeta"
                     >
                       <FolderPlus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCollapseAll}
+                      disabled={!hasAnyExpanded}
+                      className={cn(
+                        'p-1 rounded transition-colors flex items-center justify-center',
+                        hasAnyExpanded
+                          ? 'text-veyra-subtle hover:text-veyra-text hover:bg-white/5 cursor-pointer'
+                          : 'text-veyra-subtle/40 cursor-default'
+                      )}
+                      title="Colapsar todas las carpetas y eventos"
+                      aria-label="Colapsar todas las carpetas y eventos"
+                    >
+                      <CopyMinus className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

@@ -35,14 +35,21 @@ import {
   duplicateTable,
 } from './extensions/TableExtensions';
 import {
+  adjustNumberDecimalsInSelection,
+  applyNumberFormatToSelection,
   cancelCellFormula,
   commitCellFormula,
+  getActiveCellNumberFormat,
   getSmartAutoSumRange,
   previewFormulaInActiveTable,
   startCellFormulaEdit,
   updateDraftFormulaFromBar,
   type TableFormulaPluginState,
 } from './extensions/TableFormulaPlugin';
+import {
+  CURRENCY_PRESETS,
+  NUMBER_FORMAT_OPTIONS,
+} from './utils/tableNumberFormat';
 
 const CELL_COLORS = [
   { label: 'Sin fondo', value: null, bgClass: 'bg-transparent border-dashed border-slate-400 dark:border-zinc-500' },
@@ -79,15 +86,9 @@ const EXTRA_FORMULAS = [
   { id: 'min', label: 'MIN', syntax: '=MIN(A1:A5)', desc: 'Valor mínimo', snippet: '=MIN(' },
   { id: 'max', label: 'MAX', syntax: '=MAX(A1:A5)', desc: 'Valor máximo', snippet: '=MAX(' },
   { id: 'count', label: 'CONTAR', syntax: '=CONTAR(A1:A5)', desc: 'Cuenta celdas numéricas', snippet: '=CONTAR(' },
-  { id: 'counta', label: 'CONTARA', syntax: '=CONTARA(A1:A5)', desc: 'Cuenta celdas no vacías', snippet: '=CONTARA(' },
-  { id: 'sumif', label: 'SUMAR.SI', syntax: '=SUMAR.SI(A1:A5, ">0")', desc: 'Suma con condición', snippet: '=SUMAR.SI(' },
-  { id: 'countif', label: 'CONTAR.SI', syntax: '=CONTAR.SI(A1:A5, ">0")', desc: 'Cuenta con condición', snippet: '=CONTAR.SI(' },
-  { id: 'if', label: 'SI', syntax: '=SI(A1>0, "OK", "No")', desc: 'Condición lógica', snippet: '=SI(' },
-  { id: 'and', label: 'Y', syntax: '=Y(A1>0, B1>0)', desc: 'Verdadero si todo se cumple', snippet: '=Y(' },
-  { id: 'or', label: 'O', syntax: '=O(A1>0, B1>0)', desc: 'Verdadero si algo se cumple', snippet: '=O(' },
-  { id: 'not', label: 'NO', syntax: '=NO(A1>0)', desc: 'Invierte condición lógica', snippet: '=NO(' },
   { id: 'abs', label: 'ABS', syntax: '=ABS(A1)', desc: 'Valor absoluto', snippet: '=ABS(' },
-  { id: 'round', label: 'REDONDEAR', syntax: '=REDONDEAR(A1, 2)', desc: 'Redondea a N decimales', snippet: '=REDONDEAR(' },
+  { id: 'round', label: 'REDONDEAR', syntax: '=REDONDEAR(A1; 2)', desc: 'Redondea a N decimales', snippet: '=REDONDEAR(' },
+  { id: 'if', label: 'SI', syntax: '=SI(A1>0; "OK"; "No")', desc: 'Condición lógica', snippet: '=SI(' },
   { id: 'custom', label: 'Escribir fórmula (=)', syntax: '=A1+B1', desc: 'Expresión libre con clics', snippet: '=' },
 ];
 
@@ -106,7 +107,7 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
   editor,
   sectionRef,
   onSaveTableAsTemplate,
-  onFocusFormulaBar,
+  onFocusFormulaBar: _onFocusFormulaBar,
 }) => {
   const [isColorMenuOpen, setIsColorMenuOpen] = useState(false);
   const [colorCoords, setColorCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -123,6 +124,12 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
   const [isFxMenuOpen, setIsFxMenuOpen] = useState(false);
   const [fxCoords, setFxCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
+  const [isNumFmtMenuOpen, setIsNumFmtMenuOpen] = useState(false);
+  const [numFmtCoords, setNumFmtCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+
+  const [isCurrencyMenuOpen, setIsCurrencyMenuOpen] = useState(false);
+  const [currencyCoords, setCurrencyCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+
   const [isCopied, setIsCopied] = useState(false);
 
   const colorBtnRef = useRef<HTMLButtonElement>(null);
@@ -135,6 +142,10 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
   const deleteMenuRef = useRef<HTMLDivElement>(null);
   const fxBtnRef = useRef<HTMLButtonElement>(null);
   const fxMenuRef = useRef<HTMLDivElement>(null);
+  const numFmtBtnRef = useRef<HTMLButtonElement>(null);
+  const numFmtMenuRef = useRef<HTMLDivElement>(null);
+  const currencyBtnRef = useRef<HTMLButtonElement>(null);
+  const currencyMenuRef = useRef<HTMLDivElement>(null);
 
   const computeCoords = (btn: HTMLButtonElement | null, popoverWidth: number) => {
     if (!btn) return { top: 0, left: 0 };
@@ -153,6 +164,8 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
   const updateMergePosition = useCallback(() => setMergeCoords(computeCoords(mergeBtnRef.current, 224)), []);
   const updateDeletePosition = useCallback(() => setDeleteCoords(computeCoords(deleteBtnRef.current, 210)), []);
   const updateFxPosition = useCallback(() => setFxCoords(computeCoords(fxBtnRef.current, 244)), []);
+  const updateNumFmtPosition = useCallback(() => setNumFmtCoords(computeCoords(numFmtBtnRef.current, 236)), []);
+  const updateCurrencyPosition = useCallback(() => setCurrencyCoords(computeCoords(currencyBtnRef.current, 210)), []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -197,15 +210,47 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
       ) {
         setIsFxMenuOpen(false);
       }
+      if (
+        numFmtMenuRef.current &&
+        !numFmtMenuRef.current.contains(target) &&
+        numFmtBtnRef.current &&
+        !numFmtBtnRef.current.contains(target)
+      ) {
+        setIsNumFmtMenuOpen(false);
+      }
+      if (
+        currencyMenuRef.current &&
+        !currencyMenuRef.current.contains(target) &&
+        currencyBtnRef.current &&
+        !currencyBtnRef.current.contains(target)
+      ) {
+        setIsCurrencyMenuOpen(false);
+      }
     };
 
-    if (isColorMenuOpen || isStyleMenuOpen || isMergeMenuOpen || isDeleteMenuOpen || isFxMenuOpen) {
+    if (
+      isColorMenuOpen ||
+      isStyleMenuOpen ||
+      isMergeMenuOpen ||
+      isDeleteMenuOpen ||
+      isFxMenuOpen ||
+      isNumFmtMenuOpen ||
+      isCurrencyMenuOpen
+    ) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isColorMenuOpen, isStyleMenuOpen, isMergeMenuOpen, isDeleteMenuOpen, isFxMenuOpen]);
+  }, [
+    isColorMenuOpen,
+    isStyleMenuOpen,
+    isMergeMenuOpen,
+    isDeleteMenuOpen,
+    isFxMenuOpen,
+    isNumFmtMenuOpen,
+    isCurrencyMenuOpen,
+  ]);
 
   useEffect(() => {
     const handleResizeOrScroll = () => {
@@ -214,6 +259,8 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
       if (isMergeMenuOpen) updateMergePosition();
       if (isDeleteMenuOpen) updateDeletePosition();
       if (isFxMenuOpen) updateFxPosition();
+      if (isNumFmtMenuOpen) updateNumFmtPosition();
+      if (isCurrencyMenuOpen) updateCurrencyPosition();
     };
     window.addEventListener('resize', handleResizeOrScroll, { passive: true });
     window.addEventListener('scroll', handleResizeOrScroll, { passive: true });
@@ -227,11 +274,15 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
     isMergeMenuOpen,
     isDeleteMenuOpen,
     isFxMenuOpen,
+    isNumFmtMenuOpen,
+    isCurrencyMenuOpen,
     updateColorPosition,
     updateStylePosition,
     updateMergePosition,
     updateDeletePosition,
     updateFxPosition,
+    updateNumFmtPosition,
+    updateCurrencyPosition,
   ]);
 
   if (!editor) return null;
@@ -242,7 +293,13 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
     setIsMergeMenuOpen(false);
     setIsDeleteMenuOpen(false);
     setIsFxMenuOpen(false);
+    setIsNumFmtMenuOpen(false);
+    setIsCurrencyMenuOpen(false);
   };
+
+  const activeNumFmt = getActiveCellNumberFormat(editor);
+  const activeNumFmtMeta =
+    NUMBER_FORMAT_OPTIONS.find((opt) => opt.id === activeNumFmt.format) || NUMBER_FORMAT_OPTIONS[0];
 
   const currentTableAttrs = (() => {
     try {
@@ -283,12 +340,11 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
     if (presetId === 'sum') {
       const smartRange = getSmartAutoSumRange(editor);
       if (smartRange) {
-        initial = `=SUM(${smartRange})`;
+        initial = `=SUMA(${smartRange})`;
       }
     }
     closeAllMenus();
-    startCellFormulaEdit(editor, initial, 'bar');
-    onFocusFormulaBar?.();
+    startCellFormulaEdit(editor, initial, 'cell');
   };
 
   const handleCopyTable = async () => {
@@ -624,10 +680,10 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
             <div className="flex items-center gap-0.5">
               {ribbonBtn(
                 false,
-                () => handleApplyFormula('sum', '=SUM('),
+                () => handleApplyFormula('sum', '=SUMA('),
                 <span className="font-serif font-bold text-accent text-xs leading-none">Σ</span>,
                 'Suma',
-                'Insertar =SUM(...) (detecta números arriba o a la izquierda)'
+                'Insertar =SUMA(...) (detecta números arriba o a la izquierda)'
               )}
               {ribbonBtn(
                 false,
@@ -678,6 +734,114 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
           </div>
           <div className="text-[10px] leading-none text-veyra-muted/80 font-medium text-center pt-1 tracking-tight">
             Fórmulas
+          </div>
+        </div>
+
+        <div className="w-[1px] self-stretch my-1 bg-accent/20 shrink-0" />
+
+        {/* Grupo 4b: Número (Formatos tipo Excel) */}
+        <div className="flex flex-col justify-between shrink-0 px-2.5">
+          <div className="flex-1 flex flex-col justify-center gap-0.5">
+            <button
+              ref={numFmtBtnRef}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const next = !isNumFmtMenuOpen;
+                closeAllMenus();
+                if (next) {
+                  updateNumFmtPosition();
+                  setIsNumFmtMenuOpen(true);
+                }
+              }}
+              title="Formato de número de las celdas seleccionadas"
+              className={cn(
+                'h-6 px-2 rounded-md border transition-colors cursor-pointer flex items-center justify-between gap-2 min-w-[126px] text-[11px] font-medium',
+                isNumFmtMenuOpen
+                  ? 'bg-accent/15 border-accent/40 text-accent'
+                  : 'bg-black/5 dark:bg-white/5 border-veyra-border/70 text-veyra-text hover:bg-black/10 dark:hover:bg-white/10'
+              )}
+            >
+              <span className="truncate">{activeNumFmtMeta.label}</span>
+              <ChevronDown
+                className={cn(
+                  'w-3 h-3 opacity-70 shrink-0 transition-transform duration-150',
+                  isNumFmtMenuOpen && 'rotate-180'
+                )}
+              />
+            </button>
+
+            <div className="flex items-center gap-0.5">
+              <div className="inline-flex items-center">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    applyNumberFormatToSelection(editor, {
+                      format: 'currency',
+                      currencySymbol: activeNumFmt.currencySymbol || '$',
+                    })
+                  }
+                  title={`Formato de moneda (${activeNumFmt.currencySymbol || '$'})`}
+                  className={cn(
+                    'h-6 px-1.5 rounded-l-md transition-colors cursor-pointer flex items-center justify-center text-[11.5px] font-semibold',
+                    activeNumFmt.format === 'currency' || activeNumFmt.format === 'accounting'
+                      ? 'bg-accent/15 text-accent'
+                      : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+                  )}
+                >
+                  {activeNumFmt.currencySymbol || '$'}
+                </button>
+                <button
+                  ref={currencyBtnRef}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    const next = !isCurrencyMenuOpen;
+                    closeAllMenus();
+                    if (next) {
+                      updateCurrencyPosition();
+                      setIsCurrencyMenuOpen(true);
+                    }
+                  }}
+                  title="Elegir símbolo de moneda"
+                  className="h-6 px-0.5 rounded-r-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center"
+                >
+                  <ChevronDown className="w-2.5 h-2.5" />
+                </button>
+              </div>
+
+              {iconBtn(
+                activeNumFmt.format === 'percent',
+                () => applyNumberFormatToSelection(editor, { format: 'percent' }),
+                <span className="text-[11px] font-semibold leading-none">%</span>,
+                'Estilo porcentual'
+              )}
+              {iconBtn(
+                activeNumFmt.format === 'number',
+                () => applyNumberFormatToSelection(editor, { format: 'number' }),
+                <span className="text-[10px] font-mono font-semibold leading-none">000</span>,
+                'Estilo millares / número (1,234.50)'
+              )}
+
+              <div className="w-[1px] h-3.5 bg-veyra-border mx-0.5 shrink-0" />
+
+              {iconBtn(
+                false,
+                () => adjustNumberDecimalsInSelection(editor, 1),
+                <span className="text-[9.5px] font-mono font-semibold leading-none">←.0</span>,
+                'Aumentar decimales'
+              )}
+              {iconBtn(
+                false,
+                () => adjustNumberDecimalsInSelection(editor, -1),
+                <span className="text-[9.5px] font-mono font-semibold leading-none">.0→</span>,
+                'Disminuir decimales'
+              )}
+            </div>
+          </div>
+          <div className="text-[10px] leading-none text-veyra-muted/80 font-medium text-center pt-1 tracking-tight">
+            Número
           </div>
         </div>
 
@@ -976,6 +1140,103 @@ export const EditorTableRibbonSection: React.FC<EditorTableRibbonSectionProps> =
                 </button>
               ))}
             </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Popover: Selector de Formato de Número */}
+      {isNumFmtMenuOpen &&
+        createPortal(
+          <div
+            ref={numFmtMenuRef}
+            style={{ position: 'fixed', top: `${numFmtCoords.top}px`, left: `${numFmtCoords.left}px`, zIndex: 9999 }}
+            className="p-1.5 w-[236px] rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 shadow-xl text-xs space-y-0.5 text-slate-800 dark:text-zinc-100 select-none animate-in fade-in zoom-in-95 duration-100"
+          >
+            <div className="px-2 pt-0.5 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider">
+              Formato de número
+            </div>
+            <div className="max-h-[290px] overflow-y-auto space-y-0.5 pr-0.5">
+              {NUMBER_FORMAT_OPTIONS.map((opt) => {
+                const isSelected = activeNumFmt.format === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      applyNumberFormatToSelection(editor, {
+                        format: opt.id,
+                        currencySymbol:
+                          opt.id === 'currency' || opt.id === 'accounting'
+                            ? activeNumFmt.currencySymbol || '$'
+                            : activeNumFmt.currencySymbol,
+                      });
+                      setIsNumFmtMenuOpen(false);
+                    }}
+                    className={cn(
+                      'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg transition-colors text-left cursor-pointer',
+                      isSelected
+                        ? 'bg-accent/15 text-accent'
+                        : 'hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200'
+                    )}
+                  >
+                    <span className="w-6 text-center font-mono text-[11px] font-bold opacity-80 shrink-0">
+                      {opt.iconText}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11.5px] font-semibold leading-tight">{opt.label}</div>
+                      <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-tight mt-0.5 truncate">
+                        {opt.example}
+                      </div>
+                    </div>
+                    {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-accent" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Popover: Símbolos de Moneda */}
+      {isCurrencyMenuOpen &&
+        createPortal(
+          <div
+            ref={currencyMenuRef}
+            style={{ position: 'fixed', top: `${currencyCoords.top}px`, left: `${currencyCoords.left}px`, zIndex: 9999 }}
+            className="p-1.5 w-[210px] rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 shadow-xl text-xs space-y-0.5 text-slate-800 dark:text-zinc-100 select-none animate-in fade-in zoom-in-95 duration-100"
+          >
+            <div className="px-2 pt-0.5 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider">
+              Moneda
+            </div>
+            {CURRENCY_PRESETS.map((cur) => {
+              const isSelected =
+                (activeNumFmt.format === 'currency' || activeNumFmt.format === 'accounting') &&
+                (activeNumFmt.currencySymbol || '$') === cur.symbol;
+              return (
+                <button
+                  key={cur.symbol}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    applyNumberFormatToSelection(editor, {
+                      format: activeNumFmt.format === 'accounting' ? 'accounting' : 'currency',
+                      currencySymbol: cur.symbol,
+                    });
+                    setIsCurrencyMenuOpen(false);
+                  }}
+                  className={cn(
+                    'w-full flex items-center justify-between px-2 py-1.5 rounded-lg transition-colors text-left cursor-pointer',
+                    isSelected
+                      ? 'bg-accent/15 text-accent font-semibold'
+                      : 'hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200'
+                  )}
+                >
+                  <span className="text-[11.5px]">{cur.label}</span>
+                  {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-accent" />}
+                </button>
+              );
+            })}
           </div>,
           document.body
         )}

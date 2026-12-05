@@ -94,7 +94,7 @@ export const AIPromptNodeView: React.FC<NodeViewProps> = (props) => {
 
         // 2. Buscar si hay imágenes previas en la nota
         const nearbyImages: Array<{ src: string; mimeType: string }> = [];
-        doc.nodesBetween(Math.max(0, pos - 3000), pos, (node) => {
+        doc.nodesBetween(Math.max(0, pos - 12000), pos, (node) => {
           if (node.type.name === 'image' && node.attrs.src) {
             const src = String(node.attrs.src);
             let mimeType = 'image/jpeg';

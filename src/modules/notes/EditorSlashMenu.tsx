@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import {
   Heading1,
@@ -479,9 +480,9 @@ export const EditorSlashMenu: React.FC<EditorSlashMenuProps> = ({ editor, onOpen
     }
   }, [isOpen, selectedIndex]);
 
-  if (!isOpen || filteredItems.length === 0) return null;
+  if (!isOpen || filteredItems.length === 0 || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       style={{
@@ -528,7 +529,8 @@ export const EditorSlashMenu: React.FC<EditorSlashMenuProps> = ({ editor, onOpen
           </button>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -82,20 +82,14 @@ const BORDER_COLORS = [
 const FORMULA_PRESETS = [
   { id: 'sum', label: 'SUMA', syntax: '=SUMA(A1:A5)', desc: 'Suma celdas o rangos', snippet: '=SUMA(' },
   { id: 'avg', label: 'PROMEDIO', syntax: '=PROMEDIO(A1:A5)', desc: 'Media aritmética', snippet: '=PROMEDIO(' },
-  { id: 'sub', label: 'RESTA', syntax: '=RESTA(A1, B1)', desc: 'Resta valores en orden', snippet: '=RESTA(' },
+  { id: 'sub', label: 'RESTA', syntax: '=RESTA(A1; B1)', desc: 'Resta valores en orden', snippet: '=RESTA(' },
   { id: 'product', label: 'PRODUCTO', syntax: '=PRODUCTO(A1:A5)', desc: 'Multiplica valores', snippet: '=PRODUCTO(' },
   { id: 'min', label: 'MIN', syntax: '=MIN(A1:A5)', desc: 'Valor mínimo', snippet: '=MIN(' },
   { id: 'max', label: 'MAX', syntax: '=MAX(A1:A5)', desc: 'Valor máximo', snippet: '=MAX(' },
   { id: 'count', label: 'CONTAR', syntax: '=CONTAR(A1:A5)', desc: 'Cuenta celdas numéricas', snippet: '=CONTAR(' },
-  { id: 'counta', label: 'CONTARA', syntax: '=CONTARA(A1:A5)', desc: 'Cuenta celdas no vacías', snippet: '=CONTARA(' },
-  { id: 'sumif', label: 'SUMAR.SI', syntax: '=SUMAR.SI(A1:A5, ">0")', desc: 'Suma con condición', snippet: '=SUMAR.SI(' },
-  { id: 'countif', label: 'CONTAR.SI', syntax: '=CONTAR.SI(A1:A5, ">0")', desc: 'Cuenta con condición', snippet: '=CONTAR.SI(' },
-  { id: 'if', label: 'SI', syntax: '=SI(A1>0, "OK", "No")', desc: 'Condición lógica', snippet: '=SI(' },
-  { id: 'and', label: 'Y', syntax: '=Y(A1>0, B1>0)', desc: 'Verdadero si todo se cumple', snippet: '=Y(' },
-  { id: 'or', label: 'O', syntax: '=O(A1>0, B1>0)', desc: 'Verdadero si algo se cumple', snippet: '=O(' },
-  { id: 'not', label: 'NO', syntax: '=NO(A1>0)', desc: 'Invierte condición lógica', snippet: '=NO(' },
   { id: 'abs', label: 'ABS', syntax: '=ABS(A1)', desc: 'Valor absoluto', snippet: '=ABS(' },
-  { id: 'round', label: 'REDONDEAR', syntax: '=REDONDEAR(A1, 2)', desc: 'Redondea a N decimales', snippet: '=REDONDEAR(' },
+  { id: 'round', label: 'REDONDEAR', syntax: '=REDONDEAR(A1; 2)', desc: 'Redondea a N decimales', snippet: '=REDONDEAR(' },
+  { id: 'if', label: 'SI', syntax: '=SI(A1>0; "OK"; "No")', desc: 'Condición lógica', snippet: '=SI(' },
   { id: 'custom', label: 'Escribir fórmula (=)', syntax: '=A1+B1', desc: 'Expresión libre con clics', snippet: '=' },
 ];
 
@@ -493,19 +487,11 @@ export const EditorTableBubbleMenu: React.FC<EditorTableBubbleMenuProps> = ({
     if (presetId === 'sum') {
       const smartRange = getSmartAutoSumRange(editor);
       if (smartRange) {
-        initial = `=SUM(${smartRange})`;
+        initial = `=SUMA(${smartRange})`;
       }
     }
     setIsFxMenuOpen(false);
-    startCellFormulaEdit(editor, initial, 'bar');
-    requestAnimationFrame(() => {
-      const inputEl = formulaInputRef.current;
-      if (inputEl) {
-        inputEl.focus();
-        const len = inputEl.value.length;
-        inputEl.setSelectionRange(len, len);
-      }
-    });
+    startCellFormulaEdit(editor, initial, 'cell');
   };
 
   const handleSetCellColor = (color: string | null) => {

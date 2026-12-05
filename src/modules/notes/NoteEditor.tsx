@@ -2256,6 +2256,31 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               ? sheet.getBoundingClientRect().width / sheet.offsetWidth || 1
               : 1;
 
+          const buildPushCss = (
+            target: BreakableItem,
+            neededVal: number,
+            baseVal: number
+          ): string => {
+            if (target.prop !== 'padding-top') {
+              return `${target.selector} { ${target.prop}: ${neededVal}px !important; }`;
+            }
+            const pushDelta = Math.max(0, neededVal - baseVal);
+            const cellRule = `${target.selector} { padding-top: ${neededVal}px !important; vertical-align: top !important;${
+              pushDelta > 12
+                ? ` background-image: linear-gradient(to bottom, var(--table-custom-border, #cbd5e1) 1px, transparent 1px) !important; background-position: 0 ${pushDelta}px !important; background-repeat: no-repeat !important; background-size: 100% 1px !important;`
+                : ''
+            } }`;
+            if (pushDelta > 12) {
+              const rowSelector = target.selector
+                .split(',')
+                .map((s) => s.trim().replace(/\s*>\s*(td|th)$/, ''))
+                .filter((s, idx, arr) => arr.indexOf(s) === idx)
+                .join(', ');
+              return `${cellRule}\n${rowSelector} { clip-path: inset(${pushDelta}px -2px -2px -2px) !important; }`;
+            }
+            return cellRule;
+          };
+
           const applyPushToTarget = (target: BreakableItem, desiredTop: number) => {
             const vScale = getVisualScale();
             const sRect = sheet.getBoundingClientRect();
@@ -2266,12 +2291,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               parseFloat(target.prop === 'margin-top' ? cs.marginTop : cs.paddingTop) || 0;
             let neededVal = Math.max(0, Math.round(baseVal + (desiredTop - currentTop)));
 
-            const extraRule =
-              target.prop === 'padding-top' ? ' vertical-align: top !important;' : '';
             const ruleIndex = rules.length;
-            rules.push(
-              `${target.selector} { ${target.prop}: ${neededVal}px !important;${extraRule} }`
-            );
+            rules.push(buildPushCss(target, neededVal, baseVal));
             styleEl.textContent = rules.join('\n');
 
             // Verificar posición real en el DOM tras aplicar la regla (compensa colapso de márgenes CSS)
@@ -2281,8 +2302,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             const diff = Math.round(desiredTop - actualTop);
             if (Math.abs(diff) > 1) {
               neededVal = Math.max(0, neededVal + diff);
-              rules[ruleIndex] =
-                `${target.selector} { ${target.prop}: ${neededVal}px !important;${extraRule} }`;
+              rules[ruleIndex] = buildPushCss(target, neededVal, baseVal);
               styleEl.textContent = rules.join('\n');
             }
           };

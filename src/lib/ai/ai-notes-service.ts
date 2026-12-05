@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { isVeyraAttachmentUri, resolveAttachmentUri } from '../storage';
 import {
   extractPlainTextLength,
   sanitizeAiHtmlOutput,
@@ -102,6 +103,17 @@ Puedes usar y combinar todas estas etiquetas y atributos cuando la orden lo requ
    - Tabla (type = "table" o dentro de rich_text):
      <table><thead><tr><th><p>Columna</p></th></tr></thead><tbody><tr><td><p>Dato</p></td></tr></tbody></table>
      (Toda celda th y td DEBE llevar un <p> dentro; opcionalmente puede tener style="background-color: #HEX" o data-background-color="#HEX").
+     - Atributos opcionales en <table>: data-table-style="default | minimal | striped | borderless" y data-table-align="left | center | right".
+     - Fórmulas tipo Excel en celdas (<td> o <th>): usa data-formula="=..." (ej. <td data-formula="=SUMA(B2:B5)"><p>0</p></td>).
+       - Coordenadas exactas: las columnas se cuentan desde A (1ª col = A, 2ª col = B, 3ª col = C...) y las filas desde 1 (la cabecera <thead> es la fila 1: A1, B1, C1...; la primera fila de <tbody> es la fila 2: A2, B2, C2...). Verifica bien el número de columna antes de escribir la referencia.
+       - Sintaxis de rangos vs argumentos: usa DOS PUNTOS (:) exclusivamente para rangos contiguos (ej. =SUMA(B2:B3)), y PUNTO Y COMA (;) para separar argumentos individuales no contiguos (ej. =RESTA(C4;C8)). NUNCA uses ";" para indicar un rango.
+       - Funciones disponibles: SUMA (SUM), PROMEDIO (AVG/AVERAGE), RESTA (SUB), PRODUCTO (PRODUCT/MUL), MIN, MAX, CONTAR (COUNT), ABS, REDONDEAR (ROUND), SI (IF).
+       - Operadores: +, -, *, /, ^, %, comparaciones (=, !=, <>, <, >, <=, >=) y rangos (A2:A5).
+       - Cuando el usuario pida totales, subtotales, promedios, cálculos o tablas financieras/presupuestos/notas, usa data-formula en las celdas calculadas (pon <p>0</p> dentro y el editor calculará el valor automáticamente).
+     - Formato numérico en celdas (<td> o <th>):
+       - data-number-format="general | number | currency | accounting | shortDate | longDate | time | percent | fraction | scientific | text"
+       - data-number-decimals="2" (opcional) y data-currency-symbol="$" (o "€", "£", "¥", "₡", "₲", "Bs").
+       - Ejemplo combinado: <td data-formula="=SUMA(B2:B5)" data-number-format="currency" data-number-decimals="2" data-currency-symbol="$"><p>0</p></td>.
    - Bloque de código (type = "code"): <pre><code class="language-{lenguaje}">{código limpio}</code></pre>
    - Fórmulas LaTeX (type = "math" o dentro de rich_text):
      Bloque: <div data-type="math-block" data-latex="{fórmula LaTeX}"></div>
@@ -233,12 +245,23 @@ export async function generateNoteContentWithAI(
         rawImages.slice(-4).map(async (img) => {
           try {
             let base64 = '';
-            if (img.src.startsWith('data:')) {
-              base64 = img.src.replace(/^data:[^;]+;base64,/, '');
+            let resolvedMime = img.mimeType || 'image/jpeg';
+            let targetSrc = img.src;
+            if (isVeyraAttachmentUri(targetSrc)) {
+              targetSrc = await resolveAttachmentUri(targetSrc);
+            }
+
+            if (targetSrc.startsWith('data:')) {
+              const mimeMatch = targetSrc.match(/^data:([^;]+);base64,/);
+              if (mimeMatch?.[1]) resolvedMime = mimeMatch[1];
+              base64 = targetSrc.replace(/^data:[^;]+;base64,/, '');
             } else {
-              const imgRes = await fetch(img.src);
+              const imgRes = await fetch(targetSrc);
               if (imgRes.ok) {
                 const blob = await imgRes.blob();
+                if (blob.type && blob.type.startsWith('image/')) {
+                  resolvedMime = blob.type;
+                }
                 base64 = await new Promise<string>((resolve, reject) => {
                   const reader = new FileReader();
                   reader.onloadend = () => {
@@ -253,7 +276,7 @@ export async function generateNoteContentWithAI(
             if (base64) {
               return {
                 base64Data: base64,
-                mimeType: img.mimeType || 'image/jpeg',
+                mimeType: resolvedMime,
               };
             }
           } catch (imgErr) {

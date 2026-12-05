@@ -4,39 +4,83 @@ import { selectedRect, CellSelection, mergeCells, TableMap } from '@tiptap/pm/ta
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { toast } from '../../../lib/toast';
-import { createTableFormulaPlugin } from './TableFormulaPlugin';
+import { createTableFormulaPlugin, handleTableFormulaEnterKey, handleTableFormulaTabKey } from './TableFormulaPlugin';
+
+function createSharedCellAttributes() {
+  return {
+    backgroundColor: {
+      default: null,
+      parseHTML: (element: HTMLElement) =>
+        element.style.backgroundColor || element.getAttribute('data-background-color') || null,
+      renderHTML: (attributes: Record<string, any>) => {
+        if (!attributes.backgroundColor) {
+          return {};
+        }
+        return {
+          style: `background-color: ${attributes.backgroundColor};`,
+          'data-background-color': attributes.backgroundColor,
+        };
+      },
+    },
+    formula: {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute('data-formula') || null,
+      renderHTML: (attributes: Record<string, any>) => {
+        if (!attributes.formula) {
+          return {};
+        }
+        return {
+          'data-formula': attributes.formula,
+          'data-is-formula': 'true',
+        };
+      },
+    },
+    numberFormat: {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute('data-number-format') || null,
+      renderHTML: (attributes: Record<string, any>) => {
+        if (!attributes.numberFormat || attributes.numberFormat === 'general') {
+          return {};
+        }
+        return { 'data-number-format': attributes.numberFormat };
+      },
+    },
+    numberDecimals: {
+      default: null,
+      parseHTML: (element: HTMLElement) => {
+        const raw = element.getAttribute('data-number-decimals');
+        if (raw === null) return null;
+        const parsed = Number.parseInt(raw, 10);
+        return Number.isFinite(parsed) ? parsed : null;
+      },
+      renderHTML: (attributes: Record<string, any>) => {
+        if (typeof attributes.numberDecimals !== 'number') {
+          return {};
+        }
+        return { 'data-number-decimals': String(attributes.numberDecimals) };
+      },
+    },
+    currencySymbol: {
+      default: null,
+      parseHTML: (element: HTMLElement) => element.getAttribute('data-currency-symbol') || null,
+      renderHTML: (attributes: Record<string, any>) => {
+        if (attributes.currencySymbol) {
+          return { 'data-currency-symbol': attributes.currencySymbol };
+        }
+        if (attributes.numberFormat === 'currency' || attributes.numberFormat === 'accounting') {
+          return { 'data-currency-symbol': '$' };
+        }
+        return {};
+      },
+    },
+  };
+}
 
 export const CustomTableCell = TableCell.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      backgroundColor: {
-        default: null,
-        parseHTML: (element: HTMLElement) =>
-          element.style.backgroundColor || element.getAttribute('data-background-color') || null,
-        renderHTML: (attributes: Record<string, any>) => {
-          if (!attributes.backgroundColor) {
-            return {};
-          }
-          return {
-            style: `background-color: ${attributes.backgroundColor};`,
-            'data-background-color': attributes.backgroundColor,
-          };
-        },
-      },
-      formula: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('data-formula') || null,
-        renderHTML: (attributes: Record<string, any>) => {
-          if (!attributes.formula) {
-            return {};
-          }
-          return {
-            'data-formula': attributes.formula,
-            'data-is-formula': 'true',
-          };
-        },
-      },
+      ...createSharedCellAttributes(),
     };
   },
 });
@@ -45,33 +89,7 @@ export const CustomTableHeader = TableHeader.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      backgroundColor: {
-        default: null,
-        parseHTML: (element: HTMLElement) =>
-          element.style.backgroundColor || element.getAttribute('data-background-color') || null,
-        renderHTML: (attributes: Record<string, any>) => {
-          if (!attributes.backgroundColor) {
-            return {};
-          }
-          return {
-            style: `background-color: ${attributes.backgroundColor};`,
-            'data-background-color': attributes.backgroundColor,
-          };
-        },
-      },
-      formula: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute('data-formula') || null,
-        renderHTML: (attributes: Record<string, any>) => {
-          if (!attributes.formula) {
-            return {};
-          }
-          return {
-            'data-formula': attributes.formula,
-            'data-is-formula': 'true',
-          };
-        },
-      },
+      ...createSharedCellAttributes(),
     };
   },
 });
@@ -110,6 +128,12 @@ export function createRowResizingPlugin() {
     rowPos: number;
     startHeight: number;
     startY: number;
+    scale: number;
+    edge: 'top' | 'bottom';
+    initialHeightAttr: string | null;
+    lastDispatchedAttr: string | null;
+    rafId: number | null;
+    pendingHeightAttr: string | null | undefined;
   } | null = null;
 
   let indicatorLine: HTMLDivElement | null = null;
@@ -130,7 +154,25 @@ export function createRowResizingPlugin() {
     return indicatorLine;
   }
 
-  function getTargetRowFromEvent(view: any, event: MouseEvent): { tr: HTMLTableRowElement; rowPos: number } | null {
+  function resolveRowPos(view: any, tr: HTMLTableRowElement): number | null {
+    try {
+      const pos = view.posAtDOM(tr, 0);
+      const $pos = view.state.doc.resolve(pos);
+      for (let d = $pos.depth; d >= 0; d--) {
+        if ($pos.node(d).type.name === 'tableRow') {
+          return $pos.before(d);
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function getTargetRowFromEvent(
+    view: any,
+    event: MouseEvent
+  ): { tr: HTMLTableRowElement; rowPos: number; edge: 'top' | 'bottom' } | null {
     const target = event.target as HTMLElement | null;
     if (!target) return null;
 
@@ -144,29 +186,69 @@ export function createRowResizingPlugin() {
     if (!tr) return null;
 
     const rect = cell.getBoundingClientRect();
-    // Prioridad al redimensionador de columna si está en la esquina derecha
-    if (event.clientX >= rect.right - 8) return null;
+    // Prioridad al redimensionador de columna si está en los bordes laterales
+    if (event.clientX >= rect.right - 8 || event.clientX <= rect.left + 4) return null;
 
-    // Detecta si está cerca del borde inferior (área táctil de 8px)
-    const isNearBottom = event.clientY >= rect.bottom - 6 && event.clientY <= rect.bottom + 4;
-    if (!isNearBottom) return null;
+    const isNearBottom = event.clientY >= rect.bottom - 5 && event.clientY <= rect.bottom + 4;
+    const isNearTop = event.clientY >= rect.top - 4 && event.clientY <= rect.top + 5;
 
-    try {
-      const pos = view.posAtDOM(tr, 0);
-      const $pos = view.state.doc.resolve(pos);
-      for (let d = $pos.depth; d >= 0; d--) {
-        if ($pos.node(d).type.name === 'tableRow') {
-          return { tr, rowPos: $pos.before(d) };
-        }
-      }
-    } catch {
-      return null;
+    if (isNearBottom) {
+      const rowPos = resolveRowPos(view, tr);
+      if (rowPos !== null) return { tr, rowPos, edge: 'bottom' };
     }
+
+    if (isNearTop) {
+      // Si hay una fila arriba, redimensionar la fila superior desde su borde inferior (comportamiento Excel)
+      const prevTr = tr.previousElementSibling;
+      if (prevTr instanceof HTMLTableRowElement) {
+        const prevRowPos = resolveRowPos(view, prevTr);
+        if (prevRowPos !== null) return { tr: prevTr, rowPos: prevRowPos, edge: 'bottom' };
+      }
+      // En la primera fila, permitir ajustar desde su borde superior
+      const rowPos = resolveRowPos(view, tr);
+      if (rowPos !== null) return { tr, rowPos, edge: 'top' };
+    }
+
     return null;
+  }
+
+  function setResizeCursor(view: any, active: boolean) {
+    document.body.style.cursor = active ? 'row-resize' : '';
+    if (view?.dom instanceof HTMLElement) {
+      view.dom.style.cursor = active ? 'row-resize' : '';
+    }
+  }
+
+  function dispatchRowHeight(view: any, rowPos: number, heightAttr: string | null, addToHistory: boolean) {
+    try {
+      const node = view.state.doc.nodeAt(rowPos);
+      if (node && node.type.name === 'tableRow' && node.attrs?.height !== heightAttr) {
+        const trTx = view.state.tr.setNodeMarkup(rowPos, null, {
+          ...node.attrs,
+          height: heightAttr,
+        });
+        if (!addToHistory) {
+          trTx.setMeta('addToHistory', false);
+        }
+        view.dispatch(trTx);
+      }
+    } catch (err) {
+      console.error('Error aplicando altura de fila:', err);
+    }
   }
 
   return new Plugin({
     key: rowResizingPluginKey,
+    view() {
+      return {
+        destroy() {
+          if (indicatorLine && indicatorLine.parentNode) {
+            indicatorLine.parentNode.removeChild(indicatorLine);
+          }
+          indicatorLine = null;
+        },
+      };
+    },
     props: {
       handleDOMEvents: {
         mousemove(view, event) {
@@ -176,19 +258,28 @@ export function createRowResizingPlugin() {
           const rowInfo = getTargetRowFromEvent(view, event);
           if (rowInfo) {
             hoveredTr = rowInfo.tr;
-            document.body.style.cursor = 'row-resize';
+            setResizeCursor(view, true);
           } else if (hoveredTr) {
             hoveredTr = null;
-            document.body.style.cursor = '';
+            setResizeCursor(view, false);
           }
           return false;
         },
-        mouseleave() {
+        mouseleave(view) {
           if (!activeHandle && hoveredTr) {
             hoveredTr = null;
-            document.body.style.cursor = '';
+            setResizeCursor(view, false);
           }
           return false;
+        },
+        dblclick(view, event) {
+          if (!view.editable) return false;
+          const rowInfo = getTargetRowFromEvent(view, event);
+          if (!rowInfo) return false;
+
+          event.preventDefault();
+          dispatchRowHeight(view, rowInfo.rowPos, null, true);
+          return true;
         },
         mousedown(view, event) {
           if (!view.editable || event.button !== 0) return false;
@@ -196,80 +287,107 @@ export function createRowResizingPlugin() {
           const rowInfo = getTargetRowFromEvent(view, event);
           if (!rowInfo) return false;
 
-          const { tr, rowPos } = rowInfo;
+          const { tr, rowPos, edge } = rowInfo;
           const rect = tr.getBoundingClientRect();
-          const startHeight = rect.height;
-          const startY = event.clientY;
+          const unscaledHeight = tr.offsetHeight || rect.height;
+          const scale = unscaledHeight > 0 ? rect.height / unscaledHeight : 1;
+          const rowNode = view.state.doc.nodeAt(rowPos);
+          const initialHeightAttr = (rowNode?.attrs?.height as string | null | undefined) ?? null;
 
           activeHandle = {
             trElement: tr,
             rowPos,
-            startHeight,
-            startY,
+            startHeight: unscaledHeight,
+            startY: event.clientY,
+            scale: scale > 0 ? scale : 1,
+            edge,
+            initialHeightAttr,
+            lastDispatchedAttr: initialHeightAttr,
+            rafId: null,
+            pendingHeightAttr: undefined,
           };
 
           const indicator = ensureIndicator();
           indicator.style.display = 'block';
-          indicator.style.top = `${rect.bottom}px`;
+          indicator.style.top = `${edge === 'top' ? rect.top : rect.bottom}px`;
           indicator.style.left = `${rect.left}px`;
           indicator.style.width = `${rect.width}px`;
 
-          document.body.style.cursor = 'row-resize';
+          setResizeCursor(view, true);
           document.body.style.userSelect = 'none';
 
           const onWindowMouseMove = (e: MouseEvent) => {
             if (!activeHandle) return;
-            const deltaY = e.clientY - activeHandle.startY;
-            // El mínimo es justo el tamaño necesario para el texto (~24px)
+            e.preventDefault();
+            const rawDelta = (e.clientY - activeHandle.startY) / activeHandle.scale;
+            const deltaY = activeHandle.edge === 'top' ? -rawDelta : rawDelta;
             const minHeight = 24;
-            const newHeight = Math.max(minHeight, activeHandle.startHeight + deltaY);
+            const newHeight = Math.max(minHeight, Math.round(activeHandle.startHeight + deltaY));
+            const heightAttr = newHeight <= 28 ? null : `${newHeight}px`;
 
-            activeHandle.trElement.style.height = `${newHeight}px`;
-
-            const curRect = activeHandle.trElement.getBoundingClientRect();
-            indicator.style.top = `${curRect.bottom}px`;
-            indicator.style.left = `${curRect.left}px`;
-            indicator.style.width = `${curRect.width}px`;
+            activeHandle.pendingHeightAttr = heightAttr;
+            if (activeHandle.rafId === null) {
+              activeHandle.rafId = requestAnimationFrame(() => {
+                if (!activeHandle) return;
+                activeHandle.rafId = null;
+                const targetAttr = activeHandle.pendingHeightAttr;
+                if (targetAttr !== undefined && targetAttr !== activeHandle.lastDispatchedAttr) {
+                  activeHandle.lastDispatchedAttr = targetAttr;
+                  dispatchRowHeight(view, activeHandle.rowPos, targetAttr, false);
+                }
+                const liveDom = view.nodeDOM(activeHandle.rowPos);
+                const liveTr = liveDom instanceof HTMLTableRowElement ? liveDom : activeHandle.trElement;
+                const curRect = liveTr.getBoundingClientRect();
+                indicator.style.top = `${activeHandle.edge === 'top' ? curRect.top : curRect.bottom}px`;
+                indicator.style.left = `${curRect.left}px`;
+                indicator.style.width = `${curRect.width}px`;
+              });
+            }
           };
 
           const onWindowMouseUp = (e: MouseEvent) => {
             window.removeEventListener('mousemove', onWindowMouseMove);
             window.removeEventListener('mouseup', onWindowMouseUp);
 
-            document.body.style.cursor = '';
+            setResizeCursor(view, false);
             document.body.style.userSelect = '';
             indicator.style.display = 'none';
 
             if (!activeHandle) return;
+            if (activeHandle.rafId !== null) {
+              cancelAnimationFrame(activeHandle.rafId);
+              activeHandle.rafId = null;
+            }
 
-            const deltaY = e.clientY - activeHandle.startY;
+            const rawDelta = (e.clientY - activeHandle.startY) / activeHandle.scale;
+            const deltaY = activeHandle.edge === 'top' ? -rawDelta : rawDelta;
             const minHeight = 24;
             const newHeight = Math.max(minHeight, Math.round(activeHandle.startHeight + deltaY));
+            const finalHeightAttr = newHeight <= 28 ? null : `${newHeight}px`;
 
-            const { rowPos } = activeHandle;
+            const { rowPos, initialHeightAttr, lastDispatchedAttr } = activeHandle;
             activeHandle = null;
             hoveredTr = null;
 
-            try {
-              const node = view.state.doc.nodeAt(rowPos);
-              if (node && node.type.name === 'tableRow') {
-                // Si la altura se reduce al mínimo natural (<= 28px), se limpia el atributo para que sea auto
-                const heightAttr = newHeight <= 28 ? null : `${newHeight}px`;
-                const trTx = view.state.tr.setNodeMarkup(rowPos, null, {
-                  ...node.attrs,
-                  height: heightAttr,
-                });
-                view.dispatch(trTx);
+            if (Math.abs(rawDelta) < 2) {
+              if (lastDispatchedAttr !== initialHeightAttr) {
+                dispatchRowHeight(view, rowPos, initialHeightAttr, false);
               }
-            } catch (err) {
-              console.error('Error aplicando altura de fila:', err);
+              return;
             }
+
+            // Registrar un único paso limpio en el historial de deshacer
+            if (lastDispatchedAttr !== initialHeightAttr) {
+              dispatchRowHeight(view, rowPos, initialHeightAttr, false);
+            }
+            dispatchRowHeight(view, rowPos, finalHeightAttr, true);
           };
 
           window.addEventListener('mousemove', onWindowMouseMove);
           window.addEventListener('mouseup', onWindowMouseUp);
 
           event.preventDefault();
+          event.stopPropagation();
           return true;
         },
       },
@@ -376,7 +494,16 @@ export const CustomTable = Table.extend({
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
+      Tab: () => {
+        if (handleTableFormulaTabKey(this.editor.view)) {
+          return true;
+        }
+        return this.editor.commands.goToNextCell();
+      },
       Enter: () => {
+        if (handleTableFormulaEnterKey(this.editor.view, false)) {
+          return true;
+        }
         if (this.editor.isActive('table')) {
           return moveSelectionToAdjacentRow(this.editor, 'down');
         }
@@ -389,6 +516,9 @@ export const CustomTable = Table.extend({
         return false;
       },
       'Shift-Enter': () => {
+        if (handleTableFormulaEnterKey(this.editor.view, true)) {
+          return true;
+        }
         if (this.editor.isActive('table')) {
           return moveSelectionToAdjacentRow(this.editor, 'up');
         }
@@ -399,8 +529,8 @@ export const CustomTable = Table.extend({
   addProseMirrorPlugins() {
     return [
       createTableFormulaPlugin(),
-      ...(this.parent?.() || []),
       createRowResizingPlugin(),
+      ...(this.parent?.() || []),
     ];
   },
 }).configure({

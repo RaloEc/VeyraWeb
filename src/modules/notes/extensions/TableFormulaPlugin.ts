@@ -1,6 +1,6 @@
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { TableMap } from '@tiptap/pm/tables';
+import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Editor } from '@tiptap/core';
 import {
@@ -10,12 +10,18 @@ import {
   coordsToCellRef,
   evaluateTableGrid,
   extractFormulaReferences,
+  formatFormulaResult,
   FORMULA_FUNCTION_CATALOG,
   isFormulaError,
   parseCellNumericValue,
   type FormulaFunctionInfo,
   type TableGridCellInput,
 } from '../utils/tableFormulaEngine';
+import {
+  formatCellValue,
+  type CellNumberFormatConfig,
+  type CellNumberFormatId,
+} from '../utils/tableNumberFormat';
 
 export interface ActiveFormulaSession {
   tablePos: number;
@@ -97,6 +103,7 @@ function inspectTable(tableNode: PMNode, tablePos: number): TableStructureInfo {
       if (!cellNode) continue;
 
       const formula = (cellNode.attrs?.formula as string | null | undefined) || null;
+      const numberFormat = (cellNode.attrs?.numberFormat as string | null | undefined) || null;
       const text = cellNode.textContent || '';
 
       gridInputs.push({
@@ -104,6 +111,17 @@ function inspectTable(tableNode: PMNode, tablePos: number): TableStructureInfo {
         col: c,
         text,
         formula,
+        decimalSeparator:
+          numberFormat === 'currency' ||
+          numberFormat === 'accounting' ||
+          numberFormat === 'number' ||
+          numberFormat === 'percent'
+            ? ','
+            : 'auto',
+        treatDashAsZero:
+          numberFormat === 'number' ||
+          numberFormat === 'currency' ||
+          numberFormat === 'accounting',
       });
 
       if (!cellPosToInfo.has(cellPos)) {
@@ -251,14 +269,160 @@ function recalculateTableInTr(
     const computed = results.get(`${cell.row},${cell.col}`);
     if (computed === undefined) continue;
 
+    const numberFormat = (cell.cellNode.attrs?.numberFormat as CellNumberFormatId | null | undefined) || null;
+    const numberDecimals = (cell.cellNode.attrs?.numberDecimals as number | null | undefined) ?? null;
+    const currencySymbol = (cell.cellNode.attrs?.currencySymbol as string | null | undefined) || null;
+
+    const displayText =
+      numberFormat && numberFormat !== 'general' && numberFormat !== 'text'
+        ? formatCellValue(computed, {
+            format: numberFormat,
+            decimals: numberDecimals,
+            currencySymbol,
+            omitSymbol: numberFormat === 'currency' || numberFormat === 'accounting',
+          })
+        : computed;
+
     const currentText = cell.cellNode.textContent || '';
-    if (currentText !== computed) {
-      replaceCellTextInTr(tr, cell.cellPos, computed, schema);
+    if (currentText !== displayText) {
+      replaceCellTextInTr(tr, cell.cellPos, displayText, schema);
       modified = true;
     }
   }
 
   return modified;
+}
+
+/**
+ * Obtiene la configuración de formato numérico de la celda activa.
+ */
+export function getActiveCellNumberFormat(editor: Editor | null): CellNumberFormatConfig {
+  if (!editor || editor.isDestroyed) {
+    return { format: 'general', decimals: null, currencySymbol: '$' };
+  }
+  const found = findEnclosingTableAndCell(editor.state.doc, editor.state.selection.from);
+  if (!found) {
+    return { format: 'general', decimals: null, currencySymbol: '$' };
+  }
+  const attrs = found.cellNode.attrs || {};
+  return {
+    format: ((attrs.numberFormat as CellNumberFormatId | null | undefined) || 'general'),
+    decimals: (attrs.numberDecimals as number | null | undefined) ?? null,
+    currencySymbol: (attrs.currencySymbol as string | null | undefined) || '$',
+  };
+}
+
+/**
+ * Aplica formato numérico (General, Número, Moneda, Porcentaje, etc.) a las celdas seleccionadas.
+ */
+export function applyNumberFormatToSelection(
+  editor: Editor | null,
+  patch: Partial<CellNumberFormatConfig>
+): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  const { state, view } = editor;
+  const { selection } = state;
+
+  const targetCells: Array<{ pos: number; node: PMNode }> = [];
+  if (selection instanceof CellSelection) {
+    selection.forEachCell((node, pos) => {
+      targetCells.push({ pos, node });
+    });
+  } else {
+    const found = findEnclosingTableAndCell(state.doc, selection.from);
+    if (found) {
+      targetCells.push({ pos: found.cellPos, node: found.cellNode });
+    }
+  }
+
+  if (targetCells.length === 0) return false;
+
+  // Orden descendente para no invalidar offsets al reemplazar texto
+  const sorted = [...targetCells].sort((a, b) => b.pos - a.pos);
+  const tr = state.tr;
+  const affectedTables = new Set<number>();
+
+  for (const { pos, node } of sorted) {
+    const enclosing = findEnclosingTableAndCell(tr.doc, pos + 1);
+    if (enclosing) affectedTables.add(enclosing.tablePos);
+
+    const prevFormat = (node.attrs?.numberFormat as CellNumberFormatId | null | undefined) || 'general';
+    const nextFormat = patch.format ?? prevFormat;
+    const nextDecimals = patch.decimals !== undefined ? patch.decimals : (node.attrs?.numberDecimals ?? null);
+    const nextSymbol = patch.currencySymbol !== undefined ? patch.currencySymbol : (node.attrs?.currencySymbol ?? null);
+    const prevTreatDashAsZero =
+      prevFormat === 'number' || prevFormat === 'currency' || prevFormat === 'accounting';
+
+    tr.setNodeMarkup(pos, null, {
+      ...node.attrs,
+      numberFormat: nextFormat === 'general' ? null : nextFormat,
+      numberDecimals: nextFormat === 'general' ? null : nextDecimals,
+      currencySymbol: nextFormat === 'general' ? null : nextSymbol,
+    });
+
+    const formula = (node.attrs?.formula as string | null | undefined) || null;
+    if (!formula) {
+      const currentText = node.textContent || '';
+      if (currentText.trim()) {
+        if (nextFormat === 'general') {
+          const parsed = parseCellNumericValue(currentText, {
+            treatDashAsZero: prevTreatDashAsZero,
+          });
+          if (parsed !== null) {
+            const plain = formatFormulaResult(parsed);
+            if (plain !== currentText) {
+              replaceCellTextInTr(tr, pos, plain, state.schema);
+            }
+          }
+        } else if (nextFormat !== 'text') {
+          const formatted = formatCellValue(currentText, {
+            format: nextFormat,
+            decimals: nextDecimals,
+            currencySymbol: nextSymbol,
+            omitSymbol: nextFormat === 'currency' || nextFormat === 'accounting',
+            treatDashAsZero: prevTreatDashAsZero,
+          });
+          if (formatted !== currentText) {
+            replaceCellTextInTr(tr, pos, formatted, state.schema);
+          }
+        }
+      }
+    }
+  }
+
+  // Recalcular tablas afectadas (para actualizar celdas con fórmula y sus dependientes)
+  const tablePositions = Array.from(affectedTables).sort((a, b) => b - a);
+  for (const tPos of tablePositions) {
+    recalculateTableInTr(tr, tPos, state.schema, null);
+  }
+
+  view.dispatch(tr);
+  view.focus();
+  return true;
+}
+
+/**
+ * Aumenta o disminuye la cantidad de decimales en las celdas seleccionadas.
+ */
+export function adjustNumberDecimalsInSelection(
+  editor: Editor | null,
+  delta: 1 | -1
+): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  const current = getActiveCellNumberFormat(editor);
+  const nextFormat: CellNumberFormatId =
+    current.format === 'general' || current.format === 'text' ? 'number' : current.format;
+  const baseDecimals =
+    typeof current.decimals === 'number'
+      ? current.decimals
+      : nextFormat === 'number' || nextFormat === 'currency' || nextFormat === 'accounting' || nextFormat === 'percent' || nextFormat === 'scientific'
+        ? 2
+        : 0;
+  const nextDecimals = Math.max(0, Math.min(10, baseDecimals + delta));
+  return applyNumberFormatToSelection(editor, {
+    format: nextFormat,
+    decimals: nextDecimals,
+  });
 }
 
 /**
@@ -401,8 +565,6 @@ const RANGE_SUGGEST_FUNCTIONS = new Set([
   'MAX',
   'COUNT',
   'CONTAR',
-  'COUNTA',
-  'CONTARA',
   'PRODUCT',
   'PRODUCTO',
   'MUL',
@@ -476,6 +638,13 @@ function acceptFormulaSuggestionInView(
     formula: suggestion.fullFormula,
   });
   recalculateTableInTr(tr, editing.tablePos, state.schema, null);
+
+  const updatedCell = tr.doc.nodeAt(editing.cellPos);
+  if (updatedCell) {
+    const endAnchor = Math.max(editing.cellPos + 1, editing.cellPos + updatedCell.nodeSize - 1);
+    tr.setSelection(TextSelection.near(tr.doc.resolve(endAnchor), -1)).scrollIntoView();
+  }
+
   tr.setMeta(tableFormulaPluginKey, {
     type: 'commit',
     skipAppend: true,
@@ -856,6 +1025,131 @@ function dispatchReferenceInsert(
   view.focus();
 }
 
+/**
+ * Maneja la tecla Enter / Shift+Enter cuando hay una edición de fórmula activa.
+ * Se exporta para darle prioridad también desde addKeyboardShortcuts de TipTap.
+ */
+export function handleTableFormulaEnterKey(view: EditorView, shiftKey = false): boolean {
+  if (!view.editable) return false;
+  const pluginState = tableFormulaPluginKey.getState(view.state);
+  if (!pluginState?.editing) return false;
+
+  const { editing } = pluginState;
+  const cellNode = view.state.doc.nodeAt(editing.cellPos);
+  const draftForAc = cellNode?.textContent || editing.draftFormula;
+  const autocompleteCtx = editing.source === 'cell' ? getAutocompleteContext(draftForAc) : null;
+
+  if (
+    autocompleteCtx &&
+    (autocompleteCtx.query.length > 0 ||
+      (editing.autocompleteIndex !== undefined && editing.autocompleteIndex >= 0))
+  ) {
+    const targetIdx = Math.max(0, editing.autocompleteIndex ?? 0);
+    const chosen = autocompleteCtx.items[targetIdx];
+    if (chosen) {
+      return insertAutocompleteFunctionInView(view, editing, chosen.name, autocompleteCtx);
+    }
+  }
+
+  const rawText = draftForAc.trim();
+  const tr = view.state.tr;
+
+  if (rawText.startsWith('=')) {
+    const finalFormula = autoCloseParentheses(rawText);
+    tr.setNodeMarkup(editing.cellPos, null, {
+      ...cellNode!.attrs,
+      formula: finalFormula,
+    });
+    recalculateTableInTr(tr, editing.tablePos, view.state.schema, null);
+  } else if (cellNode) {
+    tr.setNodeMarkup(editing.cellPos, null, {
+      ...cellNode.attrs,
+      formula: null,
+    });
+    replaceCellTextInTr(tr, editing.cellPos, rawText, view.state.schema);
+    recalculateTableInTr(tr, editing.tablePos, view.state.schema, null);
+  }
+
+  // Mover a la celda inferior (Enter) o superior (Shift+Enter) tras confirmar
+  const updatedTable = tr.doc.nodeAt(editing.tablePos);
+  if (updatedTable && updatedTable.type.name === 'table') {
+    const map = TableMap.get(updatedTable);
+    const tableStart = editing.tablePos + 1;
+    const rect = map.findCell(editing.cellPos - tableStart);
+    const targetRow = shiftKey ? rect.top - 1 : rect.bottom;
+    if (targetRow >= 0 && targetRow < map.height) {
+      const targetRel = map.map[targetRow * map.width + rect.left];
+      const targetCellPos = tableStart + targetRel;
+      const targetCell = updatedTable.nodeAt(targetRel);
+      if (targetCell) {
+        const endAnchor = Math.max(targetCellPos + 1, targetCellPos + targetCell.nodeSize - 1);
+        tr.setSelection(TextSelection.near(tr.doc.resolve(endAnchor), -1)).scrollIntoView();
+      }
+    }
+  }
+
+  tr.setMeta(tableFormulaPluginKey, {
+    type: 'commit',
+    skipAppend: true,
+  } satisfies TableFormulaMeta);
+  view.dispatch(tr);
+  return true;
+}
+
+/**
+ * Maneja la tecla Tab cuando hay una edición de fórmula activa (sugerencia inteligente o autocompletado).
+ * Se exporta para darle prioridad también desde addKeyboardShortcuts de TipTap.
+ */
+export function handleTableFormulaTabKey(view: EditorView): boolean {
+  if (!view.editable) return false;
+  const pluginState = tableFormulaPluginKey.getState(view.state);
+  if (!pluginState?.editing) return false;
+
+  const { editing } = pluginState;
+  const cellNodeForAc = view.state.doc.nodeAt(editing.cellPos);
+  const draftForAc = cellNodeForAc?.textContent || editing.draftFormula;
+  const autocompleteCtx = editing.source === 'cell' ? getAutocompleteContext(draftForAc) : null;
+
+  const acIdx = editing.autocompleteIndex;
+  // Si el usuario no navegó manualmente por la lista y hay sugerencia inteligente, aceptarla con Tab
+  if (acIdx === undefined || acIdx < 0) {
+    const tableNode = view.state.doc.nodeAt(editing.tablePos);
+    if (tableNode && tableNode.type.name === 'table') {
+      const info = inspectTable(tableNode, editing.tablePos);
+      const suggestion = computeFormulaSuggestion(info, editing.cellPos, draftForAc);
+      if (suggestion && (draftForAc.trim() === '=' || !autocompleteCtx || autocompleteCtx.query.length === 0)) {
+        return acceptFormulaSuggestionInView(view, editing, suggestion);
+      }
+    }
+  }
+
+  if (autocompleteCtx && autocompleteCtx.items.length > 0) {
+    const targetIdx = Math.max(0, acIdx ?? 0);
+    const chosen = autocompleteCtx.items[targetIdx];
+    if (chosen) {
+      return insertAutocompleteFunctionInView(view, editing, chosen.name, autocompleteCtx);
+    }
+  }
+
+  // Si no había sugerencia ni autocompletado aplicable, confirmar la fórmula antes de dejar avanzar
+  const rawText = draftForAc.trim();
+  const tr = view.state.tr;
+  if (rawText.startsWith('=') && cellNodeForAc) {
+    const finalFormula = autoCloseParentheses(rawText);
+    tr.setNodeMarkup(editing.cellPos, null, {
+      ...cellNodeForAc.attrs,
+      formula: finalFormula,
+    });
+    recalculateTableInTr(tr, editing.tablePos, view.state.schema, null);
+    tr.setMeta(tableFormulaPluginKey, {
+      type: 'commit',
+      skipAppend: true,
+    } satisfies TableFormulaMeta);
+    view.dispatch(tr);
+  }
+  return false;
+}
+
 export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
   return new Plugin<TableFormulaPluginState>({
     key: tableFormulaPluginKey,
@@ -1066,6 +1360,44 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         }
       }
 
+      // 1b. Si el usuario salió de una celda normal que tiene formato numérico configurado, formatear su valor
+      const isSyncOrHistorySkip = transactions.some(
+        (t) => Boolean(t.getMeta('y-sync$')) || t.getMeta('addToHistory') === false
+      );
+      if (
+        !isSyncOrHistorySkip &&
+        oldPlugin &&
+        oldPlugin.activeCellPos !== null &&
+        oldPlugin.activeCellPos !== newPlugin?.activeCellPos &&
+        !oldPlugin.editing
+      ) {
+        let mappedPrevCell = oldPlugin.activeCellPos;
+        for (const t of transactions) {
+          mappedPrevCell = t.mapping.map(mappedPrevCell);
+        }
+        const prevCellNode = tr.doc.nodeAt(mappedPrevCell);
+        if (
+          prevCellNode &&
+          (prevCellNode.type.name === 'tableCell' || prevCellNode.type.name === 'tableHeader') &&
+          !prevCellNode.attrs?.formula
+        ) {
+          const fmt = prevCellNode.attrs?.numberFormat as CellNumberFormatId | null | undefined;
+          if (fmt && fmt !== 'general' && fmt !== 'text') {
+            const rawText = prevCellNode.textContent || '';
+            const formatted = formatCellValue(rawText, {
+              format: fmt,
+              decimals: (prevCellNode.attrs?.numberDecimals as number | null | undefined) ?? null,
+              currencySymbol: (prevCellNode.attrs?.currencySymbol as string | null | undefined) || null,
+              omitSymbol: fmt === 'currency' || fmt === 'accounting',
+            });
+            if (formatted !== rawText) {
+              replaceCellTextInTr(tr, mappedPrevCell, formatted, newState.schema);
+              modified = true;
+            }
+          }
+        }
+      }
+
       if (!docChanged && !modified) return null;
 
       // 2. Detectar celdas con `formula` que fueron editadas manualmente sin modo '=' (ej. borrar o escribir número)
@@ -1141,7 +1473,11 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         type: 'recalculate',
         skipAppend: true,
       } satisfies TableFormulaMeta);
-      tr.setMeta('addToHistory', false);
+      // Solo omitir historial si la transacción original tampoco debía ir al historial (ej. y-sync$ / hidratación).
+      // Si fue una edición local del usuario, mantener addToHistory para que ySyncPlugin no descarte el Ctrl+Z / Ctrl+Y.
+      if (isSyncOrHistorySkip) {
+        tr.setMeta('addToHistory', false);
+      }
       return tr;
     },
 
@@ -1532,68 +1868,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
 
           if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
             event.preventDefault();
-            if (
-              autocompleteCtx &&
-              (autocompleteCtx.query.length > 0 ||
-                (pluginState.editing.autocompleteIndex !== undefined &&
-                  pluginState.editing.autocompleteIndex >= 0))
-            ) {
-              const targetIdx = Math.max(0, pluginState.editing.autocompleteIndex ?? 0);
-              const chosen = autocompleteCtx.items[targetIdx];
-              if (chosen) {
-                return insertAutocompleteFunctionInView(
-                  view,
-                  pluginState.editing,
-                  chosen.name,
-                  autocompleteCtx
-                );
-              }
-            }
-
-            const cellNode = view.state.doc.nodeAt(pluginState.editing.cellPos);
-            const rawText = (cellNode?.textContent || pluginState.editing.draftFormula).trim();
-            const tr = view.state.tr;
-
-            if (rawText.startsWith('=')) {
-              const finalFormula = autoCloseParentheses(rawText);
-              tr.setNodeMarkup(pluginState.editing.cellPos, null, {
-                ...cellNode!.attrs,
-                formula: finalFormula,
-              });
-              recalculateTableInTr(tr, pluginState.editing.tablePos, view.state.schema, null);
-            } else if (cellNode) {
-              tr.setNodeMarkup(pluginState.editing.cellPos, null, {
-                ...cellNode.attrs,
-                formula: null,
-              });
-              replaceCellTextInTr(tr, pluginState.editing.cellPos, rawText, view.state.schema);
-              recalculateTableInTr(tr, pluginState.editing.tablePos, view.state.schema, null);
-            }
-
-            // Mover a la celda inferior (Enter) o superior (Shift+Enter) tras confirmar
-            const updatedTable = tr.doc.nodeAt(pluginState.editing.tablePos);
-            if (updatedTable && updatedTable.type.name === 'table') {
-              const map = TableMap.get(updatedTable);
-              const tableStart = pluginState.editing.tablePos + 1;
-              const rect = map.findCell(pluginState.editing.cellPos - tableStart);
-              const targetRow = event.shiftKey ? rect.top - 1 : rect.bottom;
-              if (targetRow >= 0 && targetRow < map.height) {
-                const targetRel = map.map[targetRow * map.width + rect.left];
-                const targetCellPos = tableStart + targetRel;
-                const targetCell = updatedTable.nodeAt(targetRel);
-                if (targetCell) {
-                  const endAnchor = Math.max(targetCellPos + 1, targetCellPos + targetCell.nodeSize - 1);
-                  tr.setSelection(TextSelection.near(tr.doc.resolve(endAnchor), -1)).scrollIntoView();
-                }
-              }
-            }
-
-            tr.setMeta(tableFormulaPluginKey, {
-              type: 'commit',
-              skipAppend: true,
-            } satisfies TableFormulaMeta);
-            view.dispatch(tr);
-            return true;
+            return handleTableFormulaEnterKey(view, event.shiftKey);
           }
 
           if (event.key === 'Escape') {
@@ -1624,52 +1899,10 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           }
 
           if (event.key === 'Tab') {
-            const acIdx = pluginState.editing.autocompleteIndex;
-            // Si el usuario no navegó manualmente por la lista y hay sugerencia inteligente, aceptarla con Tab
-            if (acIdx === undefined || acIdx < 0) {
-              const tableNode = view.state.doc.nodeAt(pluginState.editing.tablePos);
-              if (tableNode && tableNode.type.name === 'table') {
-                const info = inspectTable(tableNode, pluginState.editing.tablePos);
-                const cellNode = view.state.doc.nodeAt(pluginState.editing.cellPos);
-                const draft = cellNode?.textContent || pluginState.editing.draftFormula;
-                const suggestion = computeFormulaSuggestion(info, pluginState.editing.cellPos, draft);
-                if (suggestion && (draft.trim() === '=' || !autocompleteCtx || autocompleteCtx.query.length === 0)) {
-                  event.preventDefault();
-                  return acceptFormulaSuggestionInView(view, pluginState.editing, suggestion);
-                }
-              }
-            }
-
-            if (autocompleteCtx && autocompleteCtx.items.length > 0) {
+            const handled = handleTableFormulaTabKey(view);
+            if (handled) {
               event.preventDefault();
-              const targetIdx = Math.max(0, acIdx ?? 0);
-              const chosen = autocompleteCtx.items[targetIdx];
-              if (chosen) {
-                return insertAutocompleteFunctionInView(
-                  view,
-                  pluginState.editing,
-                  chosen.name,
-                  autocompleteCtx
-                );
-              }
-            }
-
-            // Confirmar fórmula y dejar que ProseMirror/TipTap avance a la celda siguiente/anterior
-            const cellNode = view.state.doc.nodeAt(pluginState.editing.cellPos);
-            const rawText = (cellNode?.textContent || pluginState.editing.draftFormula).trim();
-            const tr = view.state.tr;
-            if (rawText.startsWith('=') && cellNode) {
-              const finalFormula = autoCloseParentheses(rawText);
-              tr.setNodeMarkup(pluginState.editing.cellPos, null, {
-                ...cellNode.attrs,
-                formula: finalFormula,
-              });
-              recalculateTableInTr(tr, pluginState.editing.tablePos, view.state.schema, null);
-              tr.setMeta(tableFormulaPluginKey, {
-                type: 'commit',
-                skipAppend: true,
-              } satisfies TableFormulaMeta);
-              view.dispatch(tr);
+              return true;
             }
             return false;
           }
@@ -1758,7 +1991,12 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
 
         const info = inspectTable(tableNode, editing.tablePos);
         const activeSuggestion = computeFormulaSuggestion(info, editing.cellPos, editing.draftFormula);
-        const autocompleteCtx = getAutocompleteContext(editing.draftFormula);
+        const rawAutocompleteCtx = getAutocompleteContext(editing.draftFormula);
+        // Si ya eligió una función con '(' (ej. =PROMEDIO() y hay sugerencia inteligente, no mostrar la lista redundante debajo
+        const autocompleteCtx =
+          activeSuggestion && editing.draftFormula.trim() !== '=' && rawAutocompleteCtx?.query === ''
+            ? null
+            : rawAutocompleteCtx;
 
         if (!activeSuggestion && (!autocompleteCtx || autocompleteCtx.items.length === 0)) {
           removePopup();
@@ -1768,7 +2006,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         const activeIdx =
           editing.autocompleteIndex !== undefined
             ? editing.autocompleteIndex
-            : editing.draftFormula.trim() === '=' && activeSuggestion
+            : activeSuggestion && (autocompleteCtx?.query ?? '') === ''
               ? -1
               : 0;
 

@@ -20,6 +20,8 @@ export interface TableGridCellInput {
   col: number;
   text: string;
   formula?: string | null;
+  decimalSeparator?: 'auto' | '.' | ',';
+  treatDashAsZero?: boolean;
 }
 
 export interface FormulaFunctionInfo {
@@ -32,20 +34,14 @@ export interface FormulaFunctionInfo {
 export const FORMULA_FUNCTION_CATALOG: FormulaFunctionInfo[] = [
   { name: 'SUMA', aliases: ['SUM'], syntax: 'SUMA(A1:A5)', description: 'Suma celdas o rangos' },
   { name: 'PROMEDIO', aliases: ['AVG', 'AVERAGE'], syntax: 'PROMEDIO(A1:A5)', description: 'Media aritmética' },
-  { name: 'RESTA', aliases: ['SUB'], syntax: 'RESTA(A1, B1)', description: 'Resta valores en orden' },
+  { name: 'RESTA', aliases: ['SUB'], syntax: 'RESTA(A1; B1)', description: 'Resta valores en orden' },
   { name: 'PRODUCTO', aliases: ['PRODUCT', 'MUL'], syntax: 'PRODUCTO(A1:A5)', description: 'Multiplica valores' },
   { name: 'MIN', aliases: [], syntax: 'MIN(A1:A5)', description: 'Valor mínimo' },
   { name: 'MAX', aliases: [], syntax: 'MAX(A1:A5)', description: 'Valor máximo' },
   { name: 'CONTAR', aliases: ['COUNT'], syntax: 'CONTAR(A1:A5)', description: 'Cuenta celdas numéricas' },
-  { name: 'CONTARA', aliases: ['COUNTA'], syntax: 'CONTARA(A1:A5)', description: 'Cuenta celdas no vacías' },
-  { name: 'SUMAR.SI', aliases: ['SUMIF', 'SUMARSI'], syntax: 'SUMAR.SI(A1:A5, ">0")', description: 'Suma con condición' },
-  { name: 'CONTAR.SI', aliases: ['COUNTIF', 'CONTARSI'], syntax: 'CONTAR.SI(A1:A5, ">0")', description: 'Cuenta con condición' },
-  { name: 'SI', aliases: ['IF'], syntax: 'SI(A1>0, "OK", "No")', description: 'Condición lógica' },
-  { name: 'Y', aliases: ['AND'], syntax: 'Y(A1>0, B1>0)', description: 'Verdadero si todo se cumple' },
-  { name: 'O', aliases: ['OR'], syntax: 'O(A1>0, B1>0)', description: 'Verdadero si algo se cumple' },
-  { name: 'NO', aliases: ['NOT'], syntax: 'NO(A1>0)', description: 'Invierte condición lógica' },
   { name: 'ABS', aliases: [], syntax: 'ABS(A1)', description: 'Valor absoluto' },
-  { name: 'REDONDEAR', aliases: ['ROUND'], syntax: 'REDONDEAR(A1, 2)', description: 'Redondea a N decimales' },
+  { name: 'REDONDEAR', aliases: ['ROUND'], syntax: 'REDONDEAR(A1; 2)', description: 'Redondea a N decimales' },
+  { name: 'SI', aliases: ['IF'], syntax: 'SI(A1>0; "OK"; "No")', description: 'Condición lógica' },
 ];
 
 export type FormulaErrorCode = '#DIV/0!' | '#REF!' | '#CIRCULAR!' | '#NAME?' | '#ERROR!';
@@ -186,11 +182,24 @@ export function extractFormulaReferences(formula: string): FormulaReferenceSpan[
   return spans;
 }
 
+export interface NumericParseOptions {
+  /**
+   * Separador decimal preferido cuando un número tiene un único separador ambiguo (ej. "1,200").
+   * 'auto' mantiene la heurística actual compatible con fórmulas existentes.
+   */
+  decimalSeparator?: 'auto' | '.' | ',';
+  /**
+   * Si es true, un guion aislado ("-" o "$ -") se interpreta como 0
+   * (útil en celdas con formato numérico o moneda donde el cero se muestra como "-").
+   */
+  treatDashAsZero?: boolean;
+}
+
 /**
  * Parsea texto de celda a número soportando monedas, espacios, porcentajes,
  * formato US (1,234.56) y formato ES/EU (1.234,56 o 12,5).
  */
-export function parseCellNumericValue(text: string): number | null {
+export function parseCellNumericValue(text: string, options?: NumericParseOptions): number | null {
   if (typeof text !== 'string') return null;
   let cleaned = text.trim();
   if (!cleaned) return null;
@@ -208,11 +217,26 @@ export function parseCellNumericValue(text: string): number | null {
   cleaned = cleaned.replace(/[$€£¥₡₲Bs\s]/gi, '');
   if (!cleaned) return null;
 
+  if (options?.treatDashAsZero && cleaned === '-') {
+    return 0;
+  }
+
   // Paréntesis contables negativos: (123.45) -> -123.45
   let isNegativeParen = false;
   if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
     isNegativeParen = true;
     cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  // Notación científica (ej. 1.23E+03)
+  if (/^[+-]?\d+(?:[.,]\d+)?[eE][+-]?\d+$/.test(cleaned)) {
+    const sciNum = Number(cleaned.replace(',', '.'));
+    if (Number.isFinite(sciNum)) {
+      let result = sciNum;
+      if (isNegativeParen) result = -Math.abs(result);
+      if (isPercent) result = result / 100;
+      return Object.is(result, -0) ? 0 : result;
+    }
   }
 
   // Solo permitir dígitos, signos, puntos y comas
@@ -226,6 +250,7 @@ export function parseCellNumericValue(text: string): number | null {
 
   const hasDot = unsigned.includes('.');
   const hasComma = unsigned.includes(',');
+  const preferredDecimal = options?.decimalSeparator ?? 'auto';
 
   let normalized = unsigned;
 
@@ -250,11 +275,14 @@ export function parseCellNumericValue(text: string): number | null {
         return null;
       }
     } else {
-      // Una sola coma: si tiene exactamente 3 dígitos después y parte entera <= 3 dígitos no nulos?
-      // En español/Excel "12,5" o "12,50" o "1,500" -> si son 3 dígitos tras coma y parte entera >=1, en locales ambiguos suele ser miles solo si >3 o decimal.
-      // Regla práctica: si parte decimal !== 3 dígitos -> decimal; si es 3 dígitos y parte entera es "0" -> decimal; si es 3 dígitos (ej. "1,200") -> miles si len(parts[0]) <= 3? En notas en español, "1,5" o "12,25" es común y "1,000" puede ser miles.
       const [intPart, decPart] = parts;
-      if (decPart.length === 3 && intPart !== '0' && intPart.length >= 1 && intPart.length <= 3) {
+      if (preferredDecimal === ',') {
+        normalized = `${intPart}.${decPart}`;
+      } else if (preferredDecimal === '.') {
+        normalized = decPart.length === 3 && intPart.length >= 1 && intPart.length <= 3
+          ? `${intPart}${decPart}`
+          : `${intPart}.${decPart}`;
+      } else if (decPart.length === 3 && intPart !== '0' && intPart.length >= 1 && intPart.length <= 3) {
         normalized = `${intPart}${decPart}`;
       } else {
         normalized = `${intPart}.${decPart}`;
@@ -270,8 +298,12 @@ export function parseCellNumericValue(text: string): number | null {
         return null;
       }
     } else {
-      // Un solo punto: estándar decimal (12.5, 1.234 -> 1.234 o 1234? En JS/Excel estándar un punto es decimal)
-      normalized = unsigned;
+      const [intPart, decPart] = parts;
+      if (preferredDecimal === ',' && decPart.length === 3 && intPart !== '0' && intPart.length >= 1 && intPart.length <= 3) {
+        normalized = `${intPart}${decPart}`;
+      } else {
+        normalized = unsigned;
+      }
     }
   }
 
@@ -355,10 +387,10 @@ class FormulaEvalError extends Error {
 }
 
 type EvalValue =
-  | { kind: 'number'; value: number }
-  | { kind: 'string'; value: string }
-  | { kind: 'boolean'; value: boolean }
-  | { kind: 'empty' }
+  | { kind: 'number'; value: number; fromRef?: boolean }
+  | { kind: 'string'; value: string; fromRef?: boolean }
+  | { kind: 'boolean'; value: boolean; fromRef?: boolean }
+  | { kind: 'empty'; fromRef?: boolean }
   | { kind: 'range'; cells: EvalValue[] };
 
 function tokenize(expr: string): Token[] {
@@ -523,30 +555,45 @@ function toComparable(val: EvalValue): number | string | boolean {
   }
 }
 
-function collectNumericValues(args: EvalValue[], includeDirectEmptyAsZero = false): number[] {
+interface CollectNumericOptions {
+  /** En RESTA(A1; B1), una referencia directa vacía se interpreta como 0; en rangos se ignora. */
+  includeDirectEmptyAsZero?: boolean;
+  /** En CONTAR(10; "hola"), los textos directos no numéricos se ignoran sin lanzar #ERROR!. */
+  ignoreDirectNonNumericStrings?: boolean;
+}
+
+function collectNumericValues(args: EvalValue[], options?: CollectNumericOptions): number[] {
+  const includeDirectEmptyAsZero = options?.includeDirectEmptyAsZero ?? false;
+  const ignoreDirectNonNumericStrings = options?.ignoreDirectNonNumericStrings ?? false;
   const numbers: number[] = [];
 
   for (const arg of args) {
     if (arg.kind === 'range') {
+      // En rangos: solo números reales; vacías, textos (incluso numéricos) y booleanos se ignoran como en Excel
       for (const cellVal of arg.cells) {
         if (cellVal.kind === 'number') {
           numbers.push(cellVal.value);
-        } else if (cellVal.kind === 'boolean') {
-          numbers.push(cellVal.value ? 1 : 0);
-        } else if (cellVal.kind === 'string') {
-          const parsed = parseCellNumericValue(cellVal.value);
-          if (parsed !== null) numbers.push(parsed);
         }
-        // empty o texto puro en un rango se ignora (como en Excel)
+      }
+    } else if (arg.fromRef) {
+      // Referencia directa a una celda (ej. A1): solo números; booleanos y textos se ignoran como en Excel
+      if (arg.kind === 'number') {
+        numbers.push(arg.value);
+      } else if (arg.kind === 'empty' && includeDirectEmptyAsZero) {
+        numbers.push(0);
       }
     } else if (arg.kind === 'number') {
       numbers.push(arg.value);
     } else if (arg.kind === 'boolean') {
+      // En argumentos directos (ej. =SUMA(VERDADERO) o =CONTAR(VERDADERO)), Excel los cuenta/evalúa como 1/0
       numbers.push(arg.value ? 1 : 0);
     } else if (arg.kind === 'string') {
       const parsed = parseCellNumericValue(arg.value);
-      if (parsed !== null) numbers.push(parsed);
-      else throw new FormulaEvalError('#ERROR!');
+      if (parsed !== null) {
+        numbers.push(parsed);
+      } else if (!ignoreDirectNonNumericStrings) {
+        throw new FormulaEvalError('#ERROR!');
+      }
     } else if (arg.kind === 'empty' && includeDirectEmptyAsZero) {
       numbers.push(0);
     }
@@ -555,132 +602,45 @@ function collectNumericValues(args: EvalValue[], includeDirectEmptyAsZero = fals
   return numbers;
 }
 
-function matchesCriteria(cellVal: EvalValue, criteriaVal: EvalValue): boolean {
-  if (criteriaVal.kind === 'range') {
-    throw new FormulaEvalError('#ERROR!');
+/**
+ * Redondeo compatible con Excel (half-away-from-zero) con desplazamiento decimal exacto
+ * para evitar errores de representación binaria en JavaScript (ej. 1.005, -1.5 -> -2).
+ */
+function roundExcel(num: number, digits: number): number {
+  if (!Number.isFinite(num)) return num;
+  const d = Math.trunc(digits);
+  if (num === 0) return 0;
+
+  const sign = num < 0 ? -1 : 1;
+  const abs = Math.abs(num);
+
+  const shift = (val: number, exp: number): number => {
+    if (exp === 0) return val;
+    const str = val.toString();
+    const [mantissa, rawExp] = str.split('e');
+    const totalExp = (rawExp ? Number(rawExp) : 0) + exp;
+    return Number(`${mantissa}e${totalExp}`);
+  };
+
+  const shifted = shift(abs, d);
+  if (!Number.isFinite(shifted)) {
+    return d > 0 ? num : 0;
   }
 
-  if (criteriaVal.kind === 'number') {
-    if (cellVal.kind === 'number') return cellVal.value === criteriaVal.value;
-    if (cellVal.kind === 'string') {
-      const parsed = parseCellNumericValue(cellVal.value);
-      return parsed !== null && parsed === criteriaVal.value;
-    }
-    return false;
-  }
-
-  if (criteriaVal.kind === 'boolean') {
-    return cellVal.kind === 'boolean' && cellVal.value === criteriaVal.value;
-  }
-
-  if (criteriaVal.kind === 'empty') {
-    return cellVal.kind === 'empty' || (cellVal.kind === 'string' && cellVal.value.trim() === '');
-  }
-
-  const rawCriteria = criteriaVal.value.trim();
-  const opMatch = rawCriteria.match(/^(<=|>=|<>|!=|=|<|>)(.*)$/);
-  if (opMatch) {
-    const op = opMatch[1];
-    const rhsRaw = opMatch[2].trim();
-    const rhsNum = parseCellNumericValue(rhsRaw);
-
-    if (rhsNum !== null) {
-      let lhsNum: number | null = null;
-      if (cellVal.kind === 'number') lhsNum = cellVal.value;
-      else if (cellVal.kind === 'string') lhsNum = parseCellNumericValue(cellVal.value);
-      if (lhsNum === null) return op === '<>' || op === '!=';
-
-      if (op === '=') return lhsNum === rhsNum;
-      if (op === '<>' || op === '!=') return lhsNum !== rhsNum;
-      if (op === '<') return lhsNum < rhsNum;
-      if (op === '>') return lhsNum > rhsNum;
-      if (op === '<=') return lhsNum <= rhsNum;
-      return lhsNum >= rhsNum;
-    }
-
-    const lhsStr =
-      cellVal.kind === 'string'
-        ? cellVal.value.trim().toLowerCase()
-        : cellVal.kind === 'number'
-          ? String(cellVal.value)
-          : cellVal.kind === 'boolean'
-            ? (cellVal.value ? 'verdadero' : 'falso')
-            : '';
-    const rhsStr = rhsRaw.toLowerCase();
-    if (op === '=') return lhsStr === rhsStr;
-    if (op === '<>' || op === '!=') return lhsStr !== rhsStr;
-    if (op === '<') return lhsStr < rhsStr;
-    if (op === '>') return lhsStr > rhsStr;
-    if (op === '<=') return lhsStr <= rhsStr;
-    return lhsStr >= rhsStr;
-  }
-
-  // Coincidencia directa por texto o número contenido en string
-  const criteriaNum = parseCellNumericValue(rawCriteria);
-  if (criteriaNum !== null) {
-    if (cellVal.kind === 'number') return cellVal.value === criteriaNum;
-    if (cellVal.kind === 'string') {
-      const cellNum = parseCellNumericValue(cellVal.value);
-      if (cellNum !== null) return cellNum === criteriaNum;
-    }
-  }
-
-  const cellText =
-    cellVal.kind === 'string'
-      ? cellVal.value.trim().toLowerCase()
-      : cellVal.kind === 'number'
-        ? String(cellVal.value)
-        : cellVal.kind === 'boolean'
-          ? (cellVal.value ? 'verdadero' : 'falso')
-          : '';
-  return cellText === rawCriteria.toLowerCase();
-}
-
-function flattenRangeOrSingle(val: EvalValue): EvalValue[] {
-  return val.kind === 'range' ? val.cells : [val];
+  const rounded = Math.round(shifted);
+  const result = shift(rounded, -d) * sign;
+  return Object.is(result, -0) ? 0 : result;
 }
 
 function callFunction(name: string, argEvaluators: Array<() => EvalValue>): EvalValue {
   const fn = name.toUpperCase();
 
-  // Funciones con evaluación perezosa (lazy / short-circuit)
+  // Evaluación perezosa (lazy) para SI / IF
   if (fn === 'IF' || fn === 'SI') {
     if (argEvaluators.length < 2 || argEvaluators.length > 3) throw new FormulaEvalError('#ERROR!');
     const cond = toBoolean(argEvaluators[0]());
     if (cond) return argEvaluators[1]();
     return argEvaluators.length === 3 ? argEvaluators[2]() : { kind: 'boolean', value: false };
-  }
-
-  if (fn === 'AND' || fn === 'Y') {
-    if (argEvaluators.length === 0) throw new FormulaEvalError('#ERROR!');
-    for (const evalArg of argEvaluators) {
-      const val = evalArg();
-      if (val.kind === 'range') {
-        for (const cellVal of val.cells) {
-          if (cellVal.kind === 'empty') continue;
-          if (!toBoolean(cellVal)) return { kind: 'boolean', value: false };
-        }
-      } else if (!toBoolean(val)) {
-        return { kind: 'boolean', value: false };
-      }
-    }
-    return { kind: 'boolean', value: true };
-  }
-
-  if (fn === 'OR' || fn === 'O') {
-    if (argEvaluators.length === 0) throw new FormulaEvalError('#ERROR!');
-    for (const evalArg of argEvaluators) {
-      const val = evalArg();
-      if (val.kind === 'range') {
-        for (const cellVal of val.cells) {
-          if (cellVal.kind === 'empty') continue;
-          if (toBoolean(cellVal)) return { kind: 'boolean', value: true };
-        }
-      } else if (toBoolean(val)) {
-        return { kind: 'boolean', value: true };
-      }
-    }
-    return { kind: 'boolean', value: false };
   }
 
   const args = argEvaluators.map((fnArg) => fnArg());
@@ -704,7 +664,7 @@ function callFunction(name: string, argEvaluators: Array<() => EvalValue>): Eval
 
     case 'SUB':
     case 'RESTA': {
-      const nums = collectNumericValues(args, true);
+      const nums = collectNumericValues(args, { includeDirectEmptyAsZero: true });
       if (nums.length === 0) return { kind: 'number', value: 0 };
       const res = nums.slice(1).reduce((acc, n) => acc - n, nums[0]);
       return { kind: 'number', value: res };
@@ -733,63 +693,8 @@ function callFunction(name: string, argEvaluators: Array<() => EvalValue>): Eval
 
     case 'COUNT':
     case 'CONTAR': {
-      const nums = collectNumericValues(args);
+      const nums = collectNumericValues(args, { ignoreDirectNonNumericStrings: true });
       return { kind: 'number', value: nums.length };
-    }
-
-    case 'COUNTA':
-    case 'CONTARA': {
-      let count = 0;
-      for (const arg of args) {
-        for (const cellVal of flattenRangeOrSingle(arg)) {
-          if (cellVal.kind === 'empty') continue;
-          if (cellVal.kind === 'string' && cellVal.value.trim() === '') continue;
-          count++;
-        }
-      }
-      return { kind: 'number', value: count };
-    }
-
-    case 'NOT':
-    case 'NO': {
-      if (args.length !== 1) throw new FormulaEvalError('#ERROR!');
-      return { kind: 'boolean', value: !toBoolean(args[0]) };
-    }
-
-    case 'SUMIF':
-    case 'SUMAR.SI':
-    case 'SUMARSI': {
-      if (args.length < 2 || args.length > 3) throw new FormulaEvalError('#ERROR!');
-      const condCells = flattenRangeOrSingle(args[0]);
-      const criteria = args[1];
-      const sumCells = args.length === 3 ? flattenRangeOrSingle(args[2]) : condCells;
-      let total = 0;
-      const len = Math.min(condCells.length, sumCells.length);
-      for (let idx = 0; idx < len; idx++) {
-        if (matchesCriteria(condCells[idx], criteria)) {
-          const target = sumCells[idx];
-          if (target.kind === 'number') total += target.value;
-          else if (target.kind === 'boolean') total += target.value ? 1 : 0;
-          else if (target.kind === 'string') {
-            const parsed = parseCellNumericValue(target.value);
-            if (parsed !== null) total += parsed;
-          }
-        }
-      }
-      return { kind: 'number', value: total };
-    }
-
-    case 'COUNTIF':
-    case 'CONTAR.SI':
-    case 'CONTARSI': {
-      if (args.length !== 2) throw new FormulaEvalError('#ERROR!');
-      const condCells = flattenRangeOrSingle(args[0]);
-      const criteria = args[1];
-      let count = 0;
-      for (const cellVal of condCells) {
-        if (matchesCriteria(cellVal, criteria)) count++;
-      }
-      return { kind: 'number', value: count };
     }
 
     case 'ABS': {
@@ -801,9 +706,8 @@ function callFunction(name: string, argEvaluators: Array<() => EvalValue>): Eval
     case 'REDONDEAR': {
       if (args.length < 1 || args.length > 2) throw new FormulaEvalError('#ERROR!');
       const num = toNumber(args[0]);
-      const digits = args.length === 2 ? Math.trunc(toNumber(args[1])) : 0;
-      const factor = Math.pow(10, digits);
-      return { kind: 'number', value: Math.round(num * factor) / factor };
+      const digits = args.length === 2 ? toNumber(args[1]) : 0;
+      return { kind: 'number', value: roundExcel(num, digits) };
     }
 
     default:
@@ -884,7 +788,10 @@ export function evaluateTableGrid(
       throw new FormulaEvalError(rawText);
     }
 
-    const num = parseCellNumericValue(rawText);
+    const num = parseCellNumericValue(rawText, {
+      decimalSeparator: cell.decimalSeparator,
+      treatDashAsZero: cell.treatDashAsZero,
+    });
     const val: EvalValue =
       num !== null ? { kind: 'number', value: num } : { kind: 'string', value: rawText };
     memo.set(key, val);
@@ -920,124 +827,96 @@ export function evaluateTableGrid(
   return { results };
 }
 
-function evaluateFormulaExpression(
-  formula: string,
-  resolveCell: (row: number, col: number) => EvalValue
-): EvalValue {
-  const expr = formula.trim().slice(1).trim();
-  if (!expr) return { kind: 'empty' };
+type ExprNode =
+  | { type: 'number'; value: number }
+  | { type: 'string'; value: string }
+  | { type: 'boolean'; value: boolean }
+  | { type: 'unary'; op: '+' | '-'; operand: ExprNode }
+  | { type: 'binary'; op: string; left: ExprNode; right: ExprNode }
+  | { type: 'call'; name: string; args: ExprNode[] }
+  | { type: 'range'; startRef: string; endRef: string }
+  | { type: 'cell'; ref: string };
 
-  const tokens = tokenize(expr);
-  return evaluateTokenSlice(tokens.slice(0, -1), resolveCell);
-}
-
-function evaluateTokenSlice(
-  sliceTokens: Token[],
-  resolveCell: (row: number, col: number) => EvalValue
-): EvalValue {
-  const tokens = [...sliceTokens, { type: 'eof' } as Token];
+function parseAst(tokens: Token[]): ExprNode {
   let pos = 0;
 
   const peek = (): Token => tokens[pos] || { type: 'eof' };
   const consume = (): Token => tokens[pos++] || { type: 'eof' };
 
-  function parseComparison(): EvalValue {
+  function parseComparison(): ExprNode {
     let left = parseAdditive();
 
-    while (peek().type === 'op' && ['=', '!=', '<>', '<', '>', '<=', '>='].includes((peek() as { type: 'op'; value: string }).value)) {
+    while (
+      peek().type === 'op' &&
+      ['=', '!=', '<>', '<', '>', '<=', '>='].includes((peek() as { type: 'op'; value: string }).value)
+    ) {
       const op = (consume() as { type: 'op'; value: string }).value;
       const right = parseAdditive();
-
-      const a = toComparable(left);
-      const b = toComparable(right);
-
-      let res: boolean;
-      if (op === '=') res = a === b;
-      else if (op === '!=' || op === '<>') res = a !== b;
-      else {
-        const na = typeof a === 'number' ? a : toNumber(left);
-        const nb = typeof b === 'number' ? b : toNumber(right);
-        if (op === '<') res = na < nb;
-        else if (op === '>') res = na > nb;
-        else if (op === '<=') res = na <= nb;
-        else res = na >= nb;
-      }
-
-      left = { kind: 'boolean', value: res };
+      left = { type: 'binary', op, left, right };
     }
 
     return left;
   }
 
-  function parseAdditive(): EvalValue {
+  function parseAdditive(): ExprNode {
     let left = parseMultiplicative();
 
     while (peek().type === 'op' && ['+', '-'].includes((peek() as { type: 'op'; value: string }).value)) {
       const op = (consume() as { type: 'op'; value: string }).value;
       const right = parseMultiplicative();
-      const a = toNumber(left);
-      const b = toNumber(right);
-      left = { kind: 'number', value: op === '+' ? a + b : a - b };
+      left = { type: 'binary', op, left, right };
     }
 
     return left;
   }
 
-  function parseMultiplicative(): EvalValue {
+  function parseMultiplicative(): ExprNode {
     let left = parsePower();
 
     while (peek().type === 'op' && ['*', '/'].includes((peek() as { type: 'op'; value: string }).value)) {
       const op = (consume() as { type: 'op'; value: string }).value;
       const right = parsePower();
-      const a = toNumber(left);
-      const b = toNumber(right);
-      if (op === '/') {
-        if (b === 0) throw new FormulaEvalError('#DIV/0!');
-        left = { kind: 'number', value: a / b };
-      } else {
-        left = { kind: 'number', value: a * b };
-      }
+      left = { type: 'binary', op, left, right };
     }
 
     return left;
   }
 
-  function parsePower(): EvalValue {
+  function parsePower(): ExprNode {
     const base = parseUnary();
     if (peek().type === 'op' && (peek() as { type: 'op'; value: string }).value === '^') {
       consume();
       const exp = parsePower();
-      return { kind: 'number', value: Math.pow(toNumber(base), toNumber(exp)) };
+      return { type: 'binary', op: '^', left: base, right: exp };
     }
     return base;
   }
 
-  function parseUnary(): EvalValue {
+  function parseUnary(): ExprNode {
     if (peek().type === 'op' && ['+', '-'].includes((peek() as { type: 'op'; value: string }).value)) {
-      const op = (consume() as { type: 'op'; value: string }).value;
-      const val = parseUnary();
-      const n = toNumber(val);
-      return { kind: 'number', value: op === '-' ? -n : n };
+      const op = (consume() as { type: 'op'; value: string }).value as '+' | '-';
+      const operand = parseUnary();
+      return { type: 'unary', op, operand };
     }
     return parsePrimary();
   }
 
-  function parsePrimary(): EvalValue {
+  function parsePrimary(): ExprNode {
     const tok = peek();
 
     if (tok.type === 'number') {
       consume();
-      return { kind: 'number', value: tok.value };
+      return { type: 'number', value: tok.value };
     }
 
     if (tok.type === 'string') {
       consume();
-      return { kind: 'string', value: tok.value };
+      return { type: 'string', value: tok.value };
     }
 
     if (tok.type === 'boolean') {
       consume();
-      return { kind: 'boolean', value: tok.value };
+      return { type: 'boolean', value: tok.value };
     }
 
     if (tok.type === 'lparen') {
@@ -1051,69 +930,121 @@ function evaluateTokenSlice(
     if (tok.type === 'ident') {
       consume();
 
-      // Llamada a función: IDENT(...) con evaluación perezosa por argumento
       if (peek().type === 'lparen') {
         consume();
-        const argEvaluators: Array<() => EvalValue> = [];
-
+        const args: ExprNode[] = [];
         if (peek().type !== 'rparen') {
-          let depth = 0;
-          let currentSlice: Token[] = [];
-
-          while (peek().type !== 'eof') {
-            const t = peek();
-            if (t.type === 'lparen') {
-              depth++;
-              currentSlice.push(consume());
-            } else if (t.type === 'rparen') {
-              if (depth === 0) break;
-              depth--;
-              currentSlice.push(consume());
-            } else if (t.type === 'sep' && depth === 0) {
-              consume();
-              if (currentSlice.length === 0) throw new FormulaEvalError('#ERROR!');
-              const captured = currentSlice;
-              argEvaluators.push(() => evaluateTokenSlice(captured, resolveCell));
-              currentSlice = [];
-            } else {
-              currentSlice.push(consume());
-            }
+          args.push(parseComparison());
+          while (peek().type === 'sep') {
+            consume();
+            args.push(parseComparison());
           }
-
-          if (currentSlice.length === 0) throw new FormulaEvalError('#ERROR!');
-          const captured = currentSlice;
-          argEvaluators.push(() => evaluateTokenSlice(captured, resolveCell));
         }
-
         if (peek().type !== 'rparen') throw new FormulaEvalError('#ERROR!');
         consume();
-        return callFunction(tok.value, argEvaluators);
+        return { type: 'call', name: tok.value, args };
       }
 
-      // Rango: A1:B5
       if (peek().type === 'colon') {
         consume();
         const nextTok = peek();
         if (nextTok.type !== 'ident') throw new FormulaEvalError('#REF!');
         consume();
-        const coords = expandRange(tok.value, nextTok.value);
-        if (coords.length === 0) throw new FormulaEvalError('#REF!');
-        const cells = coords.map((c) => resolveCell(c.row, c.col));
-        return { kind: 'range', cells };
+        return { type: 'range', startRef: tok.value, endRef: nextTok.value };
       }
 
-      // Referencia simple: A1
-      const coord = parseCellRef(tok.value);
-      if (!coord) throw new FormulaEvalError('#NAME?');
-      return resolveCell(coord.row, coord.col);
+      return { type: 'cell', ref: tok.value };
     }
 
     throw new FormulaEvalError('#ERROR!');
   }
 
-  const finalValue = parseComparison();
+  const ast = parseComparison();
   if (peek().type !== 'eof') {
     throw new FormulaEvalError('#ERROR!');
   }
-  return finalValue;
+  return ast;
+}
+
+function withFromRef(val: EvalValue): EvalValue {
+  if (val.kind === 'range') return val;
+  return { ...val, fromRef: true };
+}
+
+function evalAst(
+  node: ExprNode,
+  resolveCell: (row: number, col: number) => EvalValue
+): EvalValue {
+  switch (node.type) {
+    case 'number':
+      return { kind: 'number', value: node.value };
+    case 'string':
+      return { kind: 'string', value: node.value };
+    case 'boolean':
+      return { kind: 'boolean', value: node.value };
+    case 'unary': {
+      const n = toNumber(evalAst(node.operand, resolveCell));
+      return { kind: 'number', value: node.op === '-' ? -n : n };
+    }
+    case 'binary': {
+      const left = evalAst(node.left, resolveCell);
+      const right = evalAst(node.right, resolveCell);
+
+      if (['=', '!=', '<>', '<', '>', '<=', '>='].includes(node.op)) {
+        const a = toComparable(left);
+        const b = toComparable(right);
+        let res: boolean;
+        if (node.op === '=') res = a === b;
+        else if (node.op === '!=' || node.op === '<>') res = a !== b;
+        else {
+          const na = typeof a === 'number' ? a : toNumber(left);
+          const nb = typeof b === 'number' ? b : toNumber(right);
+          if (node.op === '<') res = na < nb;
+          else if (node.op === '>') res = na > nb;
+          else if (node.op === '<=') res = na <= nb;
+          else res = na >= nb;
+        }
+        return { kind: 'boolean', value: res };
+      }
+
+      const a = toNumber(left);
+      const b = toNumber(right);
+      if (node.op === '+') return { kind: 'number', value: a + b };
+      if (node.op === '-') return { kind: 'number', value: a - b };
+      if (node.op === '*') return { kind: 'number', value: a * b };
+      if (node.op === '/') {
+        if (b === 0) throw new FormulaEvalError('#DIV/0!');
+        return { kind: 'number', value: a / b };
+      }
+      if (node.op === '^') return { kind: 'number', value: Math.pow(a, b) };
+      throw new FormulaEvalError('#ERROR!');
+    }
+    case 'call': {
+      const argEvaluators = node.args.map((argNode) => () => evalAst(argNode, resolveCell));
+      return callFunction(node.name, argEvaluators);
+    }
+    case 'range': {
+      const coords = expandRange(node.startRef, node.endRef);
+      if (coords.length === 0) throw new FormulaEvalError('#REF!');
+      const cells = coords.map((c) => withFromRef(resolveCell(c.row, c.col)));
+      return { kind: 'range', cells };
+    }
+    case 'cell': {
+      const coord = parseCellRef(node.ref);
+      if (!coord) throw new FormulaEvalError('#NAME?');
+      return withFromRef(resolveCell(coord.row, coord.col));
+    }
+  }
+}
+
+function evaluateFormulaExpression(
+  formula: string,
+  resolveCell: (row: number, col: number) => EvalValue
+): EvalValue {
+  const expr = formula.trim().slice(1).trim();
+  if (!expr) return { kind: 'empty' };
+
+  const tokens = tokenize(expr);
+  const ast = parseAst(tokens);
+  return evalAst(ast, resolveCell);
 }
