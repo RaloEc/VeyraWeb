@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   Clock,
@@ -122,6 +123,36 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   const { palette } = useTheme();
   const [isSubtasksExpanded, setIsSubtasksExpanded] = useState(false);
   const [showSnoozeMenu, setShowSnoozeMenu] = useState(false);
+  const [snoozeMenuPos, setSnoozeMenuPos] = useState<{ top: number; left: number; openUp: boolean } | null>(null);
+  const snoozeButtonRef = useRef<HTMLButtonElement>(null);
+  const snoozeMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showSnoozeMenu) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        snoozeMenuRef.current?.contains(target) ||
+        snoozeButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setShowSnoozeMenu(false);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSnoozeMenu(false);
+    };
+    const handleScroll = () => setShowSnoozeMenu(false);
+
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [showSnoozeMenu]);
 
   const isCompleted = reminder.status === 'completed';
 
@@ -178,9 +209,9 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
       }}
       className={cn(
         'group relative py-2 px-2.5 rounded-lg transition-all cursor-pointer select-none flex items-stretch gap-2.5 border w-full max-w-full overflow-hidden',
-        'bg-white dark:bg-veyra-card [.amoled_&]:bg-black',
+        'bg-white dark:bg-veyra-card [.amoled_&]:bg-[#111317]',
         'border-slate-200/80 dark:border-veyra-border [.amoled_&]:border-white/[0.1]',
-        'hover:border-slate-300 dark:hover:border-white/20 hover:bg-slate-50/50 dark:hover:bg-white/[0.02]',
+        'hover:border-slate-300 dark:hover:border-white/20 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] [.amoled_&]:hover:bg-[#17191E]',
         isSelected && 'ring-1 ring-accent border-accent/40',
         isCompleted && 'opacity-55'
       )}
@@ -256,25 +287,43 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
 
           {/* Quick Actions on Hover */}
           {!isViewerOnly && (
-          <div className="hidden group-hover:flex items-center gap-0.5 shrink-0 relative">
+          <div className={cn(showSnoozeMenu ? 'flex' : 'hidden group-hover:flex', 'items-center gap-0.5 shrink-0 relative')}>
             {onSnooze && !isCompleted && (
               <div className="relative">
                 <button
+                  ref={snoozeButtonRef}
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (!showSnoozeMenu && snoozeButtonRef.current) {
+                      const rect = snoozeButtonRef.current.getBoundingClientRect();
+                      const menuWidth = 132;
+                      const openUp = rect.bottom + 120 > window.innerHeight;
+                      setSnoozeMenuPos({
+                        top: openUp ? rect.top - 4 : rect.bottom + 4,
+                        left: Math.min(window.innerWidth - menuWidth - 8, Math.max(8, rect.right - menuWidth)),
+                        openUp,
+                      });
+                    }
                     setShowSnoozeMenu((prev) => !prev);
                   }}
                   title="Posponer"
-                  className="p-0.5 rounded text-slate-400 hover:text-accent transition-colors"
+                  className="p-0.5 rounded text-slate-400 hover:text-accent transition-colors cursor-pointer"
                 >
                   <CalendarPlus className="w-2.5 h-2.5" />
                 </button>
 
-                {showSnoozeMenu && (
+                {showSnoozeMenu && snoozeMenuPos && createPortal(
                   <div
+                    ref={snoozeMenuRef}
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-full mt-1 z-30 bg-veyra-card border border-veyra-border rounded-lg shadow-elevated p-1 min-w-[110px] space-y-0.5 text-[11px] animate-fade-in"
+                    style={{
+                      position: 'fixed',
+                      top: snoozeMenuPos.top,
+                      left: snoozeMenuPos.left,
+                      transform: snoozeMenuPos.openUp ? 'translateY(-100%)' : undefined,
+                    }}
+                    className="z-[9999] w-[132px] bg-white dark:bg-veyra-card [.amoled_&]:bg-[#14161A] border border-slate-200 dark:border-veyra-border rounded-lg shadow-elevated p-1 space-y-0.5 text-[11px] leading-tight animate-fade-in"
                   >
                     <button
                       type="button"
@@ -282,7 +331,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
                         onSnooze(reminder.id, 15);
                         setShowSnoozeMenu(false);
                       }}
-                      className="w-full text-left px-2 py-1 rounded hover:bg-white/5 hover:text-accent text-veyra-text transition-colors"
+                      className="w-full text-left px-2 py-1 rounded hover:bg-black/5 dark:hover:bg-white/5 hover:text-accent text-slate-700 dark:text-veyra-text transition-colors cursor-pointer"
                     >
                       +15 minutos
                     </button>
@@ -292,7 +341,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
                         onSnooze(reminder.id, 60);
                         setShowSnoozeMenu(false);
                       }}
-                      className="w-full text-left px-2 py-1 rounded hover:bg-white/5 hover:text-accent text-veyra-text transition-colors"
+                      className="w-full text-left px-2 py-1 rounded hover:bg-black/5 dark:hover:bg-white/5 hover:text-accent text-slate-700 dark:text-veyra-text transition-colors cursor-pointer"
                     >
                       +1 hora
                     </button>
@@ -302,7 +351,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
                         onSnooze(reminder.id, 180);
                         setShowSnoozeMenu(false);
                       }}
-                      className="w-full text-left px-2 py-1 rounded hover:bg-white/5 hover:text-accent text-veyra-text transition-colors"
+                      className="w-full text-left px-2 py-1 rounded hover:bg-black/5 dark:hover:bg-white/5 hover:text-accent text-slate-700 dark:text-veyra-text transition-colors cursor-pointer"
                     >
                       +3 horas
                     </button>
@@ -312,11 +361,12 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
                         onSnooze(reminder.id, 1440);
                         setShowSnoozeMenu(false);
                       }}
-                      className="w-full text-left px-2 py-1 rounded hover:bg-white/5 hover:text-accent text-veyra-text transition-colors"
+                      className="w-full text-left px-2 py-1 rounded hover:bg-black/5 dark:hover:bg-white/5 hover:text-accent text-slate-700 dark:text-veyra-text transition-colors cursor-pointer"
                     >
                       Mañana (+24h)
                     </button>
-                  </div>
+                  </div>,
+                  document.body
                 )}
               </div>
             )}

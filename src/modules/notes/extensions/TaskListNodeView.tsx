@@ -95,7 +95,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   };
 
   const hasTitle = Boolean(localTitle.trim());
-  const showHeader = !isNested && (hasTitle || isEditingTitle);
+  const showTitleRow = !isNested && (hasTitle || isEditingTitle);
 
   return (
     <NodeViewWrapper
@@ -106,7 +106,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
       {!isNested && (
         <div
           contentEditable={false}
-          className={`veyra-task-list-header${showHeader ? ' is-visible' : ''}`}
+          className={`veyra-task-list-header${showTitleRow ? ' is-visible' : ''}`}
           onMouseDown={(e) => {
             // Evitar que ProseMirror robe el foco al hacer clic en el header
             if ((e.target as HTMLElement).tagName !== 'INPUT') {
@@ -114,7 +114,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
             }
           }}
         >
-          {showHeader ? (
+          {showTitleRow ? (
             <div className="veyra-task-list-title-row">
               <ListChecks className="veyra-task-list-icon" size={15} />
               <input
@@ -151,14 +151,25 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
               )}
             </div>
           ) : (
-            <button
-              type="button"
-              className="veyra-task-list-add-title-btn"
-              onMouseDown={handleStartEdit}
-            >
-              <Plus size={12} />
-              <span>Añadir título</span>
-            </button>
+            <div className="veyra-task-list-compact-bar">
+              <button
+                type="button"
+                className="veyra-task-list-add-title-btn"
+                onMouseDown={handleStartEdit}
+              >
+                <Plus size={12} />
+                <span>Añadir título</span>
+              </button>
+              {totalTasks > 0 && (
+                <span
+                  className={`veyra-task-list-counter${
+                    checkedTasks === totalTasks ? ' is-complete' : ''
+                  }`}
+                >
+                  {checkedTasks}/{totalTasks}
+                </span>
+              )}
+            </div>
           )}
         </div>
       )}

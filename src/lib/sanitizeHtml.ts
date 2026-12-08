@@ -7,6 +7,8 @@ import DOMPurify from 'dompurify';
 export function sanitizeRichHtml(html: string): string {
   if (!html) return '';
   return DOMPurify.sanitize(html, {
+    ALLOWED_URI_REGEXP:
+      /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|veyra-attachment|kuraly-attachment):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'meta', 'base'],
     FORBID_ATTR: [
       'onerror',

@@ -249,6 +249,9 @@ textarea {
 
 /* Tiptap Editor & TaskList styling matching Kuraly */
 .tiptap {
+  position: relative;
+  isolation: isolate;
+  display: flow-root;
   outline: none;
   min-height: 250px;
   color: var(--text-main, #F3F4F6);
@@ -1180,33 +1183,46 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
   margin: 0.75rem 0;
 }
 
-.veyra-task-list-wrapper.is-nested {
-  margin: 0.45rem 0 0.1rem 0;
+.veyra-task-list-wrapper:not(.is-nested) {
+  padding: 0.55rem 0.65rem 0.6rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: rgba(255, 255, 255, 0.022);
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.veyra-task-list-wrapper.has-title {
-  padding: 0.6rem 0.65rem 0.65rem;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background-color: rgba(255, 255, 255, 0.015);
+.veyra-task-list-wrapper:not(.is-nested):focus-within {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.veyra-task-list-wrapper.is-nested {
+  margin: 0.35rem 0 0.05rem 0;
+  padding-left: 0.7rem;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.12);
 }
 
 .veyra-task-list-header {
   display: flex;
   align-items: center;
-  min-height: 1.5rem;
-  margin-bottom: 0.35rem;
+  min-height: 1.45rem;
+  margin-bottom: 0.3rem;
 }
 
-.veyra-task-list-header:not(.is-visible) {
-  min-height: 0;
-  margin-bottom: 0.15rem;
+.veyra-task-list-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.veyra-task-list-header:not(.is-visible) .veyra-task-list-add-title-btn {
   opacity: 0;
-  transition: opacity 150ms ease;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease, border-color 150ms ease;
 }
 
-.veyra-task-list-wrapper:hover .veyra-task-list-header:not(.is-visible),
-.veyra-task-list-wrapper:focus-within .veyra-task-list-header:not(.is-visible) {
+.veyra-task-list-wrapper:hover .veyra-task-list-header:not(.is-visible) .veyra-task-list-add-title-btn,
+.veyra-task-list-wrapper:focus-within .veyra-task-list-header:not(.is-visible) .veyra-task-list-add-title-btn {
   opacity: 1;
 }
 
@@ -1309,31 +1325,151 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.25rem;
 }
 
-.tiptap [data-type="taskList"] [data-type="taskList"] {
-  margin: 0.45rem 0 0.1rem 0;
-  padding-left: 0.25rem !important;
-  gap: 0.35rem;
+.tiptap [data-type="taskList"] [data-type="taskList"],
+.tiptap [data-type="taskList"] .veyra-task-list-wrapper.is-nested [data-node-view-content][data-type="taskList"] > div {
+  gap: 0.2rem;
 }
 
 .tiptap [data-type="taskList"] li {
   list-style: none !important;
   display: flex !important;
   align-items: flex-start;
-  gap: 0.65rem;
+  gap: 0.6rem;
   margin: 0 !important;
-  padding: 0.55rem 0.75rem !important;
+  padding: 0.4rem 0.55rem !important;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid transparent;
+  background-color: transparent;
   transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
 }
 
 .tiptap [data-type="taskList"] li:hover {
-  background-color: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.tiptap .veyra-task-list-wrapper.is-nested [data-type="taskList"] li {
+  padding: 0.3rem 0.45rem !important;
+  gap: 0.5rem;
+}
+
+.tiptap [data-type="taskList"] li .veyra-task-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 1.5rem;
+  margin-left: -4px;
+  margin-right: -2px;
+  flex-shrink: 0;
+  color: var(--text-subtle, #9099A7);
+  opacity: 0;
+  cursor: grab;
+  border-radius: 4px;
+  user-select: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .tiptap [data-type="taskList"] li .veyra-task-drag-handle {
+    opacity: 0.48;
+    width: 20px;
+    margin-left: -6px;
+    margin-right: 0;
+  }
+}
+
+.tiptap [data-type="taskList"] li:hover > .veyra-task-drag-handle,
+.tiptap [data-type="taskList"] li > .veyra-task-drag-handle:focus-visible {
+  opacity: 0.6;
+}
+
+.tiptap [data-type="taskList"] li > .veyra-task-drag-handle:hover {
+  opacity: 1;
+  color: var(--text-main, #F3F4F6);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.tiptap [data-type="taskList"] li > .veyra-task-drag-handle:active {
+  cursor: grabbing;
+}
+
+.tiptap[contenteditable="false"] [data-type="taskList"] li .veyra-task-drag-handle {
+  display: none;
+}
+
+body.veyra-task-dragging-active {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.veyra-task-drag-ghost {
+  list-style: none !important;
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.4rem 0.55rem !important;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary, #2DD4BF) 45%, transparent) !important;
+  background-color: rgba(24, 24, 28, 0.92) !important;
+  color: var(--text-main, #F3F4F6);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  opacity: 0.95;
+}
+
+.veyra-task-drag-ghost > label {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+.veyra-task-drag-ghost > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.veyra-task-drag-ghost > div > p {
+  margin: 0 !important;
+  line-height: 1.5;
+}
+
+.veyra-task-drag-ghost.is-light,
+html.dark .sheet-light-mode .veyra-task-drag-ghost,
+html:not(.dark) .veyra-task-drag-ghost {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #18181b;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+
+.tiptap [data-type="taskList"] li.is-dragging {
+  opacity: 0.38;
+}
+
+.tiptap [data-type="taskList"] li.is-drop-before {
+  box-shadow: inset 0 2px 0 0 var(--accent-primary, #2DD4BF);
+}
+
+.tiptap [data-type="taskList"] li.is-drop-after {
+  box-shadow: inset 0 -2px 0 0 var(--accent-primary, #2DD4BF);
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li > .veyra-task-drag-handle {
+  color: #94a3b8;
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li > .veyra-task-drag-handle:hover {
+  color: #18181b;
+  background-color: rgba(15, 23, 42, 0.07);
 }
 
 .tiptap [data-type="taskList"] li>label {
@@ -1407,30 +1543,30 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
 }
 
 .tiptap [data-type="taskList"] li[data-checked="true"] {
-  background-color: rgba(255, 255, 255, 0.015);
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.tiptap [data-type="taskList"] li[data-checked="true"]:hover {
+  background-color: rgba(255, 255, 255, 0.03);
   border-color: rgba(255, 255, 255, 0.05);
 }
 
-.tiptap [data-type="taskList"] li[data-checked="true"]>div {
+.tiptap [data-type="taskList"] li[data-checked="true"]>div>p {
   text-decoration: line-through;
   color: var(--text-muted, #9099A7);
   opacity: 0.65;
 }
 
-.tiptap [data-type="taskList"] li[data-checked="true"]>div p {
-  text-decoration: line-through;
-  color: inherit;
-}
-
 /* Modo Papel Claro (.sheet-light-mode) para TaskList */
 html.dark .sheet-light-mode .tiptap [data-type="taskList"] li {
-  border-color: #e2e8f0;
-  background-color: #f8fafc;
+  border-color: transparent;
+  background-color: transparent;
 }
 
 html.dark .sheet-light-mode .tiptap [data-type="taskList"] li:hover {
-  border-color: #cbd5e1;
-  background-color: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.06);
+  background-color: rgba(15, 23, 42, 0.04);
 }
 
 html.dark .sheet-light-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"] {
@@ -1444,19 +1580,31 @@ html.dark .sheet-light-mode .tiptap [data-type="taskList"] li>label input[type="
 }
 
 html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"] {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
+  background-color: transparent;
+  border-color: transparent;
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]>div,
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]>div p {
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]:hover {
+  background-color: rgba(15, 23, 42, 0.03);
+  border-color: rgba(15, 23, 42, 0.05);
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]>div>p {
   color: #64748b !important;
   opacity: 0.75;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-wrapper.has-title {
+html.dark .sheet-light-mode .veyra-task-list-wrapper:not(.is-nested) {
   border-color: #e2e8f0;
-  background-color: #ffffff;
+  background-color: #f8fafc;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-wrapper:not(.is-nested):focus-within {
+  border-color: #cbd5e1;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-wrapper.is-nested {
+  border-left-color: #cbd5e1;
 }
 
 html.dark .sheet-light-mode .veyra-task-list-title-row {
@@ -1756,6 +1904,10 @@ html.dark .sheet-light-mode .veyra-youtube-node[data-embed="false"] a {
   text-align: right;
 }
 
+.tiptap figure.veyra-image-node[data-text-align] {
+  display: block;
+}
+
 /* Veyra Smart Toast (Base UI / Animate UI inspired stacking & swipe) */
 .veyra-toast-root {
   --gap: 10px;
@@ -1811,7 +1963,481 @@ html.dark .sheet-light-mode .veyra-youtube-node[data-embed="false"] a {
 .veyra-image-node {
   position: relative;
   margin: 12px 0;
-  contain: layout paint;
+}
+
+.tiptap .react-renderer.node-image[data-wrap="square"] .veyra-image-node,
+.tiptap .react-renderer.node-image[data-wrap="tight"] .veyra-image-node,
+.tiptap .react-renderer.node-image[data-wrap="through"] .veyra-image-node {
+  margin: 0;
+}
+
+.tiptap .react-renderer.node-image[data-wrap="behind"] .veyra-image-node,
+.tiptap .react-renderer.node-image[data-wrap="front"] .veyra-image-node {
+  margin: 0;
+  height: 0;
+  position: static;
+}
+
+.tiptap .react-renderer.node-image[data-wrap="behind"][data-pos-mode="paragraph"] .veyra-image-node,
+.tiptap .react-renderer.node-image[data-wrap="front"][data-pos-mode="paragraph"] .veyra-image-node {
+  position: relative;
+}
+
+/* En móviles / pantallas estrechas, los flotantes se apilan para mantener legibilidad */
+@media (max-width: 520px) {
+  .tiptap .react-renderer.node-image[data-wrap="square"],
+  .tiptap .react-renderer.node-image[data-wrap="tight"],
+  .tiptap .react-renderer.node-image[data-wrap="through"] {
+    float: none !important;
+    width: 100% !important;
+    margin: 12px 0 !important;
+    shape-outside: none !important;
+  }
+}
+
+.veyra-image-node.is-moving .veyra-image-box {
+  opacity: 0.72;
+}
+
+body.veyra-image-dragging-active {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Botón clicable sobre la esquina de imagen "Detrás del texto" para volver a seleccionarla */
+.veyra-image-behind-select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(24, 24, 27, 0.78);
+  color: #e0f2fe;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  opacity: 0.72;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 150ms ease, transform 150ms ease, background-color 150ms ease;
+}
+
+.veyra-image-behind-select-btn:hover,
+.veyra-image-behind-select-btn:focus-visible {
+  opacity: 1;
+  background: rgba(24, 24, 27, 0.95);
+  transform: scale(1.03);
+}
+
+html.dark .sheet-light-mode .veyra-image-behind-select-btn,
+html:not(.dark) .veyra-image-behind-select-btn {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.4);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+/* Ancla ⚓ para imágenes flotantes seleccionadas */
+.veyra-image-anchor-badge {
+  position: absolute;
+  left: 0;
+  top: -20px;
+  z-index: 28;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(24, 24, 27, 0.85);
+  color: #38bdf8;
+  cursor: pointer;
+  opacity: 0.55;
+  pointer-events: auto;
+  transition: opacity 150ms ease, transform 150ms ease, background-color 150ms ease;
+}
+
+.veyra-image-anchor-badge:hover,
+.veyra-image-anchor-badge.is-selected {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+html.dark .sheet-light-mode .veyra-image-anchor-badge,
+html:not(.dark) .veyra-image-anchor-badge {
+  background: rgba(255, 255, 255, 0.94);
+  color: #0284c7;
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+/* Tirador táctil/ratón para mover imagen sin pelear con el scroll */
+.veyra-image-move-handle {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 32;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #ffffff;
+  background: rgba(24, 24, 27, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+  opacity: 0.82;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.veyra-image-move-handle:hover {
+  opacity: 1;
+  background: rgba(24, 24, 27, 0.96);
+}
+
+.veyra-image-move-handle:active {
+  cursor: grabbing;
+}
+
+.veyra-image-move-handle.is-touch-only {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .veyra-image-move-handle {
+    padding: 5px 10px;
+    font-size: 12px;
+    opacity: 0.95;
+  }
+
+  .veyra-image-move-handle.is-touch-only {
+    display: inline-flex;
+  }
+}
+
+/* Botón y Popover "Opciones de diseño" estilo Word */
+.veyra-image-layout-anchor {
+  position: absolute;
+  top: 4px;
+  right: -36px;
+  z-index: 35;
+  pointer-events: auto;
+}
+
+@media (max-width: 640px) {
+  .veyra-image-layout-anchor {
+    top: 8px;
+    right: 8px;
+  }
+}
+
+.veyra-image-layout-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(24, 24, 27, 0.92);
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.veyra-image-layout-btn:hover,
+.veyra-image-layout-btn.is-active {
+  border-color: #38bdf8;
+  background: #1f2937;
+  color: #ffffff;
+}
+
+.veyra-image-layout-popover {
+  position: absolute;
+  top: 0;
+  left: 34px;
+  width: 236px;
+  padding: 11px;
+  border-radius: 10px;
+  background: #232327;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  z-index: 60;
+  font-size: 12px;
+  text-align: left;
+  user-select: none;
+}
+
+@media (max-width: 768px) {
+  .veyra-image-layout-popover {
+    left: auto;
+    right: 0;
+    top: 34px;
+  }
+}
+
+.veyra-image-layout-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.veyra-image-layout-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #60a5fa;
+}
+
+.veyra-image-layout-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 5px;
+  color: #a1a1aa;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.veyra-image-layout-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.veyra-image-layout-section {
+  margin-bottom: 10px;
+}
+
+.veyra-image-layout-subtitle {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e4e4e7;
+  margin-bottom: 6px;
+}
+
+.veyra-image-wrap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.veyra-image-wrap-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e4e4e7;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.veyra-image-wrap-tile-labeled {
+  width: 100%;
+  height: auto;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.veyra-image-wrap-tile:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.veyra-image-wrap-tile.is-selected {
+  border: 1.5px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  color: #ffffff;
+}
+
+.veyra-image-wrap-active-label {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
+.veyra-image-layout-side-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.veyra-image-layout-side-label {
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
+.veyra-image-layout-side-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.veyra-image-side-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d4d4d8;
+  cursor: pointer;
+}
+
+.veyra-image-side-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.veyra-image-side-pill.is-selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.veyra-image-layout-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.veyra-image-layout-radios.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.veyra-image-radio-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #e4e4e7;
+  cursor: pointer;
+}
+
+.veyra-image-radio-row input[type="radio"] {
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+/* Indicadores flotantes de arrastre de imagen */
+.veyra-image-drag-ghost {
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.85);
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  opacity: 0.92;
+}
+
+.veyra-image-drop-line {
+  position: fixed;
+  height: 3px;
+  border-radius: 2px;
+  background-color: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+  pointer-events: none;
+  z-index: 9998;
+}
+
+.veyra-image-drop-badge {
+  position: fixed;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 9998;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Tema claro para popover de diseño de imagen */
+html.dark .sheet-light-mode .veyra-image-layout-btn,
+html:not(.dark) .veyra-image-layout-btn {
+  background: #ffffff;
+  color: #18181b;
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+html.dark .sheet-light-mode .veyra-image-layout-popover,
+html:not(.dark) .veyra-image-layout-popover {
+  background: #ffffff;
+  color: #18181b;
+  border-color: #e2e8f0;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+html.dark .sheet-light-mode .veyra-image-layout-title,
+html:not(.dark) .veyra-image-layout-title,
+html.dark .sheet-light-mode .veyra-image-layout-more,
+html:not(.dark) .veyra-image-layout-more {
+  color: #0284c7;
+}
+
+html.dark .sheet-light-mode .veyra-image-layout-subtitle,
+html:not(.dark) .veyra-image-layout-subtitle,
+html.dark .sheet-light-mode .veyra-image-radio-row,
+html:not(.dark) .veyra-image-radio-row {
+  color: #1e293b;
+}
+
+html.dark .sheet-light-mode .veyra-image-wrap-tile,
+html:not(.dark) .veyra-image-wrap-tile {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+}
+
+html.dark .sheet-light-mode .veyra-image-wrap-tile.is-selected,
+html:not(.dark) .veyra-image-wrap-tile.is-selected {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+  color: #0f172a;
+}
+
+html.dark .sheet-light-mode .veyra-image-side-pill,
+html:not(.dark) .veyra-image-side-pill {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+}
+
+html.dark .sheet-light-mode .veyra-image-side-pill.is-selected,
+html:not(.dark) .veyra-image-side-pill.is-selected {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
 }
 
 /* Suprimir cualquier clip-path o overflow que recorte los handles */
@@ -3582,3 +4208,13 @@ html:not(.dark) .a4-page-mode .ProseMirror,
 
 
 
+
+.veyra-task-drop-line {
+  position: fixed;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--accent-primary, #2DD4BF);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent-primary, #2DD4BF) 70%, transparent);
+  pointer-events: none;
+  z-index: 9998;
+}

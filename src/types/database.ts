@@ -423,6 +423,7 @@ export interface Database {
           expires_at: string | null;
           max_uses: number | null;
           uses_count: number;
+          share_mode: string;
         };
         Insert: {
           id?: string;
@@ -439,6 +440,7 @@ export interface Database {
           expires_at?: string | null;
           max_uses?: number | null;
           uses_count?: number;
+          share_mode?: string;
         };
         Update: {
           id?: string;
@@ -455,6 +457,7 @@ export interface Database {
           expires_at?: string | null;
           max_uses?: number | null;
           uses_count?: number;
+          share_mode?: string;
         };
         Relationships: [];
       };

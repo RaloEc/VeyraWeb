@@ -462,8 +462,8 @@ export const AgendaSidebarView: React.FC<AgendaSidebarViewProps> = ({
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden text-xs">
       {/* 1. Filtros rápidos: Selector compacto [Todo | Tareas | Eventos] */}
-      <div className="p-2 border-b border-veyra-border shrink-0 bg-veyra-canvas/40">
-        <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-veyra-elevated/40 border border-veyra-border text-[11px]">
+      <div className="p-2 border-b border-veyra-border shrink-0 bg-veyra-canvas/40 [.amoled_&]:bg-black">
+        <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-veyra-elevated/40 [.amoled_&]:bg-black border border-veyra-border text-[11px]">
           <button
             type="button"
             onClick={() => setFilter('all')}
@@ -514,7 +514,7 @@ export const AgendaSidebarView: React.FC<AgendaSidebarViewProps> = ({
           /* VISTA UNIFICADA (TODO) */
           <>
             {counts.all === 0 && completedReminders.length === 0 ? (
-              <div className="p-5 rounded-lg bg-veyra-elevated/20 border border-veyra-border text-center text-veyra-subtle text-xs flex flex-col items-center gap-2">
+              <div className="p-5 rounded-lg bg-veyra-elevated/20 [.amoled_&]:bg-black border border-veyra-border text-center text-veyra-subtle text-xs flex flex-col items-center gap-2">
                 <Layers className="w-6 h-6 text-accent/40" />
                 <span>No hay eventos ni tareas registrados en la agenda.</span>
                 <button
@@ -540,7 +540,7 @@ export const AgendaSidebarView: React.FC<AgendaSidebarViewProps> = ({
                   </div>
 
                   {displayedTodayUnified.length === 0 ? (
-                    <div className="p-3 rounded-lg bg-veyra-elevated/20 border border-veyra-border text-center text-veyra-subtle text-xs">
+                    <div className="p-3 rounded-lg bg-veyra-elevated/20 [.amoled_&]:bg-black text-center text-veyra-subtle text-xs">
                       ¡No hay actividades pendientes para hoy!
                     </div>
                   ) : (
@@ -636,7 +636,7 @@ export const AgendaSidebarView: React.FC<AgendaSidebarViewProps> = ({
               </div>
 
               {todayReminders.length === 0 ? (
-                <div className="p-4 rounded-lg bg-veyra-elevated/20 border border-veyra-border text-center text-veyra-subtle text-xs">
+                <div className="p-4 rounded-lg bg-veyra-elevated/20 [.amoled_&]:bg-black text-center text-veyra-subtle text-xs">
                   ¡No hay recordatorios pendientes para hoy!
                 </div>
               ) : (
@@ -692,7 +692,7 @@ export const AgendaSidebarView: React.FC<AgendaSidebarViewProps> = ({
           /* VISTA DE EVENTOS */
           <>
             {events.length === 0 ? (
-              <div className="p-5 rounded-lg bg-veyra-elevated/20 border border-veyra-border text-center text-veyra-subtle text-xs flex flex-col items-center gap-2">
+              <div className="p-5 rounded-lg bg-veyra-elevated/20 [.amoled_&]:bg-black border border-veyra-border text-center text-veyra-subtle text-xs flex flex-col items-center gap-2">
                 <Calendar className="w-6 h-6 text-emerald-400/40" />
                 <span>No hay eventos registrados en el calendario.</span>
                 <button

@@ -204,6 +204,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   );
   const [savingEscalation, setSavingEscalation] = useState(false);
   const [activeTab, setActiveTab] = useState<ShareTab>('link');
+  const [shareMode, setShareMode] = useState<'collab' | 'copy'>('collab');
   const [selectedRole, setSelectedRole] = useState<CollabRole>(
     targetType === 'reminder' ? 'viewer' : 'editor'
   );
@@ -462,7 +463,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         targetName || TARGET_META[targetType].label,
         selectedRole,
         true,
-        { expiresInHours, maxUses }
+        { expiresInHours, maxUses, shareMode }
       );
       setInvitations((prev) => [invitation, ...prev]);
       void refreshSubscription();
@@ -592,8 +593,13 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   }, [isOpen]);
 
   const activeInvitationForRole = useMemo(
-    () => invitations.find((inv) => inv.role === selectedRole) ?? null,
-    [invitations, selectedRole]
+    () =>
+      invitations.find((inv) =>
+        shareMode === 'copy'
+          ? inv.share_mode === 'copy'
+          : (inv.share_mode ?? 'collab') === 'collab' && inv.role === selectedRole
+      ) ?? null,
+    [invitations, selectedRole, shareMode]
   );
 
   const filteredCollaborators = useMemo(() => {
@@ -858,15 +864,18 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                         </div>
                       )}
 
-                      {/* Flat Segmented Role Selector */}
+                      {/* Flat Segmented Mode / Role Selector */}
                       <div className="space-y-1.5">
-                        <div className="grid grid-cols-2 p-0.5 rounded-md bg-veyra-elevated/80">
+                        <div className="grid grid-cols-3 p-0.5 rounded-md bg-veyra-elevated/80">
                           <button
                             type="button"
-                            onClick={() => setSelectedRole('editor')}
+                            onClick={() => {
+                              setShareMode('collab');
+                              setSelectedRole('editor');
+                            }}
                             className={cn(
                               'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded text-xs font-medium transition-colors cursor-pointer',
-                              selectedRole === 'editor'
+                              shareMode === 'collab' && selectedRole === 'editor'
                                 ? 'bg-veyra-card text-veyra-text shadow-xs'
                                 : 'text-veyra-muted hover:text-veyra-text'
                             )}
@@ -874,7 +883,9 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                             <Edit3
                               className={cn(
                                 'w-3.5 h-3.5',
-                                selectedRole === 'editor' ? 'text-emerald-400' : 'text-veyra-muted'
+                                shareMode === 'collab' && selectedRole === 'editor'
+                                  ? 'text-emerald-400'
+                                  : 'text-veyra-muted'
                               )}
                             />
                             <span>Editor</span>
@@ -882,10 +893,13 @@ export const SharePanel: React.FC<SharePanelProps> = ({
 
                           <button
                             type="button"
-                            onClick={() => setSelectedRole('viewer')}
+                            onClick={() => {
+                              setShareMode('collab');
+                              setSelectedRole('viewer');
+                            }}
                             className={cn(
                               'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded text-xs font-medium transition-colors cursor-pointer',
-                              selectedRole === 'viewer'
+                              shareMode === 'collab' && selectedRole === 'viewer'
                                 ? 'bg-veyra-card text-veyra-text shadow-xs'
                                 : 'text-veyra-muted hover:text-veyra-text'
                             )}
@@ -893,17 +907,40 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                             <Eye
                               className={cn(
                                 'w-3.5 h-3.5',
-                                selectedRole === 'viewer' ? 'text-blue-400' : 'text-veyra-muted'
+                                shareMode === 'collab' && selectedRole === 'viewer'
+                                  ? 'text-blue-400'
+                                  : 'text-veyra-muted'
                               )}
                             />
                             <span>Lector</span>
                           </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setShareMode('copy')}
+                            className={cn(
+                              'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded text-xs font-medium transition-colors cursor-pointer',
+                              shareMode === 'copy'
+                                ? 'bg-veyra-card text-veyra-text shadow-xs'
+                                : 'text-veyra-muted hover:text-veyra-text'
+                            )}
+                          >
+                            <Copy
+                              className={cn(
+                                'w-3.5 h-3.5',
+                                shareMode === 'copy' ? 'text-cyan-400' : 'text-veyra-muted'
+                              )}
+                            />
+                            <span>Copia</span>
+                          </button>
                         </div>
 
                         <p className="text-[11px] text-veyra-muted px-0.5">
-                          {selectedRole === 'editor'
-                            ? 'Quien abra el enlace podrá ver y editar este elemento.'
-                            : 'Quien abra el enlace solo tendrá acceso de lectura.'}
+                          {shareMode === 'copy'
+                            ? 'Quien abra el enlace recibirá una copia independiente. Sus cambios no alterarán tu original.'
+                            : selectedRole === 'editor'
+                              ? 'Quien abra el enlace podrá ver y editar este elemento.'
+                              : 'Quien abra el enlace solo tendrá acceso de lectura.'}
                         </p>
                       </div>
 
@@ -976,7 +1013,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                               <>
                                 <Copy className="w-3.5 h-3.5" />
                                 <span>
-                                  Copiar enlace ({selectedRole === 'editor' ? 'Editor' : 'Lector'})
+                                  Copiar enlace ({shareMode === 'copy' ? 'Copia' : selectedRole === 'editor' ? 'Editor' : 'Lector'})
                                 </span>
                               </>
                             )}
@@ -986,7 +1023,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                             variant="ghost"
                             size="sm"
                             loading={creating}
-                            disabled={isLimitReached}
+                            disabled={shareMode === 'collab' && isLimitReached}
                             onClick={handleCreateInvitation}
                             title="Generar un enlace nuevo"
                             className="h-8 px-2.5 rounded-md shrink-0 text-veyra-muted hover:text-veyra-text"
@@ -1000,7 +1037,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                           type="button"
                           onClick={handleCreateInvitation}
                           loading={creating}
-                          disabled={isLimitReached}
+                          disabled={shareMode === 'collab' && isLimitReached}
                           className="w-full rounded-md h-8 font-semibold"
                           size="sm"
                         >
@@ -1129,12 +1166,18 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                                     <span
                                       className={cn(
                                         'px-1.5 py-0.5 rounded text-[10px] font-semibold',
-                                        inv.role === 'editor'
-                                          ? 'bg-emerald-500/12 text-emerald-400'
-                                          : 'bg-blue-500/12 text-blue-400'
+                                        inv.share_mode === 'copy'
+                                          ? 'bg-cyan-500/12 text-cyan-400'
+                                          : inv.role === 'editor'
+                                            ? 'bg-emerald-500/12 text-emerald-400'
+                                            : 'bg-blue-500/12 text-blue-400'
                                       )}
                                     >
-                                      {inv.role === 'editor' ? 'Editor' : 'Lector'}
+                                      {inv.share_mode === 'copy'
+                                        ? 'Copia'
+                                        : inv.role === 'editor'
+                                          ? 'Editor'
+                                          : 'Lector'}
                                     </span>
                                     <button
                                       type="button"

@@ -6,7 +6,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
 import { CollaborationCursor } from '../../lib/collaboration-cursor';
 import { CustomTaskList } from './extensions/CustomTaskList';
-import TaskItem from '@tiptap/extension-task-item';
+import { CustomTaskItem } from './extensions/CustomTaskItem';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
 import { ImageNode } from './extensions/ImageNode';
@@ -1767,7 +1767,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
           },
         }),
         CustomTaskList,
-        TaskItem.configure({
+        CustomTaskItem.configure({
           nested: true,
         }),
         Highlight.configure({ multicolor: true }),
@@ -2363,6 +2363,14 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                 }
                 continue;
               }
+            }
+
+            // Las imágenes con ajuste libre ("Detrás del texto" / "Delante del texto") no ocupan altura en flujo
+            if (
+              child.classList.contains('node-image') &&
+              (child.dataset.wrap === 'behind' || child.dataset.wrap === 'front')
+            ) {
+              continue;
             }
 
             const text = (child.textContent || '').trim();

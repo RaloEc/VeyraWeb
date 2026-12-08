@@ -30,6 +30,7 @@ import {
 import { printHtmlDocument } from './pdfPrintService';
 import {
   VEYRA_ATTACHMENT_SCHEME,
+  KURALY_ATTACHMENT_SCHEME,
   resolveAttachmentUrisInHtml,
 } from '../../../lib/storage/attachmentUriResolver';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -150,7 +151,10 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
 
     if (!previewHtml) return;
 
-    if (!previewHtml.includes(VEYRA_ATTACHMENT_SCHEME)) {
+    if (
+      !previewHtml.includes(VEYRA_ATTACHMENT_SCHEME) &&
+      !previewHtml.includes(KURALY_ATTACHMENT_SCHEME)
+    ) {
       isIframeLoadedRef.current = false;
       setIframeSrcDoc(previewHtml);
       return;

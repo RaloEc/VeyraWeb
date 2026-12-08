@@ -175,10 +175,11 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
         return;
       }
 
-      // 3. Redirección según tipo de recurso
+      // 3. Redirección según tipo de recurso (prioriza target_id retornado por la RPC, clave para copias independientes)
       setTimeout(() => {
-        const targetType = invitation?.target_type || (data as Record<string, string>)?.target_type;
-        const targetId = invitation?.target_id || (data as Record<string, string>)?.target_id;
+        const rpcPayload = data as Record<string, string> | null;
+        const targetType = rpcPayload?.target_type || invitation?.target_type;
+        const targetId = rpcPayload?.target_id || invitation?.target_id;
 
         if (targetType === 'note') {
           navigateTo(`/notes/${targetId}`);
@@ -360,7 +361,12 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
             {/* Role & Access Info */}
             <div className="flex items-center gap-2 my-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/5 border border-veyra-border text-veyra-text">
-                {invitation.role === 'editor' ? (
+                {invitation.share_mode === 'copy' ? (
+                  <>
+                    <Share2 className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Modo: <strong>Copia independiente</strong> (Sin sincronización)</span>
+                  </>
+                ) : invitation.role === 'editor' ? (
                   <>
                     <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Rol: <strong>Editor</strong> (Lectura y edición)</span>

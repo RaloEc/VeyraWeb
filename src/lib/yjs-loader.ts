@@ -300,6 +300,49 @@ function appendTableElement(container: Y.XmlFragment | Y.XmlElement, tableEl: HT
   }
 }
 
+const IMAGE_LAYOUT_DATA_ATTRS: Array<[string, string]> = [
+  ['data-wrap', 'wrap'],
+  ['data-float', 'float'],
+  ['data-pos-mode', 'posMode'],
+  ['data-offset-x', 'offsetX'],
+  ['data-offset-y', 'offsetY'],
+  ['data-dist-t', 'distT'],
+  ['data-dist-b', 'distB'],
+  ['data-dist-l', 'distL'],
+  ['data-dist-r', 'distR'],
+  ['data-z-order', 'zOrder'],
+  ['data-sheet-index', 'sheetIndex'],
+];
+
+function createYImageElement(imgEl: Element): Y.XmlElement | null {
+  const src = imgEl.getAttribute('src');
+  if (!src) return null;
+  const yImg = new Y.XmlElement('image');
+  yImg.setAttribute('src', src);
+  const alt = imgEl.getAttribute('alt');
+  if (alt) yImg.setAttribute('alt', alt);
+  const title = imgEl.getAttribute('title');
+  if (title) yImg.setAttribute('title', title);
+  const dataWidth = imgEl.getAttribute('data-width') || imgEl.getAttribute('width');
+  const styleWidthMatch = (imgEl.getAttribute('style') || '').match(/width:\s*(\d+)%/i);
+  const widthVal = styleWidthMatch?.[1] || dataWidth;
+  if (widthVal && !isNaN(Number(widthVal))) {
+    yImg.setAttribute('width', String(Number(widthVal)));
+  }
+  const textAlign =
+    imgEl.getAttribute('data-text-align') || (imgEl as HTMLElement).style?.textAlign;
+  if (textAlign) yImg.setAttribute('textAlign', textAlign);
+  const caption = imgEl.getAttribute('data-caption');
+  if (caption) yImg.setAttribute('caption', caption);
+  for (const [htmlAttr, yAttr] of IMAGE_LAYOUT_DATA_ATTRS) {
+    const val = imgEl.getAttribute(htmlAttr);
+    if (val !== null && val !== '') {
+      yImg.setAttribute(yAttr, val);
+    }
+  }
+  return yImg;
+}
+
 function insertDomNodesIntoContainer(container: Y.XmlFragment | Y.XmlElement, childNodes: Node[]) {
   let pendingInlines: Node[] = [];
   const flushInlines = () => {
@@ -331,14 +374,8 @@ function insertDomNodesIntoContainer(container: Y.XmlFragment | Y.XmlElement, ch
 
     // 1. Direct standalone image: <img src="..." />
     if (tag === 'img') {
-      const src = el.getAttribute('src');
-      if (src) {
-        const yImg = new Y.XmlElement('image');
-        yImg.setAttribute('src', src);
-        const alt = el.getAttribute('alt');
-        if (alt) yImg.setAttribute('alt', alt);
-        const title = el.getAttribute('title');
-        if (title) yImg.setAttribute('title', title);
+      const yImg = createYImageElement(el);
+      if (yImg) {
         container.push([yImg]);
       }
       continue;
@@ -457,14 +494,8 @@ function insertDomNodesIntoContainer(container: Y.XmlFragment | Y.XmlElement, ch
       // If the element is purely wrapping images (e.g. <p><img src="..." /></p>)
       if (el.textContent?.trim() === '') {
         for (const imgEl of nestedImages) {
-          const src = imgEl.getAttribute('src');
-          if (src) {
-            const yImg = new Y.XmlElement('image');
-            yImg.setAttribute('src', src);
-            const alt = imgEl.getAttribute('alt');
-            if (alt) yImg.setAttribute('alt', alt);
-            const title = imgEl.getAttribute('title');
-            if (title) yImg.setAttribute('title', title);
+          const yImg = createYImageElement(imgEl);
+          if (yImg) {
             container.push([yImg]);
           }
         }
@@ -474,15 +505,8 @@ function insertDomNodesIntoContainer(container: Y.XmlFragment | Y.XmlElement, ch
       // Mixed content (text + image): split into text paragraphs and images
       for (const child of Array.from(el.childNodes)) {
         if (child.nodeType === Node.ELEMENT_NODE && (child as HTMLElement).tagName.toLowerCase() === 'img') {
-          const imgEl = child as HTMLElement;
-          const src = imgEl.getAttribute('src');
-          if (src) {
-            const yImg = new Y.XmlElement('image');
-            yImg.setAttribute('src', src);
-            const alt = imgEl.getAttribute('alt');
-            if (alt) yImg.setAttribute('alt', alt);
-            const title = imgEl.getAttribute('title');
-            if (title) yImg.setAttribute('title', title);
+          const yImg = createYImageElement(child as HTMLElement);
+          if (yImg) {
             container.push([yImg]);
           }
         } else {
@@ -974,6 +998,13 @@ export function yElementToHtml(el: Y.XmlElement | Y.XmlText): string {
       const titleAttr = title ? ` title="${title.replace(/"/g, '&quot;')}"` : '';
       const dataWidthAttr = width ? ` data-width="${width}"` : '';
       const dataCaptionAttr = caption ? ` data-caption="${caption.replace(/"/g, '&quot;')}"` : '';
+      const layoutAttrs: string[] = [];
+      for (const [htmlAttr, yAttr] of IMAGE_LAYOUT_DATA_ATTRS) {
+        const val = el.getAttribute(yAttr);
+        if (val != null && String(val) !== '') {
+          layoutAttrs.push(` ${htmlAttr}="${String(val).replace(/"/g, '&quot;')}"`);
+        }
+      }
       const styleParts: string[] = [];
       if (width) {
         styleParts.push(`width: ${width}%;`);
@@ -982,7 +1013,7 @@ export function yElementToHtml(el: Y.XmlElement | Y.XmlText): string {
         styleParts.push(`text-align: ${textAlign};`);
       }
       const styleAttr = styleParts.length > 0 ? ` style="${styleParts.join(' ')}"` : '';
-      return `<img src="${src}"${altAttr}${titleAttr}${dataWidthAttr}${dataCaptionAttr}${styleAttr} />`;
+      return `<img src="${src}"${altAttr}${titleAttr}${dataWidthAttr}${dataCaptionAttr}${layoutAttrs.join('')}${styleAttr} />`;
     }
     if (nodeName === 'codeblock' || nodeName === 'pre') {
       return `<pre><code>${childrenHtml}</code></pre>`;

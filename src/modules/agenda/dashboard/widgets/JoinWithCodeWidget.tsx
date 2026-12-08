@@ -12,6 +12,7 @@ import { WidgetCard } from '../WidgetCard';
 import { cn } from '../../../../lib/utils';
 
 interface JoinWithCodeWidgetProps {
+  compact?: boolean;
   onJoinedResource?: (result: {
     targetType?: string;
     targetId?: string;
@@ -46,6 +47,7 @@ function getResourceLabel(targetType?: string): string {
 }
 
 export const JoinWithCodeWidget: React.FC<JoinWithCodeWidgetProps> = ({
+  compact = false,
   onJoinedResource,
 }) => {
   const [rawCode, setRawCode] = useState('');
@@ -79,13 +81,19 @@ export const JoinWithCodeWidget: React.FC<JoinWithCodeWidgetProps> = ({
         target_id?: string;
         target_name?: string;
         is_batch?: boolean;
+        share_mode?: 'collab' | 'copy';
       };
 
       const label = getResourceLabel(payload.target_type);
+      const isCopy = payload.share_mode === 'copy';
       toast.success(
-        payload.target_name
-          ? `Te uniste a ${label}: "${payload.target_name}"`
-          : `Te uniste al ${label} compartido`
+        isCopy
+          ? payload.target_name
+            ? `Copia independiente guardada: "${payload.target_name}"`
+            : `Copia independiente de ${label} guardada`
+          : payload.target_name
+            ? `Te uniste a ${label}: "${payload.target_name}"`
+            : `Te uniste al ${label} compartido`
       );
 
       setRawCode('');
@@ -127,6 +135,71 @@ export const JoinWithCodeWidget: React.FC<JoinWithCodeWidgetProps> = ({
       toast.error('No se pudo leer el portapapeles');
     }
   };
+
+  if (compact) {
+    return (
+      <form onSubmit={handleSubmit} className="w-full md:w-[310px] lg:w-[330px]">
+        <div
+          className={cn(
+            'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-colors',
+            'bg-white/90 dark:bg-veyra-card/80 [.amoled_&]:bg-black',
+            'border-black/[0.08] dark:border-veyra-border [.amoled_&]:border-white/[0.12]',
+            'focus-within:border-accent/70 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none'
+          )}
+        >
+          <KeyRound className="w-3.5 h-3.5 text-veyra-muted shrink-0" />
+          <input
+            type="text"
+            value={rawCode}
+            onChange={(e) => {
+              setRawCode(e.target.value);
+              if (errorMsg) setErrorMsg(null);
+            }}
+            placeholder="Unirse con código..."
+            disabled={isJoining}
+            aria-label="Código o enlace de invitación"
+            className="flex-1 min-w-0 bg-transparent text-xs text-veyra-text placeholder:text-veyra-subtle font-mono focus:outline-none disabled:opacity-60"
+          />
+
+          <button
+            type="button"
+            onClick={handlePaste}
+            disabled={isJoining}
+            title="Pegar del portapapeles"
+            aria-label="Pegar código del portapapeles"
+            className="p-1 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            <ClipboardPaste className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="submit"
+            disabled={isJoining || !rawCode.trim()}
+            className={cn(
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer shrink-0',
+              rawCode.trim()
+                ? 'bg-accent text-white dark:text-[#0E0F11] hover:opacity-90'
+                : 'bg-veyra-elevated [.amoled_&]:bg-white/[0.06] text-veyra-subtle cursor-not-allowed opacity-60'
+            )}
+          >
+            {isJoining ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <ArrowRight className="w-3 h-3" />
+            )}
+            <span>{isJoining ? 'Uniendo...' : 'Unirse'}</span>
+          </button>
+        </div>
+
+        {errorMsg && (
+          <p className="flex items-center gap-1 text-[11px] text-red-400 mt-1 px-1">
+            <AlertCircle className="w-3 h-3 shrink-0" />
+            <span className="truncate">{errorMsg}</span>
+          </p>
+        )}
+      </form>
+    );
+  }
 
   return (
     <WidgetCard

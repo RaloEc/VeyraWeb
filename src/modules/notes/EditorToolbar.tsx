@@ -1384,6 +1384,38 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     });
   }
 
+  const applyAlignment = (align: 'left' | 'center' | 'right' | 'justify') => {
+    if (editor.isActive('image')) {
+      const attrs = editor.getAttributes('image');
+      const wrap = attrs.wrap || 'inline';
+      if (wrap === 'square' || wrap === 'tight' || wrap === 'through') {
+        if (align === 'center' || align === 'justify') {
+          editor.chain().focus().updateAttributes('image', { wrap: 'topBottom', textAlign: 'center' }).run();
+        } else {
+          editor.chain().focus().updateAttributes('image', { float: align, textAlign: align }).run();
+        }
+        return;
+      }
+      if (wrap === 'behind' || wrap === 'front') {
+        const pmWidth = editor.view.dom.clientWidth || 720;
+        const pct = Number(attrs.width) || 50;
+        const imgWidth = (pct / 100) * pmWidth;
+        const targetAlign = align === 'justify' ? 'center' : align;
+        let nextOffsetX = 0;
+        if (targetAlign === 'center') {
+          nextOffsetX = Math.max(0, Math.round((pmWidth - imgWidth) / 2));
+        } else if (targetAlign === 'right') {
+          nextOffsetX = Math.max(0, Math.round(pmWidth - imgWidth));
+        }
+        editor.chain().focus().updateAttributes('image', { offsetX: nextOffsetX, textAlign: targetAlign }).run();
+        return;
+      }
+      editor.chain().focus().setTextAlign(align === 'justify' ? 'center' : align).run();
+      return;
+    }
+    editor.chain().focus().setTextAlign(align).run();
+  };
+
   toolbarItems.push(
     {
       id: 'align-left',
@@ -1392,7 +1424,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       render: () =>
         toolBtn(
           editor.isActive({ textAlign: 'left' }),
-          () => editor.chain().focus().setTextAlign('left').run(),
+          () => applyAlignment('left'),
           <AlignLeft className="w-3.5 h-3.5" />,
           'Alinear a la izquierda'
         ),
@@ -1404,7 +1436,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       render: () =>
         toolBtn(
           editor.isActive({ textAlign: 'center' }),
-          () => editor.chain().focus().setTextAlign('center').run(),
+          () => applyAlignment('center'),
           <AlignCenter className="w-3.5 h-3.5" />,
           'Centrar'
         ),
@@ -1416,7 +1448,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       render: () =>
         toolBtn(
           editor.isActive({ textAlign: 'right' }),
-          () => editor.chain().focus().setTextAlign('right').run(),
+          () => applyAlignment('right'),
           <AlignRight className="w-3.5 h-3.5" />,
           'Alinear a la derecha'
         ),
@@ -1428,7 +1460,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       render: () =>
         toolBtn(
           editor.isActive({ textAlign: 'justify' }),
-          () => editor.chain().focus().setTextAlign('justify').run(),
+          () => applyAlignment('justify'),
           <AlignJustify className="w-3.5 h-3.5" />,
           'Justificar'
         ),

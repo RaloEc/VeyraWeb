@@ -1982,7 +1982,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   return (
     <aside
       onContextMenu={(e) => e.preventDefault()}
-      className="w-full bg-veyra-card/90 border-r border-veyra-border flex flex-col h-full shrink-0 select-none overflow-hidden text-xs relative"
+      className="w-full bg-veyra-card/90 [.amoled_&]:bg-black border-r border-veyra-border flex flex-col h-full shrink-0 select-none overflow-hidden text-xs relative"
     >
       {/* 1. Header: Branding + Compact Nav + Settings + Collapse Toggle */}
       <div className="h-12 px-3 flex items-center justify-between gap-2 border-b border-veyra-border shrink-0">
@@ -2011,8 +2011,8 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
       </div>
 
       {/* Selector de pestañas compacto para Notas y Agenda */}
-      <div className="px-2.5 py-2 border-b border-veyra-border shrink-0 bg-veyra-canvas/40">
-        <div className="grid grid-cols-2 p-0.5 rounded-lg bg-veyra-elevated/70 border border-veyra-border text-xs">
+      <div className="px-2.5 py-2 border-b border-veyra-border shrink-0 bg-veyra-canvas/40 [.amoled_&]:bg-black">
+        <div className="grid grid-cols-2 p-0.5 rounded-lg bg-veyra-elevated/70 [.amoled_&]:bg-black border border-veyra-border text-xs">
           <button
             type="button"
             onClick={() => handleSelectSection('notes')}
@@ -2068,7 +2068,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
             {/* Top Vistas + Animated Sticky Batch Action Bar wrapper (zero gap when collapsed) */}
             <div>
               {/* Compact Icon-Only VISTAS Row */}
-              <div className="flex items-center justify-between p-1 bg-veyra-elevated/40 border border-veyra-border rounded-lg">
+              <div className="flex items-center justify-between p-1 bg-veyra-elevated/40 [.amoled_&]:bg-black border border-veyra-border rounded-lg">
                 <button
                   type="button"
                   onClick={() => {
@@ -2770,7 +2770,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
           </div>
 
           {/* 4. Bottom Create Note Action */}
-          <div className="border-t border-veyra-border bg-veyra-card/50 shrink-0 px-3 py-2.5">
+          <div className="border-t border-veyra-border bg-veyra-card/50 [.amoled_&]:bg-black shrink-0 px-3 py-2.5">
             <button
               type="button"
               onClick={() => {
@@ -2784,7 +2784,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                   ? 'Crear nota en la carpeta seleccionada'
                   : 'Crear nueva nota'
               }
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-veyra-elevated border border-veyra-border text-veyra-text hover:bg-veyra-hover hover:border-veyra-muted/40 active:scale-[0.98] text-xs font-medium transition-all duration-150 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-veyra-elevated [.amoled_&]:bg-[#07080A] border border-veyra-border text-veyra-text hover:bg-veyra-hover [.amoled_&]:hover:bg-white/[0.06] hover:border-veyra-muted/40 active:scale-[0.98] text-xs font-medium transition-all duration-150 cursor-pointer"
             >
               <Plus className="w-4 h-4 shrink-0" />
               <span className="truncate">Crear nota</span>
@@ -2794,8 +2794,8 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
       )}
 
       {/* 5. Persistent User Profile Card + Settings Button (Visible in both Agenda & Notas) */}
-      <div className="border-t border-veyra-border bg-veyra-card/70 p-2 shrink-0">
-        <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-veyra-elevated/60 border border-veyra-border hover:border-veyra-muted/30 transition-colors">
+      <div className="border-t border-veyra-border bg-veyra-card/70 [.amoled_&]:bg-black p-2 shrink-0">
+        <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-veyra-elevated/60 [.amoled_&]:bg-black border border-veyra-border hover:border-veyra-muted/30 transition-colors">
           {userAvatarUrl && !avatarError ? (
             <img
               src={userAvatarUrl}
@@ -2829,7 +2829,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
               'p-1.5 rounded-lg transition-colors cursor-pointer shrink-0',
               isSettingsActive
                 ? 'bg-accent/15 text-accent'
-                : 'text-veyra-muted hover:text-veyra-text hover:bg-veyra-card'
+                : 'text-veyra-muted hover:text-veyra-text hover:bg-veyra-card [.amoled_&]:hover:bg-white/[0.08]'
             )}
           >
             <Settings className="w-4 h-4" />
