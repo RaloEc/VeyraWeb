@@ -1,41 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MEDICAL_ESCALATION_DELAY_MS,
+  DEFAULT_ESCALATION_DELAY_MINUTES,
   getCollaboratorEscalationDelayMs,
-  isMedicalReminder,
-} from '../medicalReminder.ts';
+  hasEscalationEnabled,
+} from '../reminderEscalation.ts';
 
-test('isMedicalReminder detects medical hashtags in title or HTML description', () => {
-  assert.equal(isMedicalReminder('Tomar losartán #medicina', null), true);
-  assert.equal(isMedicalReminder('Pastilla noche', '<p>Recordatorio #medicamento importante</p>'), true);
-  assert.equal(isMedicalReminder('Control presión #Salud', ''), true);
-  assert.equal(isMedicalReminder('Comprar pan #supermercado', 'Leche y huevos'), false);
-  assert.equal(isMedicalReminder('Reunión equipo', null), false);
+test('hasEscalationEnabled only enables escalation when explicitly set on reminder', () => {
+  assert.equal(hasEscalationEnabled({ escalation_enabled: true }), true);
+  assert.equal(hasEscalationEnabled({ escalation_enabled: false }), false);
+  assert.equal(hasEscalationEnabled({}), false);
+  assert.equal(hasEscalationEnabled(null), false);
 });
 
-test('getCollaboratorEscalationDelayMs only delays shared medical reminders', () => {
-  assert.equal(MEDICAL_ESCALATION_DELAY_MS, 3 * 60 * 1000);
+test('getCollaboratorEscalationDelayMs only delays shared reminders with escalation_enabled', () => {
+  assert.equal(DEFAULT_ESCALATION_DELAY_MINUTES, 3);
 
-  // Owner always gets 0 delay
+  // Owner always gets 0 delay even if escalation is enabled
   assert.equal(
-    getCollaboratorEscalationDelayMs({ is_shared: 0, title: 'Tomar pastilla #medicina' }),
+    getCollaboratorEscalationDelayMs({
+      is_shared: 0,
+      escalation_enabled: true,
+      escalation_delay_minutes: 5,
+    }),
     0
   );
 
-  // Shared non-medical reminder gets 0 delay
-  assert.equal(
-    getCollaboratorEscalationDelayMs({ is_shared: 1, title: 'Comprar pan' }),
-    0
-  );
-
-  // Shared medical reminder gets 3-minute delay
+  // Shared reminder without escalation_enabled gets 0 delay (even if title has hashtags)
   assert.equal(
     getCollaboratorEscalationDelayMs({
       is_shared: 1,
-      title: 'Tomar losartán',
-      description: 'Dosis de la noche #medicina',
+      escalation_enabled: false,
+      title: 'Tomar losartán #medicina',
+    }),
+    0
+  );
+
+  // Shared reminder with escalation_enabled uses default 3-minute delay
+  assert.equal(
+    getCollaboratorEscalationDelayMs({
+      is_shared: 1,
+      escalation_enabled: true,
     }),
     3 * 60 * 1000
+  );
+
+  // Shared reminder with custom escalation_delay_minutes uses that value
+  assert.equal(
+    getCollaboratorEscalationDelayMs({
+      is_shared: 1,
+      escalation_enabled: true,
+      escalation_delay_minutes: 5,
+    }),
+    5 * 60 * 1000
   );
 });

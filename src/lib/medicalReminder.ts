@@ -1,5 +1,10 @@
-export {
-  DEFAULT_ESCALATION_DELAY_MINUTES as MEDICAL_ESCALATION_DELAY_MINUTES,
-  hasEscalationTag as isMedicalReminder,
+import {
+  DEFAULT_ESCALATION_DELAY_MINUTES,
+  hasEscalationTag,
   getCollaboratorEscalationDelayMs,
-} from './reminderEscalation';
+} from './reminderEscalation.ts';
+
+export const MEDICAL_ESCALATION_DELAY_MINUTES = DEFAULT_ESCALATION_DELAY_MINUTES;
+export const MEDICAL_ESCALATION_DELAY_MS = DEFAULT_ESCALATION_DELAY_MINUTES * 60 * 1000;
+export const isMedicalReminder = hasEscalationTag;
+export { getCollaboratorEscalationDelayMs };

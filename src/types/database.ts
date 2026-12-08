@@ -108,6 +108,8 @@ export interface Database {
           subtasks: string | null;
           event_id: string | null;
           offset_minutes: number | null;
+          escalation_enabled: boolean;
+          escalation_delay_minutes: number;
         };
         Insert: {
           id?: string;
@@ -132,6 +134,8 @@ export interface Database {
           subtasks?: string | null;
           event_id?: string | null;
           offset_minutes?: number | null;
+          escalation_enabled?: boolean;
+          escalation_delay_minutes?: number;
         };
         Update: {
           id?: string;
@@ -156,6 +160,8 @@ export interface Database {
           subtasks?: string | null;
           event_id?: string | null;
           offset_minutes?: number | null;
+          escalation_enabled?: boolean;
+          escalation_delay_minutes?: number;
         };
         Relationships: [];
       };

@@ -3,18 +3,21 @@ export const ESCALATION_DELAY_OPTIONS_MINUTES = [1, 3, 5, 10] as const;
 
 const ESCALATION_DELAY_STORAGE_KEY = 'kuraly_escalation_delay_minutes_v1';
 
-// Incluye etiquetas genéricas (#importante, #urgente, #escalar) y mantiene
-// compatibilidad silenciosa con etiquetas heredadas (#medicina, #medicamento, #medicamentos, #salud).
-const ESCALATION_HASHTAG_REGEX =
-  /#(importante|urgente|escalar|medicina|medicamento|medicamentos|salud)\b/i;
+/**
+ * Determina si un recordatorio tiene activada la escalación con retardo para colaboradores.
+ * Ahora se configura explícitamente desde el panel de compartir (sin depender de hashtags).
+ */
+export function hasEscalationEnabled(reminder?: {
+  escalation_enabled?: boolean | null;
+} | null): boolean {
+  return Boolean(reminder?.escalation_enabled);
+}
 
 /**
- * Detecta si un recordatorio tiene activada la escalación por etiqueta en título o descripción.
+ * @deprecated Mantenido solo por compatibilidad de importaciones; usar hasEscalationEnabled().
  */
-export function hasEscalationTag(title?: string | null, description?: string | null): boolean {
-  const plainDesc = (description || '').replace(/<[^>]*>/g, ' ');
-  const combined = `${title || ''} ${plainDesc}`;
-  return ESCALATION_HASHTAG_REGEX.test(combined);
+export function hasEscalationTag(_title?: string | null, _description?: string | null): boolean {
+  return false;
 }
 
 export function getStoredEscalationDelayMinutes(): number {
@@ -45,22 +48,29 @@ export function setStoredEscalationDelayMinutes(minutes: number): void {
 /**
  * Devuelve el retraso en ms antes de alertar a colaboradores de un recordatorio compartido:
  * - El dueño siempre recibe la alerta a tiempo (0 ms).
- * - Los colaboradores en recordatorios con escalación esperan el margen configurado
+ * - Los colaboradores en recordatorios con escalación activada esperan el margen configurado
  *   (por defecto 3 min) por si el dueño confirma o pospone a tiempo.
  */
 export function getCollaboratorEscalationDelayMs(
   reminder: {
     is_shared?: number;
+    escalation_enabled?: boolean | null;
+    escalation_delay_minutes?: number | null;
     title?: string | null;
     description?: string | null;
   },
   options?: { customDelayMinutes?: number | null }
 ): number {
   if (reminder.is_shared !== 1) return 0;
-  if (!hasEscalationTag(reminder.title, reminder.description)) return 0;
+  if (!hasEscalationEnabled(reminder)) return 0;
+  const reminderDelay =
+    typeof reminder.escalation_delay_minutes === 'number' && reminder.escalation_delay_minutes > 0
+      ? reminder.escalation_delay_minutes
+      : null;
   const delayMinutes =
-    typeof options?.customDelayMinutes === 'number' && options.customDelayMinutes > 0
+    reminderDelay ??
+    (typeof options?.customDelayMinutes === 'number' && options.customDelayMinutes > 0
       ? options.customDelayMinutes
-      : DEFAULT_ESCALATION_DELAY_MINUTES;
+      : DEFAULT_ESCALATION_DELAY_MINUTES);
   return delayMinutes * 60 * 1000;
 }

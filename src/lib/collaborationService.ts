@@ -70,19 +70,29 @@ export interface ResourceOwnerInfo {
   avatar_url?: string | null;
 }
 
+function extractUserDisplayName(
+  user: { email?: string | null; user_metadata?: Record<string, any> },
+  fallback = 'Usuario'
+): string {
+  const customName =
+    typeof user.user_metadata?.settings?.userName === 'string'
+      ? user.user_metadata.settings.userName.trim()
+      : '';
+  return (
+    customName ||
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name ||
+    (user.email ? user.email.split('@')[0] : fallback)
+  );
+}
+
 async function resolveActorName(): Promise<{ userId: string; actorName: string } | null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const actorName =
-    user.user_metadata?.full_name ||
-    user.user_metadata?.name ||
-    user.user_metadata?.settings?.userName ||
-    (user.email ? user.email.split('@')[0] : 'Usuario');
-
-  return { userId: user.id, actorName };
+  return { userId: user.id, actorName: extractUserDisplayName(user, 'Usuario') };
 }
 
 export const CollaborationService = {
@@ -274,11 +284,7 @@ export const CollaborationService = {
         data: { user },
       } = await supabase.auth.getUser();
       if (user && (!ownerId || user.id === ownerId)) {
-        const displayName =
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          user.user_metadata?.settings?.userName ||
-          (user.email ? user.email.split('@')[0] : 'Propietario');
+        const displayName = extractUserDisplayName(user, 'Propietario');
         return {
           id: user.id,
           name: displayName,
@@ -351,11 +357,7 @@ export const CollaborationService = {
       data: { user },
     } = await supabase.auth.getUser();
     if (user && memberIds.includes(user.id)) {
-      const myName =
-        user.user_metadata?.full_name ||
-        user.user_metadata?.name ||
-        user.user_metadata?.settings?.userName ||
-        user.email?.split('@')[0];
+      const myName = extractUserDisplayName(user);
       if (myName) nameMap.set(user.id, myName);
       if (user.email) emailMap.set(user.id, user.email);
     }

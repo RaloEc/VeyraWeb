@@ -43,6 +43,12 @@ import {
   type ShareInvitation,
 } from '../../lib/collaborationService';
 import { useSubscription } from '../../context/SubscriptionContext';
+import {
+  DEFAULT_ESCALATION_DELAY_MINUTES,
+  ESCALATION_DELAY_OPTIONS_MINUTES,
+} from '../../lib/reminderEscalation';
+import { localDB } from '../../lib/db/local-db';
+import { Lock } from 'lucide-react';
 
 export interface SharePanelProps {
   isOpen: boolean;
@@ -187,10 +193,16 @@ export const SharePanel: React.FC<SharePanelProps> = ({
 }) => {
   const {
     isPremium,
+    limits,
     usage: subscriptionUsage,
     refresh: refreshSubscription,
     openUpgradeModal,
   } = useSubscription();
+  const [escalationEnabled, setEscalationEnabled] = useState(false);
+  const [escalationDelayMin, setEscalationDelayMin] = useState<number>(
+    DEFAULT_ESCALATION_DELAY_MINUTES
+  );
+  const [savingEscalation, setSavingEscalation] = useState(false);
   const [activeTab, setActiveTab] = useState<ShareTab>('link');
   const [selectedRole, setSelectedRole] = useState<CollabRole>(
     targetType === 'reminder' ? 'viewer' : 'editor'
@@ -268,18 +280,48 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     setLoading(true);
     try {
       const limitUserId = ownerId || effectiveUserId;
-      const [invs, members, ownerData, acts, tier] = await Promise.all([
+      const [invs, members, ownerData, acts, tier, reminderEscalation] = await Promise.all([
         isOwner ? CollaborationService.getActiveInvitations(targetType, targetId) : Promise.resolve([]),
         CollaborationService.getCollaborators(targetType, targetId),
         CollaborationService.getOwnerInfo(targetType, targetId, ownerId),
         CollaborationService.getActivity(targetType, targetId, 30),
         limitUserId ? CollaborationService.resolveUserTier(limitUserId) : Promise.resolve('free' as const),
+        targetType === 'reminder'
+          ? supabase
+              .from('reminders')
+              .select('escalation_enabled, escalation_delay_minutes')
+              .eq('id', targetId)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
       ]);
       setInvitations(invs);
       setCollaborators(members);
       setOwnerInfo(ownerData);
       setActivities(acts);
       setMaxCollaborators(getCollaboratorLimit(targetType, tier));
+      if (targetType === 'reminder') {
+        const remoteEsc = reminderEscalation?.data as
+          | { escalation_enabled?: boolean | null; escalation_delay_minutes?: number | null }
+          | null;
+        if (remoteEsc) {
+          setEscalationEnabled(Boolean(remoteEsc.escalation_enabled));
+          setEscalationDelayMin(
+            typeof remoteEsc.escalation_delay_minutes === 'number' &&
+              remoteEsc.escalation_delay_minutes > 0
+              ? remoteEsc.escalation_delay_minutes
+              : DEFAULT_ESCALATION_DELAY_MINUTES
+          );
+        } else {
+          const localRem = await localDB.reminders.get(targetId);
+          setEscalationEnabled(Boolean(localRem?.escalation_enabled));
+          setEscalationDelayMin(
+            typeof localRem?.escalation_delay_minutes === 'number' &&
+              localRem.escalation_delay_minutes > 0
+              ? localRem.escalation_delay_minutes
+              : DEFAULT_ESCALATION_DELAY_MINUTES
+          );
+        }
+      }
       setHasLoadedOnce(true);
     } catch (err) {
       console.warn('[SharePanel] Error loading sharing state:', err);
@@ -305,6 +347,18 @@ export const SharePanel: React.FC<SharePanelProps> = ({
           event: '*',
           schema: 'public',
           table: 'collaborations',
+          filter: `target_id=eq.${targetId}`,
+        },
+        () => {
+          void loadAll();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'collaboration_activity',
           filter: `target_id=eq.${targetId}`,
         },
         () => {
@@ -347,6 +401,53 @@ export const SharePanel: React.FC<SharePanelProps> = ({
       });
     } catch {
       // User cancelled native share sheet
+    }
+  };
+
+  const handleUpdateEscalation = async (nextEnabled: boolean, nextDelayMin: number) => {
+    if (targetType !== 'reminder' || !targetId) return;
+    const prevEnabled = escalationEnabled;
+    const prevDelayMin = escalationDelayMin;
+    setEscalationEnabled(nextEnabled);
+    setEscalationDelayMin(nextDelayMin);
+    setSavingEscalation(true);
+    const nowMs = Date.now();
+    try {
+      await localDB.reminders.update(targetId, {
+        escalation_enabled: nextEnabled,
+        escalation_delay_minutes: nextDelayMin,
+        last_modified_ms: nowMs,
+      });
+      const { error } = await supabase
+        .from('reminders')
+        .update({
+          escalation_enabled: nextEnabled,
+          escalation_delay_minutes: nextDelayMin,
+          last_modified_ms: nowMs,
+        })
+        .eq('id', targetId);
+      if (error) throw error;
+      toast.success(
+        nextEnabled
+          ? `Retardo para colaboradores activado (${nextDelayMin} min)`
+          : 'Retardo para colaboradores desactivado'
+      );
+      void CollaborationService.logActivity(
+        'reminder',
+        targetId,
+        'edited',
+        targetName || 'Recordatorio',
+        nextEnabled
+          ? `Activó retardo para colaboradores (${nextDelayMin} min)`
+          : 'Desactivó retardo para colaboradores'
+      ).then(() => void loadAll());
+    } catch (err) {
+      console.warn('[SharePanel] Error updating escalation delay:', err);
+      setEscalationEnabled(prevEnabled);
+      setEscalationDelayMin(prevDelayMin);
+      toast.error('No se pudo guardar el retardo para colaboradores');
+    } finally {
+      setSavingEscalation(false);
     }
   };
 
@@ -420,6 +521,13 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         )
       );
       toast.success(`Permiso actualizado a ${newRole === 'editor' ? 'Editor' : 'Lector'}`);
+      void CollaborationService.logActivity(
+        targetType,
+        targetId,
+        'edited',
+        targetName || TARGET_META[targetType].label,
+        `Cambió el rol de ${member.name} a ${newRole === 'editor' ? 'Editor' : 'Lector'}`
+      ).then(() => void loadAll());
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'No se pudo cambiar el rol');
     } finally {
@@ -902,10 +1010,97 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                       )}
                     </section>
 
+                    {/* Collaborator Alert Delay (Reminders only) */}
+                    {targetType === 'reminder' && (
+                      <section className="space-y-2.5 pb-4 border-b border-veyra-border/70">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-veyra-subtle">
+                                Retardo para colaboradores
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-veyra-muted leading-snug">
+                              {escalationEnabled
+                                ? `Tú recibes la alerta a la hora exacta; los colaboradores esperan ${escalationDelayMin} min por si confirmas a tiempo.`
+                                : 'Los colaboradores reciben la alerta al mismo tiempo que tú.'}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={escalationEnabled}
+                            aria-label="Aplicar retardo a colaboradores"
+                            disabled={savingEscalation}
+                            onClick={() =>
+                              void handleUpdateEscalation(!escalationEnabled, escalationDelayMin)
+                            }
+                            className={cn(
+                              'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors',
+                              escalationEnabled
+                                ? 'bg-accent border-accent'
+                                : 'bg-veyra-elevated border-veyra-border'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform',
+                                escalationEnabled ? 'translate-x-4' : 'translate-x-0.5'
+                              )}
+                            />
+                          </button>
+                        </div>
+
+                        {escalationEnabled && (
+                          <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                            {ESCALATION_DELAY_OPTIONS_MINUTES.map((mins) => {
+                              const isLocked =
+                                !limits.escalation_custom_enabled &&
+                                mins !== DEFAULT_ESCALATION_DELAY_MINUTES;
+                              const effectiveDelay = limits.escalation_custom_enabled
+                                ? escalationDelayMin
+                                : DEFAULT_ESCALATION_DELAY_MINUTES;
+                              const active = effectiveDelay === mins;
+                              return (
+                                <button
+                                  key={mins}
+                                  type="button"
+                                  disabled={savingEscalation}
+                                  onClick={() => {
+                                    if (isLocked) {
+                                      openUpgradeModal({
+                                        feature: 'escalation_custom',
+                                        title: 'Escalación configurable con Veyra Pro',
+                                        description:
+                                          'En Free el margen estándar es de 3 minutos. Con Veyra Pro puedes ajustar el tiempo de espera antes de alertar a colaboradores.',
+                                      });
+                                      return;
+                                    }
+                                    void handleUpdateEscalation(true, mins);
+                                  }}
+                                  className={cn(
+                                    'py-1.5 px-2 rounded-md border text-[11px] font-medium text-center transition-colors cursor-pointer flex items-center justify-center gap-1',
+                                    active
+                                      ? 'bg-accent/12 border-accent text-accent font-semibold'
+                                      : 'bg-veyra-elevated/40 border-veyra-border text-veyra-muted hover:text-veyra-text'
+                                  )}
+                                >
+                                  <span>{mins} min</span>
+                                  {isLocked && <Lock className="w-2.5 h-2.5 opacity-70" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    )}
+
                     {/* Flat Active Invitations List */}
                     <section className="space-y-2">
                       <h3 className="text-[11px] font-semibold uppercase tracking-wider text-veyra-subtle">
-                        Enlaces activos ({invitations.length})
+                        Enlaces de invitación activos ({invitations.length})
                       </h3>
 
                       {invitations.length === 0 ? (
@@ -1047,19 +1242,41 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                   </>
                 ) : (
                   <div className="space-y-4 py-1">
-                    <div className="flex items-start gap-2.5">
-                      <div className="w-8 h-8 rounded-md bg-accent/12 text-accent flex items-center justify-center shrink-0">
-                        <Shield className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-veyra-text font-semibold text-xs">
-                          Acceso de colaborador
-                        </p>
-                        <p className="text-[11px] text-veyra-muted mt-0.5 leading-relaxed">
-                          Solo el propietario puede generar o revocar enlaces de invitación.
-                        </p>
-                      </div>
-                    </div>
+                    {(() => {
+                      const myMembership = collaborators.find(
+                        (m) => m.member_id === effectiveUserId
+                      );
+                      const myRole = myMembership?.role;
+                      return (
+                        <div className="flex items-start gap-2.5">
+                          <div className="w-8 h-8 rounded-md bg-accent/12 text-accent flex items-center justify-center shrink-0">
+                            <Shield className="w-4 h-4" />
+                          </div>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-veyra-text font-semibold text-xs">
+                                Acceso de colaborador
+                              </p>
+                              {myRole && (
+                                <span
+                                  className={cn(
+                                    'px-1.5 py-0.5 rounded text-[10px] font-semibold',
+                                    myRole === 'editor'
+                                      ? 'bg-emerald-500/12 text-emerald-400'
+                                      : 'bg-blue-500/12 text-blue-400'
+                                  )}
+                                >
+                                  Tu rol: {myRole === 'editor' ? 'Editor' : 'Lector'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-veyra-muted leading-relaxed">
+                              Solo el propietario puede generar o revocar enlaces de invitación.
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {!confirmLeave ? (
                       <Button

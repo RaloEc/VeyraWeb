@@ -283,6 +283,77 @@ export function useReminders(userId?: string) {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'collaborations',
+          filter: `member_id=eq.${userId}`,
+        },
+        async (payload) => {
+          const { eventType, new: newRow, old: oldRow } = payload as {
+            eventType: string;
+            new?: { target_type?: string; target_id?: string; role?: string };
+            old?: { target_type?: string; target_id?: string };
+          };
+          const targetType = newRow?.target_type || oldRow?.target_type;
+          const targetId = newRow?.target_id || oldRow?.target_id;
+          if (targetType !== 'reminder' || !targetId) return;
+
+          if (eventType === 'UPDATE' && newRow?.role) {
+            const nextRole: 'viewer' | 'editor' = newRow.role === 'editor' ? 'editor' : 'viewer';
+            const existingLocal = await localDB.reminders.get(targetId);
+            if (existingLocal) {
+              await localDB.reminders.put({ ...existingLocal, shared_role: nextRole });
+            }
+            setReminders((prev) =>
+              prev.map((r) =>
+                r.id === targetId ? { ...r, is_shared: 1, shared_role: nextRole } : r
+              )
+            );
+          } else if (eventType === 'INSERT') {
+            void fetchReminders();
+          } else if (eventType === 'DELETE') {
+            const existingLocal = await localDB.reminders.get(targetId);
+            if (existingLocal && existingLocal.user_id !== userId) {
+              await localDB.reminders.delete(targetId);
+              setReminders((prev) => prev.filter((r) => r.id !== targetId));
+            }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'collaborations',
+          filter: `owner_id=eq.${userId}`,
+        },
+        async (payload) => {
+          const { eventType, new: newRow, old: oldRow } = payload as {
+            eventType: string;
+            new?: { target_type?: string; target_id?: string };
+            old?: { target_type?: string; target_id?: string };
+          };
+          const targetType = newRow?.target_type || oldRow?.target_type;
+          const targetId = newRow?.target_id || oldRow?.target_id;
+          if (targetType !== 'reminder' || !targetId) return;
+
+          if (eventType === 'INSERT') {
+            const existingLocal = await localDB.reminders.get(targetId);
+            if (existingLocal) {
+              await localDB.reminders.put({ ...existingLocal, has_collaborators: true });
+            }
+            setReminders((prev) =>
+              prev.map((r) => (r.id === targetId ? { ...r, has_collaborators: true } : r))
+            );
+          } else if (eventType === 'DELETE') {
+            void fetchReminders();
+          }
+        }
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           console.log('[useReminders] Subscribed to reminders-changes WebSocket channel');
@@ -292,7 +363,7 @@ export function useReminders(userId?: string) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, fetchReminders]);
 
   // Create new reminder with UUID, local IndexedDB persistence and Outbox enqueue
   const createReminder = useCallback(

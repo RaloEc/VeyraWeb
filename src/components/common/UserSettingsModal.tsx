@@ -1616,7 +1616,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                       {!isPremium && <ProBadge />}
                     </p>
                     <p className="text-[10.5px] text-veyra-muted mt-0.5">
-                      Tiempo de espera en recordatorios compartidos con #importante o #urgente antes de alertar a colaboradores.
+                      Tiempo de espera predeterminado en recordatorios compartidos con retardo activado antes de alertar a colaboradores.
                     </p>
                   </div>
                 </div>

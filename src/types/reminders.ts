@@ -35,6 +35,8 @@ export interface Reminder {
   links?: string | null;
   event_id?: string | null;
   offset_minutes?: number | null;
+  escalation_enabled?: boolean | null;
+  escalation_delay_minutes?: number | null;
   // Client-enriched collaboration metadata (never persisted as remote DB columns)
   is_shared?: number;
   shared_owner_id?: string;

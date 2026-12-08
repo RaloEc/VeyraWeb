@@ -18,7 +18,7 @@ import {
 import {
   getCollaboratorEscalationDelayMs,
   getStoredEscalationDelayMinutes,
-  hasEscalationTag,
+  hasEscalationEnabled,
 } from '../lib/reminderEscalation';
 import { useSubscription } from '../context/SubscriptionContext';
 
@@ -334,7 +334,7 @@ export function useReminderScheduler({
         const sharedRole = r.shared_role;
         const sharedOwnerName = r.shared_owner_name;
         const isViewerShared = isShared && sharedRole === 'viewer';
-        const isEscalated = hasEscalationTag(r.title, r.description);
+        const isEscalated = hasEscalationEnabled(r);
         const escalationDelayMs = getCollaboratorEscalationDelayMs(r, {
           customDelayMinutes: limits.escalation_custom_enabled
             ? getStoredEscalationDelayMinutes()
