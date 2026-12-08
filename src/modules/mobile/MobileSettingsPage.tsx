@@ -22,6 +22,7 @@ import {
   ExternalLink,
   Loader2,
   RotateCcw,
+  Crown,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ACCENT_PALETTES, type AccentTheme } from '../../theme/accentColors';
@@ -31,6 +32,7 @@ import {
   type NotePageFormat,
 } from '../../context/UserSettingsContext';
 import { IntegrationsSettingsPanel } from '../../components/common/IntegrationsSettingsPanel';
+import { PlanUsagePanel } from '../../components/common/PlanUsagePanel';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { PushService } from '../../lib/pushService';
 import { useRealtimeConnection } from '../../hooks/useRealtimeConnection';
@@ -40,6 +42,7 @@ import { cn } from '../../lib/utils';
 export type MobileSettingsSection =
   | 'main'
   | 'profile'
+  | 'plan'
   | 'notifications'
   | 'general'
   | 'notes'
@@ -151,6 +154,7 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
   const sectionTitles: Record<MobileSettingsSection, string> = {
     main: 'Ajustes',
     profile: 'Perfil y Cuenta',
+    plan: 'Plan y Uso',
     notifications: 'Notificaciones',
     general: 'General',
     notes: 'Notas & Editor',
@@ -216,6 +220,28 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
                 <span className="text-xs text-veyra-muted">Perfil</span>
                 <ChevronRight className="w-4 h-4 text-veyra-subtle" />
               </div>
+            </button>
+
+            {/* Plan y Uso */}
+            <button
+              type="button"
+              onClick={() => setSection('plan')}
+              className="w-full p-3.5 rounded-2xl bg-veyra-card border border-veyra-border flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] transition-transform"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide text-veyra-text">
+                    PLAN Y USO
+                  </p>
+                  <p className="text-[11px] text-veyra-muted truncate">
+                    Suscripción, límites y almacenamiento
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-veyra-subtle shrink-0" />
             </button>
 
             {/* PREFERENCIAS PRINCIPALES */}
@@ -729,6 +755,9 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
             </div>
           </div>
         )}
+
+        {/* SUBPAGE: PLAN Y USO */}
+        {section === 'plan' && <PlanUsagePanel />}
 
         {/* SUBPAGE: LEGAL */}
         {section === 'legal' && (

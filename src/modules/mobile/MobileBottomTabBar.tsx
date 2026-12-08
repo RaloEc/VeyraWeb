@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Users,
-  BarChart2,
   Settings,
   LogOut,
   RefreshCw,
@@ -28,7 +27,6 @@ export interface MobileBottomTabBarProps {
   onChangeTab: (tab: MobileTab) => void;
   onOpenSearch: () => void;
   onOpenSettingsPage: () => void;
-  onOpenStats: () => void;
   onJoinWithCode: () => void;
   onSignOut: () => void;
   onSyncNow?: () => void;
@@ -65,7 +63,6 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
   onChangeTab,
   onOpenSearch,
   onOpenSettingsPage,
-  onOpenStats,
   onJoinWithCode,
   onSignOut,
   onSyncNow,
@@ -185,23 +182,6 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
                       <Users className="w-4 h-4" />
                     </div>
                     <span className="text-xs font-semibold text-veyra-text">Unirse con código</span>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-veyra-subtle" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeMorph('none');
-                    onOpenStats();
-                  }}
-                  className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-veyra-elevated transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center">
-                      <BarChart2 className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs font-semibold text-veyra-text">Estadísticas</span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-veyra-subtle" />
                 </button>

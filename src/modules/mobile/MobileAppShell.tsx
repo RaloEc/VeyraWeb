@@ -494,7 +494,6 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           setIsGlobalSearchOpen(true);
         }}
         onOpenSettingsPage={() => handleOpenSettingsPage('main')}
-        onOpenStats={() => handleOpenSettingsPage('stats')}
         onJoinWithCode={() => navigateTo('/join')}
         onSignOut={onSignOut}
         onSyncNow={() => {
