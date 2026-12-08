@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { toast } from '../lib/toast';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { useSubscription } from './SubscriptionContext';
 
 export type PomodoroMode = 'work' | 'shortBreak' | 'longBreak';
 
@@ -158,6 +159,8 @@ const PomodoroContext: React.Context<PomodoroContextValue | null> =
     createContext<PomodoroContextValue | null>(null)) as React.Context<PomodoroContextValue | null>);
 
 export const PomodoroProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { limits } = useSubscription();
+  const isPomodoroSyncEnabled = limits.pomodoro_sync_enabled;
   const [durations, setDurations] = useState<Record<PomodoroMode, number>>(loadInitialDurations);
   const [state, setState] = useState<StoredPomodoroState>(() =>
     loadInitialState(loadInitialDurations())
@@ -171,33 +174,39 @@ export const PomodoroProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const channelRef = useRef<RealtimeChannel | null>(null);
   const lastRemoteAtRef = useRef<number>(0);
 
-  const broadcastState = useCallback((nextState: StoredPomodoroState) => {
-    const payload: PomodoroSyncPayload = {
-      ...nextState,
-      senderId: clientIdRef.current,
-    };
+  const broadcastState = useCallback(
+    (nextState: StoredPomodoroState) => {
+      if (!isPomodoroSyncEnabled) return;
 
-    const channel = channelRef.current;
-    if (channel) {
-      channel
-        .send({
-          type: 'broadcast',
-          event: 'POMODORO_SYNC',
-          payload,
+      const payload: PomodoroSyncPayload = {
+        ...nextState,
+        senderId: clientIdRef.current,
+      };
+
+      const channel = channelRef.current;
+      if (channel) {
+        channel
+          .send({
+            type: 'broadcast',
+            event: 'POMODORO_SYNC',
+            payload,
+          })
+          .catch(() => {});
+      }
+
+      // Enviar push silencioso de alta prioridad a Android para despertar si el teléfono estaba bloqueado
+      supabase.functions
+        .invoke('pomodoro-sync', {
+          body: { pomodoro: payload },
         })
         .catch(() => {});
-    }
-
-    // Enviar push silencioso de alta prioridad a Android para despertar si el teléfono estaba bloqueado
-    supabase.functions
-      .invoke('pomodoro-sync', {
-        body: { pomodoro: payload },
-      })
-      .catch(() => {});
-  }, []);
+    },
+    [isPomodoroSyncEnabled]
+  );
 
   // Suscripción Realtime bidireccional con Android (canal collab_sync_${userId})
   useEffect(() => {
+    if (!isPomodoroSyncEnabled) return;
     let mounted = true;
     let activeChannel: RealtimeChannel | null = null;
 
@@ -268,7 +277,7 @@ export const PomodoroProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       channelRef.current = null;
     };
-  }, []);
+  }, [isPomodoroSyncEnabled]);
 
   // Persistir duraciones personalizadas en localStorage
   useEffect(() => {

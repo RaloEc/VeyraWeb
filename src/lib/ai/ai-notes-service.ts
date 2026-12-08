@@ -206,7 +206,10 @@ export function normalizeAIResponse(
 export async function generateNoteContentWithAI(
   prompt: string,
   context?: AINoteContext
-): Promise<{ success: true; data: AIGeneratedNoteContent } | { success: false; error: string }> {
+): Promise<
+  | { success: true; data: AIGeneratedNoteContent; usage?: any }
+  | { success: false; error: string; code?: string; usage?: any }
+> {
   const cleanPrompt = prompt.trim();
   if (!cleanPrompt) {
     return { success: false, error: 'Por favor, introduce una orden después de /ia' };
@@ -343,6 +346,15 @@ export async function generateNoteContentWithAI(
 
   try {
     const endpoint = `${supabaseUrl}/functions/v1/ai`;
+    const isFullDocEdit = Boolean(context?.documentHtml && context.documentHtml.trim().length > 0);
+    const clientTimezone = (() => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      } catch {
+        return 'UTC';
+      }
+    })();
+
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -354,6 +366,8 @@ export async function generateNoteContentWithAI(
         action,
         model: 'gemini-2.0-flash',
         systemPrompt: SYSTEM_PROMPT,
+        timezone: clientTimezone,
+        isFullDocEdit,
         input: {
           text: fullPromptText,
           attachments,
@@ -369,31 +383,41 @@ export async function generateNoteContentWithAI(
       console.error('[AINotesService] HTTP error response:', response.status, errText);
 
       let errMsg = 'Error al comunicarse con la IA.';
+      let errCode: string | undefined;
+      let errUsage: any;
       try {
         const parsed = JSON.parse(errText);
         if (parsed.error) errMsg = String(parsed.error);
+        if (parsed.code) errCode = String(parsed.code);
+        if (parsed.usage) errUsage = parsed.usage;
       } catch {
         // No es JSON
       }
 
       if (response.status === 401) {
         errMsg = 'No tienes autorización para usar el servicio de IA. Inicia sesión en Kuraly.';
+      } else if (
+        errCode === 'AI_QUOTA_EXCEEDED' ||
+        errCode === 'AI_MULTIMODAL_LIMIT' ||
+        errCode === 'PRO_REQUIRED'
+      ) {
+        // Mantener mensaje detallado del servidor
       } else if (response.status === 429 || errMsg.includes('Rate limit')) {
         errMsg = 'Has alcanzado el límite de peticiones por minuto. Espera un momento.';
       } else if (response.status === 503 || errMsg.includes('503') || errMsg.includes('high demand')) {
         errMsg = 'Los servidores de IA tienen alta demanda en este momento. Intenta de nuevo en unos segundos.';
       }
 
-      return { success: false, error: errMsg };
+      return { success: false as const, error: errMsg, code: errCode, usage: errUsage };
     }
 
     const data = await response.json();
     if (!data) {
-      return { success: false, error: 'No se recibió respuesta del servicio de IA.' };
+      return { success: false as const, error: 'No se recibió respuesta del servicio de IA.' };
     }
 
     const normalized = normalizeAIResponse(data, context);
-    return { success: true, data: normalized };
+    return { success: true as const, data: normalized, usage: data.usage };
   } catch (err: any) {
     clearTimeout(timeoutId);
     console.error('[AINotesService] Error fetching AI response:', err);

@@ -33,6 +33,7 @@ import { toast } from '../../lib/toast';
 import { supabase } from '../../lib/supabase';
 import {
   CollaborationService,
+  CollaborationLimitError,
   getCollaboratorLimit,
   type CollabRole,
   type CollabTargetType,
@@ -41,6 +42,7 @@ import {
   type ResourceOwnerInfo,
   type ShareInvitation,
 } from '../../lib/collaborationService';
+import { useSubscription } from '../../context/SubscriptionContext';
 
 export interface SharePanelProps {
   isOpen: boolean;
@@ -183,6 +185,12 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   onLeftCollaboration,
   layout = 'docked',
 }) => {
+  const {
+    isPremium,
+    usage: subscriptionUsage,
+    refresh: refreshSubscription,
+    openUpgradeModal,
+  } = useSubscription();
   const [activeTab, setActiveTab] = useState<ShareTab>('link');
   const [selectedRole, setSelectedRole] = useState<CollabRole>(
     targetType === 'reminder' ? 'viewer' : 'editor'
@@ -356,8 +364,26 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         { expiresInHours, maxUses }
       );
       setInvitations((prev) => [invitation, ...prev]);
+      void refreshSubscription();
       await handleCopy(inviteUrl, `url-${invitation.id}`, 'Enlace de invitación');
     } catch (err: unknown) {
+      if (err instanceof CollaborationLimitError) {
+        void refreshSubscription();
+        openUpgradeModal({
+          feature: 'collaboration',
+          title:
+            err.code === 'SHARED_RESOURCES_LIMIT_EXCEEDED'
+              ? 'Límite de recursos compartidos alcanzado'
+              : 'Límite de colaboradores alcanzado',
+          description: err.message,
+          usageLabel:
+            err.code === 'SHARED_RESOURCES_LIMIT_EXCEEDED' &&
+            subscriptionUsage.collaboration.max_shared_resources !== null
+              ? `${subscriptionUsage.collaboration.active_shared_resources} / ${subscriptionUsage.collaboration.max_shared_resources} recursos compartidos activos`
+              : `${collaborators.length} / ${maxCollaborators} colaboradores`,
+        });
+        return;
+      }
       toast.error(err instanceof Error ? err.message : 'Error al generar invitación');
     } finally {
       setCreating(false);
@@ -370,6 +396,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
       await CollaborationService.revokeInvitation(id);
       setInvitations((prev) => prev.filter((inv) => inv.id !== id));
       setConfirmRevokeId(null);
+      void refreshSubscription();
       toast.success('Invitación revocada');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error al revocar invitación');
@@ -408,6 +435,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         prev.filter((m) => m.collaboration_id !== member.collaboration_id)
       );
       setConfirmRemoveId(null);
+      void refreshSubscription();
       toast.success(`Se quitó el acceso a ${member.name}`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'No se pudo quitar al miembro');
@@ -681,6 +709,34 @@ export const SharePanel: React.FC<SharePanelProps> = ({
                           {collaborators.length} / {maxCollaborators}
                         </span>
                       </div>
+
+                      {!isPremium && subscriptionUsage.collaboration.max_shared_resources !== null && (
+                        <div className="flex items-center justify-between gap-2 rounded-md bg-veyra-elevated/50 px-2.5 py-1.5 text-[11px]">
+                          <span className="text-veyra-muted">Recursos compartidos activos</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openUpgradeModal({
+                                feature: 'collaboration',
+                                title: 'Colaboración ilimitada con Veyra Pro',
+                                description:
+                                  'Comparte todos tus recursos sin tope de 5 activos y amplía el límite de colaboradores por elemento.',
+                                usageLabel: `${subscriptionUsage.collaboration.active_shared_resources} / ${subscriptionUsage.collaboration.max_shared_resources} recursos compartidos`,
+                              })
+                            }
+                            className={cn(
+                              'font-semibold tabular-nums cursor-pointer hover:underline',
+                              subscriptionUsage.collaboration.active_shared_resources >=
+                                subscriptionUsage.collaboration.max_shared_resources
+                                ? 'text-amber-400'
+                                : 'text-veyra-text'
+                            )}
+                          >
+                            {subscriptionUsage.collaboration.active_shared_resources} /{' '}
+                            {subscriptionUsage.collaboration.max_shared_resources}
+                          </button>
+                        </div>
+                      )}
 
                       {collaborators.length > 0 && (
                         <div className="h-1 w-full rounded-full bg-veyra-elevated overflow-hidden">

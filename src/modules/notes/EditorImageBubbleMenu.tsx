@@ -45,8 +45,6 @@ export const EditorImageBubbleMenu: React.FC<EditorImageBubbleMenuProps> = ({
   currentUserId,
   noteId,
 }) => {
-  if (!editor) return null;
-
   const [isUploading, setIsUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -68,6 +66,9 @@ export const EditorImageBubbleMenu: React.FC<EditorImageBubbleMenuProps> = ({
       };
     },
   });
+
+  if (!editor || !imageAttrs) return null;
+
   const currentSrc = imageAttrs.src as string | undefined;
   const rawWidth = imageAttrs.width;
   const currentWidth = rawWidth != null && !isNaN(Number(rawWidth)) ? Number(rawWidth) : null;

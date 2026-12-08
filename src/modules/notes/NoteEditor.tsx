@@ -5,7 +5,7 @@ import { findParentNode } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
 import { CollaborationCursor } from '../../lib/collaboration-cursor';
-import TaskList from '@tiptap/extension-task-list';
+import { CustomTaskList } from './extensions/CustomTaskList';
 import TaskItem from '@tiptap/extension-task-item';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -82,11 +82,15 @@ import {
   buildAttachmentUri,
   isVeyraAttachmentUri,
   openAttachmentInNewTab,
+  StorageUploadError,
 } from '../../lib/storage';
 import {
   pickAndAttachFromGoogleDrive,
   humanizeDriveAttachError,
+  DriveAttachPlanError,
 } from '../../lib/googleDrivePicker';
+import { useSubscription } from '../../context/SubscriptionContext';
+import { formatBytesMiB } from '../../lib/subscriptionGuards';
 import { compressImage, isGif, ImageUploadError, humanizeUploadError } from '../../lib/image-pipeline';
 import { YjsSupabaseProvider } from '../../lib/yjs-supabase-provider';
 import {
@@ -218,6 +222,13 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   pendingSearchHighlight,
   onConsumeSearchHighlight,
 }) => {
+  const {
+    isPremium: isSubscriptionPro,
+    limits: subscriptionLimits,
+    usage: subscriptionUsage,
+    refresh: refreshSubscription,
+    openUpgradeModal,
+  } = useSubscription();
   const [activePageId, setActivePageId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const sp = new URLSearchParams(window.location.search);
@@ -1070,8 +1081,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const blobToUpload = isAnimation ? file : await compressImage(file);
     const filename = isAnimation ? `note_${Date.now()}.gif` : `note_${Date.now()}.webp`;
     const uploaded = await uploadFile(blobToUpload, 'note', noteRef.current.id, { filename });
+    void refreshSubscription();
     return uploaded.attachment_uri;
-  }, []);
+  }, [refreshSubscription]);
 
   const handleUploadImage = useCallback(async (file: File) => {
     try {
@@ -1086,9 +1098,32 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       }
     } catch (err: any) {
       console.warn('[NoteEditor] Error subiendo imagen:', err);
+      if (
+        err instanceof StorageUploadError &&
+        (err.code === 'QUOTA_EXCEEDED' || err.code === 'FILE_TOO_LARGE')
+      ) {
+        void refreshSubscription();
+        openUpgradeModal({
+          feature: 'storage',
+          title:
+            err.code === 'FILE_TOO_LARGE'
+              ? 'Archivo demasiado grande para el plan Free'
+              : 'Límite de almacenamiento alcanzado',
+          description: humanizeUploadError(err),
+          usageLabel: `${formatBytesMiB(subscriptionUsage.storage.used_bytes + subscriptionUsage.storage.reserved_bytes)} / ${formatBytesMiB(subscriptionUsage.storage.quota_bytes)}`,
+        });
+        return;
+      }
       toast.error(humanizeUploadError(err));
     }
-  }, [uploadNoteImageToPrivateStorage]);
+  }, [
+    uploadNoteImageToPrivateStorage,
+    refreshSubscription,
+    openUpgradeModal,
+    subscriptionUsage.storage.used_bytes,
+    subscriptionUsage.storage.reserved_bytes,
+    subscriptionUsage.storage.quota_bytes,
+  ]);
 
   const [isAttachingDrive, setIsAttachingDrive] = useState(false);
 
@@ -1131,6 +1166,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       }
 
       if (result.attachments.length > 0) {
+        void refreshSubscription();
         toast.success(
           result.attachments.length === 1
             ? `Adjuntado desde Drive: ${result.attachments[0].name}`
@@ -1148,11 +1184,29 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       }
     } catch (err: any) {
       console.warn('[NoteEditor] Error adjuntando desde Google Drive:', err);
+      if (err instanceof DriveAttachPlanError) {
+        void refreshSubscription();
+        openUpgradeModal({
+          feature: 'google_drive',
+          title: 'Límite de Google Drive alcanzado',
+          description: err.message,
+          usageLabel:
+            err.limit !== undefined
+              ? `${err.current ?? subscriptionUsage.drive.attached_files} / ${err.limit} archivos`
+              : undefined,
+        });
+        return;
+      }
       toast.error(err?.message || 'No se pudo adjuntar desde Google Drive.');
     } finally {
       setIsAttachingDrive(false);
     }
-  }, [isAttachingDrive]);
+  }, [
+    isAttachingDrive,
+    refreshSubscription,
+    openUpgradeModal,
+    subscriptionUsage.drive.attached_files,
+  ]);
 
   // Prepopulate page HTML cache from note.content on initial mount
   useEffect(() => {
@@ -1273,9 +1327,20 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleToggleFormattingMarks]);
 
-  const { allTemplates, saveCustomTemplate, deleteCustomTemplate } = useTemplates(currentUserId);
+  const { allTemplates, customTemplates, saveCustomTemplate, deleteCustomTemplate } = useTemplates(currentUserId);
 
   const handleOpenSaveTemplate = useCallback(() => {
+    const maxSaved = subscriptionLimits.max_saved_templates;
+    if (!isSubscriptionPro && maxSaved !== null && customTemplates.length >= maxSaved) {
+      openUpgradeModal({
+        feature: 'saved_templates',
+        title: 'Límite de plantillas guardadas alcanzado',
+        description: `El plan Free permite guardar hasta ${maxSaved} plantillas personalizadas. Pasa a Veyra Pro para guardar todas las que necesites.`,
+        usageLabel: `${customTemplates.length} / ${maxSaved} plantillas guardadas`,
+      });
+      return;
+    }
+
     const currentEditor = editorRef.current;
     if (!currentEditor || currentEditor.isDestroyed) return;
 
@@ -1304,7 +1369,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     }
 
     setIsSaveTemplateModalOpen(true);
-  }, []);
+  }, [isSubscriptionPro, subscriptionLimits.max_saved_templates, customTemplates.length, openUpgradeModal]);
 
   const handleSelectTemplate = useCallback(
     (template: NoteTemplate, mode: 'insert' | 'replace' | 'append') => {
@@ -1701,7 +1766,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             isEditing: true,
           },
         }),
-        TaskList,
+        CustomTaskList,
         TaskItem.configure({
           nested: true,
         }),
@@ -2601,9 +2666,17 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
           const child = pmChildren[i];
           const tag = child.tagName.toLowerCase();
 
-          if (tag === 'ul' || tag === 'ol') {
-            const isTaskList = child.getAttribute('data-type') === 'taskList';
-            const lis = Array.from(child.querySelectorAll('li')) as HTMLElement[];
+          const listTarget =
+            tag === 'ul' || tag === 'ol'
+              ? child
+              : child.getAttribute('data-type') === 'taskList-wrapper'
+                ? (child.querySelector('[data-type="taskList"]') as HTMLElement | null)
+                : null;
+
+          if (listTarget) {
+            const listTag = listTarget.tagName.toLowerCase();
+            const isTaskList = listTarget.getAttribute('data-type') === 'taskList';
+            const lis = Array.from(listTarget.querySelectorAll('li')) as HTMLElement[];
             const lisBySheet = new Map<number, string[]>();
             for (let j = 0; j < lis.length; j++) {
               const li = lis[j];
@@ -2639,10 +2712,10 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               buckets[sIdx].allTexts.push(liText);
             }
             lisBySheet.forEach((liHtmls, sIdx) => {
-              const attrs = Array.from(child.attributes)
+              const attrs = Array.from(listTarget.attributes)
                 .map((a) => `${a.name}="${a.value}"`)
                 .join(' ');
-              buckets[sIdx].htmlParts.push(`<${tag} ${attrs}>${liHtmls.join('')}</${tag}>`);
+              buckets[sIdx].htmlParts.push(`<${listTag} ${attrs}>${liHtmls.join('')}</${listTag}>`);
             });
             continue;
           }
@@ -4139,6 +4212,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         onOpenSaveModal={handleOpenSaveTemplate}
         onDeleteCustomTemplate={async (id) => {
           await deleteCustomTemplate(id);
+          void refreshSubscription();
           toast.success('Plantilla eliminada');
         }}
       />
@@ -4149,11 +4223,13 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         onClose={() => setIsSaveTemplateModalOpen(false)}
         onSave={async (data) => {
           await saveCustomTemplate(data);
+          void refreshSubscription();
           toast.success(`Plantilla "${data.title}" guardada en tu catálogo`);
         }}
         defaultContent={templateContentToSave}
         defaultType={templateTypeToSave}
         defaultTitle={title || note.title || ''}
+        savedCount={customTemplates.length}
       />
 
       {/* Panel lateral para Compartir / Colaboración */}

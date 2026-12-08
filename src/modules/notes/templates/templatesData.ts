@@ -12,6 +12,7 @@ export interface NoteTemplate {
   previewHtml: string;
   getContent: (options?: { userName?: string }) => string;
   isCustom?: boolean;
+  isPro?: boolean;
 }
 
 function getTodayFormatted(): string {
@@ -191,6 +192,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
     category: 'academico',
     categoryLabel: 'Académico',
     type: 'page',
+    isPro: true,
     description: 'Plantilla experimental con materiales, circuito/procedimiento, tabla de datos y análisis de error.',
     iconName: 'flask-conical',
     previewHtml: `
@@ -220,6 +222,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
     category: 'organizacion',
     categoryLabel: 'Organización',
     type: 'page',
+    isPro: true,
     description: 'Organizador semanal con objetivos prioritarios, distribución de lunes a viernes y checklist.',
     iconName: 'calendar',
     previewHtml: `

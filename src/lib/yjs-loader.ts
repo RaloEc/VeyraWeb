@@ -373,6 +373,10 @@ function insertDomNodesIntoContainer(container: Y.XmlFragment | Y.XmlElement, ch
       const isTaskList = el.getAttribute('data-type') === 'taskList' || el.classList.contains('task-list');
       const listType = isTaskList ? 'taskList' : 'bulletList';
       const yList = new Y.XmlElement(listType);
+      if (isTaskList) {
+        const listTitle = el.getAttribute('data-title');
+        if (listTitle) yList.setAttribute('title', listTitle);
+      }
       container.push([yList]);
       for (const li of Array.from(el.children)) {
         if (li.tagName.toLowerCase() === 'li') {
@@ -948,7 +952,9 @@ export function yElementToHtml(el: Y.XmlElement | Y.XmlText): string {
       return `<li>${childrenHtml}</li>`;
     }
     if (nodeName === 'tasklist') {
-      return `<ul data-type="taskList">${childrenHtml}</ul>`;
+      const title = el.getAttribute('title') || el.getAttribute('data-title');
+      const titleAttr = title ? ` data-title="${title.replace(/"/g, '&quot;')}"` : '';
+      return `<ul data-type="taskList"${titleAttr}>${childrenHtml}</ul>`;
     }
     if (nodeName === 'taskitem') {
       const checked = el.getAttribute('checked') === 'true';

@@ -22,6 +22,7 @@ import {
   type CellNumberFormatConfig,
   type CellNumberFormatId,
 } from '../utils/tableNumberFormat';
+import { isTableFormulasAllowed, triggerProRequired } from '../../../lib/subscriptionGuards';
 
 export interface ActiveFormulaSession {
   tablePos: number;
@@ -805,6 +806,15 @@ export function startCellFormulaEdit(
   source: 'cell' | 'bar' = 'cell'
 ): boolean {
   if (!editor || editor.isDestroyed) return false;
+  if (!isTableFormulasAllowed()) {
+    triggerProRequired({
+      feature: 'table_formulas',
+      title: 'Fórmulas en tablas con Veyra Pro',
+      description:
+        'Crea y edita fórmulas dinámicas en tus tablas con Veyra Pro. Las fórmulas ya existentes siguen calculándose y mostrándose.',
+    });
+    return false;
+  }
   const { state, view } = editor;
   const found = findEnclosingTableAndCell(state.doc, state.selection.from);
   if (!found) return false;
@@ -1310,7 +1320,7 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
               }
             }
           }
-        } else if (found && tr.docChanged && !meta?.skipAppend) {
+        } else if (found && tr.docChanged && !meta?.skipAppend && isTableFormulasAllowed()) {
           // Detectar si el usuario comenzó a escribir '=' al inicio de una celda normal
           const text = found.cellNode.textContent || '';
           if (text.startsWith('=')) {
@@ -1670,6 +1680,24 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         return DecorationSet.create(state.doc, decorations);
       },
 
+      handleTextInput(view, from, _to, text) {
+        if (!view.editable || isTableFormulasAllowed()) return false;
+        if (text !== '=') return false;
+        const found = findEnclosingTableAndCell(view.state.doc, from);
+        if (!found) return false;
+        const currentText = found.cellNode.textContent || '';
+        // Solo interceptar si intenta iniciar una fórmula al comienzo de la celda
+        if (currentText.trim().length === 0) {
+          triggerProRequired({
+            feature: 'table_formulas',
+            title: 'Fórmulas en tablas con Veyra Pro',
+            description:
+              'Crea y edita fórmulas dinámicas en tus tablas con Veyra Pro. Las fórmulas ya existentes siguen calculándose.',
+          });
+        }
+        return false;
+      },
+
       handleDoubleClick(view, pos, event) {
         if (!view.editable) return false;
         const pluginState = tableFormulaPluginKey.getState(view.state);
@@ -1684,6 +1712,18 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
         const cellNode = view.state.doc.nodeAt(targetCell.cellPos);
         const formula = cellNode?.attrs?.formula as string | null | undefined;
         if (!formula) return false;
+
+        if (!isTableFormulasAllowed()) {
+          event.preventDefault();
+          event.stopPropagation();
+          triggerProRequired({
+            feature: 'table_formulas',
+            title: 'Edición de fórmulas con Veyra Pro',
+            description:
+              'Las fórmulas existentes siguen funcionando en lectura. Pasa a Veyra Pro para crear o editar fórmulas en tablas.',
+          });
+          return true;
+        }
 
         const tableNode = view.state.doc.nodeAt(targetCell.tablePos);
         if (!tableNode || tableNode.type.name !== 'table') return false;
@@ -1878,6 +1918,22 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           const targetCell = findCellFromDOMTarget(view, event.target);
           if (!targetCell) return false;
 
+          if (!isTableFormulasAllowed()) {
+            const cellNodeLocked = view.state.doc.nodeAt(targetCell.cellPos);
+            const lockedFormula = cellNodeLocked?.attrs?.formula as string | null | undefined;
+            if (lockedFormula) {
+              event.preventDefault();
+              event.stopPropagation();
+              triggerProRequired({
+                feature: 'table_formulas',
+                title: 'Edición de fórmulas con Veyra Pro',
+                description:
+                  'Las fórmulas existentes siguen funcionando en lectura. Pasa a Veyra Pro para crear o editar fórmulas en tablas.',
+              });
+              return true;
+            }
+          }
+
           // Si handleDoubleClick ya abrió la edición de esta celda en mousedown #2,
           // bloquear el dblclick nativo posterior para que no altere selección ni foco.
           if (pluginState?.editing) {
@@ -2004,6 +2060,15 @@ export function createTableFormulaPlugin(): Plugin<TableFormulaPluginState> {
           }
         } else if (event.key === 'F2' && pluginState.activeCellPos !== null && pluginState.activeCellFormula) {
           event.preventDefault();
+          if (!isTableFormulasAllowed()) {
+            triggerProRequired({
+              feature: 'table_formulas',
+              title: 'Edición de fórmulas con Veyra Pro',
+              description:
+                'Las fórmulas existentes siguen funcionando en lectura. Pasa a Veyra Pro para crear o editar fórmulas en tablas.',
+            });
+            return true;
+          }
           const cellNode = view.state.doc.nodeAt(pluginState.activeCellPos);
           if (!cellNode || pluginState.activeTablePos === null || !pluginState.activeCellCoord) return true;
 

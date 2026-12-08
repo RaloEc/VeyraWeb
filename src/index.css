@@ -1176,57 +1176,314 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
   height: 0;
 }
 
-.tiptap ul[data-type="taskList"] {
-  list-style: none;
-  padding: 0;
-  margin: 0.8rem 0;
+.veyra-task-list-wrapper {
+  margin: 0.75rem 0;
 }
 
-.tiptap ul[data-type="taskList"] li {
+.veyra-task-list-wrapper.is-nested {
+  margin: 0.45rem 0 0.1rem 0;
+}
+
+.veyra-task-list-wrapper.has-title {
+  padding: 0.6rem 0.65rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.015);
+}
+
+.veyra-task-list-header {
   display: flex;
-  align-items: flex-start;
-  margin-bottom: 0.5rem;
+  align-items: center;
+  min-height: 1.5rem;
+  margin-bottom: 0.35rem;
 }
 
-.tiptap ul[data-type="taskList"] li>label {
-  margin-right: 0.75rem;
+.veyra-task-list-header:not(.is-visible) {
+  min-height: 0;
+  margin-bottom: 0.15rem;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.veyra-task-list-wrapper:hover .veyra-task-list-header:not(.is-visible),
+.veyra-task-list-wrapper:focus-within .veyra-task-list-header:not(.is-visible) {
+  opacity: 1;
+}
+
+.veyra-task-list-add-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted, #A6B0BD);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.veyra-task-list-add-title-btn:hover {
+  color: var(--text-main, #F3F4F6);
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.veyra-task-list-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.veyra-task-list-icon {
+  color: var(--accent-primary, #2DD4BF);
+  flex-shrink: 0;
+}
+
+.veyra-task-list-title-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: var(--text-main, #F3F4F6);
+  padding: 0.1rem 0;
+}
+
+.veyra-task-list-title-input::placeholder {
+  color: var(--text-subtle, #9099A7);
+  font-weight: 500;
+}
+
+.veyra-task-list-counter {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted, #A6B0BD);
+  flex-shrink: 0;
+}
+
+.veyra-task-list-counter.is-complete {
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 18%, transparent);
+  color: var(--accent-primary, #2DD4BF);
+}
+
+.veyra-task-list-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
+  border-radius: 5px;
+  color: var(--text-subtle, #9099A7);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.veyra-task-list-title-row:hover .veyra-task-list-clear-btn,
+.veyra-task-list-clear-btn:focus-visible {
+  opacity: 1;
+}
+
+.veyra-task-list-clear-btn:hover {
+  color: #f87171;
+  background-color: rgba(248, 113, 113, 0.12);
+}
+
+.tiptap ul[data-type="taskList"],
+.tiptap [data-node-view-content][data-type="taskList"],
+.tiptap [data-node-view-content][data-type="taskList"] > div {
+  list-style: none !important;
+  padding-left: 0 !important;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tiptap [data-type="taskList"] [data-type="taskList"] {
+  margin: 0.45rem 0 0.1rem 0;
+  padding-left: 0.25rem !important;
+  gap: 0.35rem;
+}
+
+.tiptap [data-type="taskList"] li {
+  list-style: none !important;
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0 !important;
+  padding: 0.55rem 0.75rem !important;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.025);
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.tiptap [data-type="taskList"] li:hover {
+  background-color: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.tiptap [data-type="taskList"] li>label {
+  margin: 0;
+  padding: 0;
   user-select: none;
   cursor: pointer;
   display: flex;
   align-items: center;
-  margin-top: 0.2rem;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 1.5rem;
 }
 
-.tiptap ul[data-type="taskList"] li>label input[type="checkbox"] {
+.tiptap [data-type="taskList"] li>label input[type="checkbox"] {
   cursor: pointer;
   appearance: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  border: 1.5px solid #4a4a4a;
-  border-radius: 4px;
-  background-color: var(--bg-surface);
+  -webkit-appearance: none;
+  margin: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 5px;
+  background-color: rgba(255, 255, 255, 0.03);
   display: grid;
   place-content: center;
-  transition: all 180ms ease;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease, box-shadow 160ms ease;
 }
 
-.tiptap ul[data-type="taskList"] li>label input[type="checkbox"]:checked {
-  background-color: var(--accent-primary);
-  border-color: var(--accent-primary);
+.tiptap [data-type="taskList"] li>label input[type="checkbox"]:hover {
+  border-color: var(--accent-primary, #2DD4BF);
+  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 12%, transparent);
 }
 
-.tiptap ul[data-type="taskList"] li>label input[type="checkbox"]:checked::before {
+.tiptap [data-type="taskList"] li>label input[type="checkbox"]:active {
+  transform: scale(0.92);
+}
+
+.tiptap [data-type="taskList"] li>label input[type="checkbox"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-primary, #2DD4BF) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.tiptap [data-type="taskList"] li>label input[type="checkbox"]:checked {
+  background-color: var(--accent-primary, #2DD4BF);
+  border-color: var(--accent-primary, #2DD4BF);
+}
+
+.tiptap [data-type="taskList"] li>label input[type="checkbox"]:checked::before {
   content: "";
-  width: 0.65rem;
-  height: 0.65rem;
+  width: 0.625rem;
+  height: 0.625rem;
   transform: scale(1);
   background-color: #ffffff;
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
 }
 
-.tiptap ul[data-type="taskList"] li[data-checked="true"]>div {
+.tiptap [data-type="taskList"] li>div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiptap [data-type="taskList"] li>div>p {
+  margin: 0 !important;
+  line-height: 1.5;
+}
+
+.tiptap [data-type="taskList"] li>div>p+p {
+  margin-top: 0.35rem !important;
+}
+
+.tiptap [data-type="taskList"] li[data-checked="true"] {
+  background-color: rgba(255, 255, 255, 0.015);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.tiptap [data-type="taskList"] li[data-checked="true"]>div {
   text-decoration: line-through;
-  color: #666666;
+  color: var(--text-muted, #9099A7);
+  opacity: 0.65;
+}
+
+.tiptap [data-type="taskList"] li[data-checked="true"]>div p {
+  text-decoration: line-through;
+  color: inherit;
+}
+
+/* Modo Papel Claro (.sheet-light-mode) para TaskList */
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li {
+  border-color: #e2e8f0;
+  background-color: #f8fafc;
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li:hover {
+  border-color: #cbd5e1;
+  background-color: #f1f5f9;
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"] {
+  border-color: #94a3b8;
+  background-color: #ffffff;
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"]:checked {
+  background-color: var(--accent-primary, #0D9488);
+  border-color: var(--accent-primary, #0D9488);
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"] {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]>div,
+html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]>div p {
+  color: #64748b !important;
+  opacity: 0.75;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-wrapper.has-title {
+  border-color: #e2e8f0;
+  background-color: #ffffff;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-title-row {
+  border-bottom-color: #e2e8f0;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-title-input {
+  color: #18181b;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-title-input::placeholder {
+  color: #94a3b8;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-add-title-btn {
+  color: #64748b;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-add-title-btn:hover {
+  color: #18181b;
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+html.dark .sheet-light-mode .veyra-task-list-counter {
+  background-color: #f1f5f9;
+  color: #475569;
 }
 
 /* Línea vertical del cursor colaborativo */

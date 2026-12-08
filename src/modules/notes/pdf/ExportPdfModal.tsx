@@ -33,6 +33,8 @@ import {
   resolveAttachmentUrisInHtml,
 } from '../../../lib/storage/attachmentUriResolver';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { useSubscription } from '../../../context/SubscriptionContext';
+import { ProBadge } from '../../../components/common/ProBadge';
 import { cn } from '../../../lib/utils';
 import { toast } from '../../../lib/toast';
 import type { A4HeaderFooterConfig } from '../components/A4HeaderFooterTypes';
@@ -55,6 +57,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
   userName,
 }) => {
   const { isDark } = useTheme();
+  const { isPremium, openUpgradeModal } = useSubscription();
   const [config, setConfig] = useState<PdfExportConfig>(DEFAULT_PDF_CONFIG);
   const [isExporting, setIsExporting] = useState(false);
   const getOptimalPreviewZoom = () => {
@@ -109,8 +112,9 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
       zoom: previewZoom,
       headerFooterConfig,
       authorName: userName,
+      showVeyraBranding: !isPremium,
     });
-  }, [isOpen, title, pages, config, isDark, previewZoom, headerFooterConfig, userName]);
+  }, [isOpen, title, pages, config, isDark, previewZoom, headerFooterConfig, userName, isPremium]);
 
   const [iframeSrcDoc, setIframeSrcDoc] = useState<string>('');
   const isIframeLoadedRef = useRef(false);
@@ -181,6 +185,14 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
 
   // Manejadores
   const handlePaperSizeChange = (id: PaperSizeId) => {
+    if (id === 'custom' && !isPremium) {
+      openUpgradeModal({
+        feature: 'pdf_custom_paper',
+        title: 'Tamaño de papel personalizado con Veyra Pro',
+        description: 'Define dimensiones personalizadas en centímetros y exporta PDFs limpios sin marca de Veyra.',
+      });
+      return;
+    }
     setConfig((prev) => ({
       ...prev,
       paperSizeId: id,
@@ -221,6 +233,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
         isForPrint: true,
         headerFooterConfig,
         authorName: userName,
+        showVeyraBranding: !isPremium,
       });
       await printHtmlDocument(printHtml);
       const toastId = toast.success('Documento preparado en alta definición vectorial', {
@@ -358,7 +371,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
                         </option>
                       ))}
                       <option value="custom" className="bg-white dark:bg-[#1B1B1F] text-slate-900 dark:text-zinc-100">
-                        Personalizado (Definir cm)
+                        Personalizado (Definir cm){!isPremium ? ' — Pro' : ''}
                       </option>
                     </select>
                     <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute right-3 top-2.5 pointer-events-none" />
@@ -797,6 +810,40 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
                     className="w-3.5 h-3.5 rounded accent-accent cursor-pointer"
                   />
                 </label>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isPremium) {
+                      openUpgradeModal({
+                        feature: 'pdf_clean_export',
+                        title: 'PDF limpio sin marca de Veyra',
+                        description:
+                          'Las exportaciones gratuitas incluyen un pie discreto "Exportado con Veyra". Con Veyra Pro exportas documentos completamente limpios y con tamaño de papel personalizado.',
+                      });
+                    }
+                  }}
+                  className={cn(
+                    'w-full flex items-center justify-between p-2 rounded-lg border text-left transition-colors',
+                    isPremium
+                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white dark:bg-[#1B1B1F] border-slate-200 dark:border-zinc-800 hover:border-amber-500/40 cursor-pointer'
+                  )}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-slate-700 dark:text-zinc-200">
+                        Exportación limpia (sin marca)
+                      </span>
+                      {!isPremium && <ProBadge />}
+                    </div>
+                    <span className="block text-[10px] text-slate-400 dark:text-zinc-500">
+                      {isPremium
+                        ? 'Activo en tu plan Veyra Pro'
+                        : 'El plan Free incluye "Exportado con Veyra" al pie'}
+                    </span>
+                  </div>
+                </button>
               </div>
 
             </div>

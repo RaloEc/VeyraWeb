@@ -88,6 +88,7 @@ export interface BuildPdfHtmlOptions {
   zoom?: number;
   headerFooterConfig?: A4HeaderFooterConfig | null;
   authorName?: string;
+  showVeyraBranding?: boolean;
 }
 
 /**
@@ -743,6 +744,17 @@ export function buildPdfDocumentHtml(
       margin: 6px 0 10px 0;
     }
 
+    ul[data-type="taskList"][data-title]::before {
+      content: attr(data-title);
+      display: block;
+      font-weight: 600;
+      font-size: 0.95em;
+      color: #1e293b;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
     li[data-type="taskItem"] {
       display: flex;
       align-items: flex-start;
@@ -948,6 +960,7 @@ export function buildPdfDocumentHtml(
       var authorName = ${JSON.stringify(options.authorName || '').replace(/</g, '\\u003c')};
       var noteTitle = ${JSON.stringify(cleanTitle).replace(/</g, '\\u003c')};
       var currentDateFormatted = '${currentDateFormatted}';
+      var showVeyraBranding = ${Boolean(options.showVeyraBranding)};
 
       window.__updatePdfPreview = function(newCss, newConfig) {
         var dynEl = document.getElementById('dynamic-config-styles');
@@ -1506,16 +1519,15 @@ export function buildPdfDocumentHtml(
 
           var footer = sheet.querySelector('.sheet-footer');
           if (footer) {
-            if (!hasFooter) {
+            var footerHtml = hasFooter ? renderZoneHtml('footer', sheetNum, total) : '';
+            var brandingHtml = showVeyraBranding
+              ? '<div style="position:absolute;bottom:4mm;left:0;right:0;text-align:center;font-size:8.5pt;color:#94a3b8;letter-spacing:0.02em;pointer-events:none;">Exportado con Veyra</div>'
+              : '';
+            if (!footerHtml && !brandingHtml) {
               footer.style.display = 'none';
             } else {
-              var footerHtml = renderZoneHtml('footer', sheetNum, total);
-              if (!footerHtml) {
-                footer.style.display = 'none';
-              } else {
-                footer.style.display = 'block';
-                footer.innerHTML = footerHtml;
-              }
+              footer.style.display = 'block';
+              footer.innerHTML = footerHtml + brandingHtml;
             }
           }
         });

@@ -933,7 +933,7 @@ export const ReminderDetailView: React.FC<ReminderDetailViewProps> = ({
                   Descripción
                 </div>
                 <div
-                  className="prose dark:prose-invert max-w-none text-sm leading-relaxed"
+                  className="prose dark:prose-invert max-w-none text-sm leading-relaxed [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_a]:break-all [&_a:hover]:opacity-80 [&_p]:mb-2 [&_p:last-child]:mb-0"
                   dangerouslySetInnerHTML={{ __html: reminder.description }}
                 />
               </div>

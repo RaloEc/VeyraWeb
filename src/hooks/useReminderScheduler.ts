@@ -15,7 +15,12 @@ import {
   buildReminderNotificationTag,
   parseEventNotificationOffsets,
 } from '../lib/pushUtils';
-import { getCollaboratorEscalationDelayMs, isMedicalReminder } from '../lib/medicalReminder';
+import {
+  getCollaboratorEscalationDelayMs,
+  getStoredEscalationDelayMinutes,
+  hasEscalationTag,
+} from '../lib/reminderEscalation';
+import { useSubscription } from '../context/SubscriptionContext';
 
 interface UseReminderSchedulerProps {
   reminders: Reminder[];
@@ -61,6 +66,7 @@ export function useReminderScheduler({
   onSnoozeReminder,
 }: UseReminderSchedulerProps) {
   const { settings } = useUserSettings();
+  const { limits } = useSubscription();
   const [criticalAlerts, setCriticalAlerts] = useState<AlertItem[]>([]);
   const [toastAlerts, setToastAlerts] = useState<AlertItem[]>([]);
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
@@ -328,8 +334,12 @@ export function useReminderScheduler({
         const sharedRole = r.shared_role;
         const sharedOwnerName = r.shared_owner_name;
         const isViewerShared = isShared && sharedRole === 'viewer';
-        const isMedical = isMedicalReminder(r.title, r.description);
-        const escalationDelayMs = getCollaboratorEscalationDelayMs(r);
+        const isEscalated = hasEscalationTag(r.title, r.description);
+        const escalationDelayMs = getCollaboratorEscalationDelayMs(r, {
+          customDelayMinutes: limits.escalation_custom_enabled
+            ? getStoredEscalationDelayMinutes()
+            : null,
+        });
         const effectiveTime = rawEffectiveTime + escalationDelayMs;
         const level = r.control_level?.toLowerCase() === 'critical' ? 'critical' : 'normal';
         const leadMinutes = isSnoozed
@@ -338,7 +348,7 @@ export function useReminderScheduler({
             ? r.offset_minutes
             : settings.defaultLeadMinutes || 0;
 
-        // Optional advance lead notice (skipped for delayed medical collaborator escalation)
+        // Optional advance lead notice (skipped for delayed collaborator escalation)
         if (!isSnoozed && leadMinutes > 0 && escalationDelayMs === 0) {
           const leadTime = effectiveTime - leadMinutes * 60 * 1000;
           const leadDiff = now - leadTime;
@@ -367,8 +377,8 @@ export function useReminderScheduler({
         }
 
         const diff = now - effectiveTime;
-        const medicalOwnerNote =
-          escalationDelayMs > 0 && isMedical && sharedOwnerName
+        const escalationOwnerNote =
+          escalationDelayMs > 0 && isEscalated && sharedOwnerName
             ? `${sharedOwnerName} aún no confirma: `
             : '';
 
@@ -380,7 +390,7 @@ export function useReminderScheduler({
               {
                 alertKey: baseKey,
                 id: r.id,
-                title: `${medicalOwnerNote}${r.title}`,
+                title: `${escalationOwnerNote}${r.title}`,
                 description: r.description,
                 controlLevel: level,
                 dueDateMs: effectiveTime,
@@ -414,7 +424,7 @@ export function useReminderScheduler({
                   {
                     alertKey: followKey,
                     id: r.id,
-                    title: `[Urgente ${i + 1}] ${medicalOwnerNote}${r.title}`,
+                    title: `[Urgente ${i + 1}] ${escalationOwnerNote}${r.title}`,
                     description: r.description,
                     controlLevel: 'critical',
                     dueDateMs: effectiveTime,

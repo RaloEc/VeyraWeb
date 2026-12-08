@@ -12,6 +12,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { KuralyLogo } from './components/common/KuralyLogo';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { UserSettingsProvider } from './context/UserSettingsContext';
+import { SubscriptionProvider } from './context/SubscriptionContext';
 import { PomodoroProvider } from './context/PomodoroContext';
 import { toast } from './lib/toast';
 import { VeyraToaster } from './components/common/VeyraToaster';
@@ -200,9 +201,11 @@ export function App() {
   return (
     <ThemeProvider>
       <UserSettingsProvider>
-        <PomodoroProvider>
-          <AppContent />
-        </PomodoroProvider>
+        <SubscriptionProvider>
+          <PomodoroProvider>
+            <AppContent />
+          </PomodoroProvider>
+        </SubscriptionProvider>
         <VeyraToaster />
       </UserSettingsProvider>
     </ThemeProvider>

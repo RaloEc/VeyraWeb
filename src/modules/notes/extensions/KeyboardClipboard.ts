@@ -91,6 +91,11 @@ export const KeyboardClipboard = Extension.create({
                   (node.firstChild?.childCount === 0 || node.firstChild?.textContent === '')));
 
             if (isItemEmpty && isParentList) {
+              if (node.type.name === 'taskItem') {
+                // Convertir el checkbox vacío en un párrafo normal manteniendo la misma línea
+                return editor.commands.liftListItem('taskItem');
+              }
+
               const tr = state.tr;
               if (parentList.childCount > 1) {
                 // Eliminar el elemento de lista vacío completamente
@@ -165,6 +170,11 @@ export const KeyboardClipboard = Extension.create({
                   (node.firstChild?.childCount === 0 || node.firstChild?.textContent === '')));
 
             if (isItemEmpty && isParentList) {
+              if (node.type.name === 'taskItem') {
+                // Convertir el checkbox vacío en un párrafo normal manteniendo la misma línea
+                return editor.commands.liftListItem('taskItem');
+              }
+
               const tr = state.tr;
               if (parentList.childCount > 1) {
                 const itemStart = $from.before(d);

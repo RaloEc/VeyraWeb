@@ -14,8 +14,10 @@ import {
   stripPromptNodesFromHtml,
 } from '../../../lib/ai/ai-document-html-utils';
 import { toast } from '../../../lib/toast';
+import { useSubscription } from '../../../context/SubscriptionContext';
 
 export const AIPromptNodeView: React.FC<NodeViewProps> = (props) => {
+  const { isPremium, limits, refresh, openUpgradeModal } = useSubscription();
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [stepText, setStepText] = useState('Generando...');
@@ -160,8 +162,8 @@ export const AIPromptNodeView: React.FC<NodeViewProps> = (props) => {
 
         context = {
           textBefore,
-          documentHtml: hasEditableDocumentHtml ? protectedHtml : undefined,
-          documentTooLongForFullEdit,
+          documentHtml: limits.ai_full_doc_edit_enabled && hasEditableDocumentHtml ? protectedHtml : undefined,
+          documentTooLongForFullEdit: limits.ai_full_doc_edit_enabled ? documentTooLongForFullEdit : false,
           image: nearbyImages[nearbyImages.length - 1],
           images: nearbyImages,
           youtubeVideos: nearbyYouTubeVideos,
@@ -170,8 +172,14 @@ export const AIPromptNodeView: React.FC<NodeViewProps> = (props) => {
 
       try {
         const result = await generateNoteContentWithAI(cleanPrompt, context);
+        void refresh();
 
         if (result.success) {
+          if (result.usage?.warning_80pct && !isPremium) {
+            toast.info(
+              `Has usado ${result.usage.daily_used} de ${result.usage.daily_limit} créditos de IA hoy.`,
+            );
+          }
           if (props.editor.isDestroyed) return;
 
           if (result.data.mode === 'replace_document') {
@@ -210,7 +218,31 @@ export const AIPromptNodeView: React.FC<NodeViewProps> = (props) => {
           }
         } else {
           setIsLoading(false);
-          toast.error(result.error || 'No se pudo generar el contenido con IA');
+          const errCode = (result as { code?: string; usage?: any }).code;
+          const errUsage = (result as { code?: string; usage?: any }).usage;
+          if (
+            errCode === 'AI_QUOTA_EXCEEDED' ||
+            errCode === 'AI_MULTIMODAL_LIMIT' ||
+            errCode === 'PRO_REQUIRED'
+          ) {
+            const usageLabel =
+              errCode === 'AI_MULTIMODAL_LIMIT' && errUsage
+                ? `${errUsage.multimodal_used ?? 0} / ${errUsage.multimodal_limit ?? 3} análisis multimodales este mes`
+                : errUsage?.daily_limit
+                  ? `${errUsage.daily_used ?? 0} / ${errUsage.daily_limit} créditos hoy`
+                  : undefined;
+            openUpgradeModal({
+              feature: errCode === 'AI_MULTIMODAL_LIMIT' ? 'ai_multimodal' : 'ai_credits',
+              title:
+                errCode === 'PRO_REQUIRED'
+                  ? 'Edición completa de documento con Veyra Pro'
+                  : 'Límite de IA alcanzado',
+              description: result.error,
+              usageLabel,
+            });
+          } else {
+            toast.error(result.error || 'No se pudo generar el contenido con IA');
+          }
           inputRef.current?.focus();
         }
       } catch (err: any) {

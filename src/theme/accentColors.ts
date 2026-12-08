@@ -7,6 +7,11 @@ export interface AccentPalette {
 }
 
 export const DEFAULT_ACCENT_THEME: AccentTheme = 'teal';
+export const FREE_ACCENT_THEMES: readonly AccentTheme[] = ['teal'];
+
+export function isAccentThemePro(theme: AccentTheme): boolean {
+  return !FREE_ACCENT_THEMES.includes(theme);
+}
 
 export function isValidAccentTheme(value: unknown): value is AccentTheme {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ACCENT_PALETTES, value);

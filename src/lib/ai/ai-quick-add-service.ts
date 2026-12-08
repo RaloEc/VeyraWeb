@@ -1,4 +1,5 @@
 import { supabase, supabaseUrl, supabaseAnonKey } from '../supabase';
+import { toast } from '../toast';
 
 export interface QuickAddReminderData {
   title: string;
@@ -209,6 +210,18 @@ function formatPromptWithHistory(
   ].join('\n');
 }
 
+export class QuickAddAiError extends Error {
+  readonly code?: string;
+  readonly usage?: any;
+
+  constructor(message: string, code?: string, usage?: any) {
+    super(message);
+    this.name = 'QuickAddAiError';
+    this.code = code;
+    this.usage = usage;
+  }
+}
+
 export async function parseQuickAddWithAI(params: {
   text?: string;
   attachments?: QuickAddAttachment[];
@@ -221,10 +234,18 @@ export async function parseQuickAddWithAI(params: {
   const hasAudioAttachment = Boolean(
     params.attachments?.some((att) => att.mimeType.startsWith('audio/'))
   );
+  const clientTimezone = (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  })();
   const requestBody = JSON.stringify({
     action: hasAttachments ? 'generateMultimodal' : 'generateStructured',
     model: 'gemini-2.5-flash',
     systemPrompt: buildSystemPrompt(),
+    timezone: clientTimezone,
     input: {
       text: formatPromptWithHistory(params.text, params.history, hasAudioAttachment),
       attachments: (params.attachments || []).map((att) => ({
@@ -258,9 +279,13 @@ export async function parseQuickAddWithAI(params: {
 
       if (!response.ok) {
         let serverDetail = '';
+        let serverCode: string | undefined;
+        let serverUsage: any;
         try {
           const errJson = await response.json();
           serverDetail = typeof errJson?.error === 'string' ? errJson.error : '';
+          serverCode = typeof errJson?.code === 'string' ? errJson.code : undefined;
+          serverUsage = errJson?.usage;
         } catch {
           // ignore
         }
@@ -274,6 +299,17 @@ export async function parseQuickAddWithAI(params: {
         if (response.status === 401) {
           throw new Error('Tu sesión expiró o no tienes autorización. Inicia sesión nuevamente.');
         }
+        if (
+          serverCode === 'AI_QUOTA_EXCEEDED' ||
+          serverCode === 'AI_MULTIMODAL_LIMIT' ||
+          serverCode === 'PRO_REQUIRED'
+        ) {
+          throw new QuickAddAiError(
+            serverDetail || 'Has alcanzado el límite de uso de IA de tu plan.',
+            serverCode,
+            serverUsage,
+          );
+        }
         if (response.status === 429) {
           throw new Error('Límite temporal de consultas alcanzado. Espera unos segundos.');
         }
@@ -285,6 +321,11 @@ export async function parseQuickAddWithAI(params: {
       }
 
       const json = await response.json();
+      if (json?.usage?.warning_80pct && json?.usage?.tier !== 'pro') {
+        toast.info(
+          `Has usado ${json.usage.daily_used} de ${json.usage.daily_limit} créditos de IA hoy.`,
+        );
+      }
       let parsed: any = json;
       if (json?.structured && typeof json.structured === 'object') {
         if (typeof json.structured.rawText === 'string') {

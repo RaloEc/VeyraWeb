@@ -3,6 +3,8 @@ import { X, BookmarkPlus, Table, Layers, Check } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import type { TemplateCategory, TemplateType } from './templatesData';
 import { CATEGORY_LABELS } from './useTemplates';
+import { useSubscription } from '../../../context/SubscriptionContext';
+import { ProBadge } from '../../../components/common/ProBadge';
 
 export interface SaveTemplateModalProps {
   isOpen: boolean;
@@ -17,6 +19,7 @@ export interface SaveTemplateModalProps {
   defaultContent: string;
   defaultType?: TemplateType;
   defaultTitle?: string;
+  savedCount?: number;
 }
 
 const CATEGORIES: TemplateCategory[] = [
@@ -35,7 +38,13 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   defaultContent,
   defaultType = 'block',
   defaultTitle = '',
+  savedCount,
 }) => {
+  const { isPremium, limits, usage, openUpgradeModal } = useSubscription();
+  const maxSaved = limits.max_saved_templates;
+  const effectiveSaved = savedCount ?? usage.templates.saved_count;
+  const isTemplateLimitReached = !isPremium && maxSaved !== null && effectiveSaved >= maxSaved;
+
   const [title, setTitle] = useState(defaultTitle);
   const [description, setDescription] = useState('');
   const [type, setType] = useState<TemplateType>(defaultType);
@@ -51,6 +60,15 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTemplateLimitReached) {
+      openUpgradeModal({
+        feature: 'saved_templates',
+        title: 'Límite de plantillas guardadas alcanzado',
+        description: `El plan Free permite guardar hasta ${maxSaved ?? 3} plantillas personalizadas. Pasa a Veyra Pro para guardar plantillas ilimitadas.`,
+        usageLabel: `${effectiveSaved} / ${maxSaved ?? 3} plantillas guardadas`,
+      });
+      return;
+    }
     if (!title.trim()) {
       setError('Por favor ingresa un título para la plantilla');
       return;
@@ -104,7 +122,9 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                 Guardar como plantilla
               </h2>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Se guardará en tu catálogo y sincronizará con la app móvil
+                {!isPremium && maxSaved !== null
+                  ? `${effectiveSaved} / ${maxSaved} plantillas guardadas en tu plan Free`
+                  : 'Se guardará en tu catálogo y sincronizará con la app móvil'}
               </p>
             </div>
           </div>
@@ -119,6 +139,14 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
         {/* Formulario */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {isTemplateLimitReached && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+              <span>
+                Alcanzaste el límite de {maxSaved ?? 3} plantillas guardadas en Free.
+              </span>
+              <ProBadge />
+            </div>
+          )}
           {error && (
             <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300">
               {error}

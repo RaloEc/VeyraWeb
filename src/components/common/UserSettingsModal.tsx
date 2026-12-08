@@ -29,10 +29,21 @@ import {
   ChevronDown,
   Minus,
   Plus,
+  Crown,
+  Lock,
 } from 'lucide-react';
 import type { UserIdentity } from '@supabase/supabase-js';
 import { GoogleIcon } from './GoogleIcon';
 import { IntegrationsSettingsPanel } from './IntegrationsSettingsPanel';
+import { PlanUsagePanel } from './PlanUsagePanel';
+import { ProBadge } from './ProBadge';
+import { useSubscription } from '../../context/SubscriptionContext';
+import {
+  DEFAULT_ESCALATION_DELAY_MINUTES,
+  ESCALATION_DELAY_OPTIONS_MINUTES,
+  getStoredEscalationDelayMinutes,
+  setStoredEscalationDelayMinutes,
+} from '../../lib/reminderEscalation';
 import { AUTH_INTENT_STORAGE_KEY, getAuthCallbackUrl } from '../../lib/googleDriveIntegration';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { PushService, detectBraveBrowser } from '../../lib/pushService';
@@ -40,7 +51,7 @@ import { DeviceService, type ConnectedDevice } from '../../lib/deviceService';
 import { supabase } from '../../lib/supabase';
 import { localDB } from '../../lib/db/local-db';
 import { toast } from '../../lib/toast';
-import { ACCENT_PALETTES, type AccentTheme } from '../../theme/accentColors';
+import { ACCENT_PALETTES, isAccentThemePro, type AccentTheme } from '../../theme/accentColors';
 import { useTheme } from '../../theme/ThemeProvider';
 import { cn } from '../../lib/utils';
 import {
@@ -74,6 +85,7 @@ export interface UserSettingsModalProps {
 
 type TabType =
   | 'account'
+  | 'plan'
   | 'integrations'
   | 'appearance'
   | 'notes'
@@ -92,6 +104,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const { isDark, setContrastLevel } = useTheme();
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
   const { settings, isSaving, updateSetting, updateSettings, resetToDefaults } = useUserSettings();
+  const { isPremium, openUpgradeModal } = useSubscription();
+  const [escalationDelayMin, setEscalationDelayMin] = useState<number>(() =>
+    getStoredEscalationDelayMinutes()
+  );
 
   const [isAdvancedAppearanceOpen, setIsAdvancedAppearanceOpen] = useState(true);
   const [uiFontDraft, setUiFontDraft] = useState(String(settings.uiFontSize));
@@ -539,6 +555,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
   const tabs = [
     { id: 'account' as TabType, label: 'Cuenta y Perfil', icon: User },
+    { id: 'plan' as TabType, label: 'Plan y Uso', icon: Crown },
     { id: 'integrations' as TabType, label: 'Integraciones', icon: Link2 },
     { id: 'appearance' as TabType, label: 'Apariencia', icon: Palette },
     { id: 'reminders' as TabType, label: 'Recordatorios & Agenda', icon: Clock },
@@ -677,6 +694,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             tabDirection === 'next' ? 'veyra-settings-tab-next' : 'veyra-settings-tab-prev'
           )}
         >
+
+          {/* PESTAÑA: PLAN Y USO                                          */}
+          {/* ══════════════════════════════════════════════════════════════ */}
+          {activeTab === 'plan' && <PlanUsagePanel />}
 
           {/* ══════════════════════════════════════════════════════════════ */}
           {/* PESTAÑA: CUENTA Y PERFIL                                      */}
@@ -1052,28 +1073,53 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
               {/* Color de Acento */}
               <div className="py-5 space-y-2.5">
-                <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider">
-                  Color de Acento en Vivo
-                </label>
-                <div className="flex items-center gap-3 pt-1">
-                  {availableAccents.map((item) => (
-                    <button
-                      key={item.theme}
-                      type="button"
-                      onClick={() => updateSetting('accentTheme', item.theme)}
-                      title={item.label}
-                      className={cn(
-                        'w-7 h-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 cursor-pointer',
-                        settings.accentTheme === item.theme && 'ring-2 ring-offset-2 ring-offset-veyra-canvas ring-accent'
-                      )}
-                      style={{ backgroundColor: item.hex }}
-                    >
-                      {settings.accentTheme === item.theme && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider">
+                    Color de Acento en Vivo
+                  </label>
+                  {!isPremium && <ProBadge />}
+                </div>
+                <div className="flex items-center flex-wrap gap-3 pt-1">
+                  {availableAccents.map((item) => {
+                    const isLocked = !isPremium && isAccentThemePro(item.theme);
+                    const isSelected = settings.accentTheme === item.theme;
+                    return (
+                      <button
+                        key={item.theme}
+                        type="button"
+                        onClick={() => {
+                          if (isLocked) {
+                            openUpgradeModal({
+                              feature: 'accent_themes',
+                              title: 'Colores de acento personalizados con Veyra Pro',
+                              description:
+                                'El plan Free incluye el color Teal por defecto. Desbloquea los 7 colores de acento sincronizados en Web y Móvil con Veyra Pro.',
+                            });
+                            return;
+                          }
+                          updateSetting('accentTheme', item.theme);
+                        }}
+                        title={isLocked ? `${item.label} (Veyra Pro)` : item.label}
+                        className={cn(
+                          'relative w-7 h-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 cursor-pointer',
+                          isSelected && 'ring-2 ring-offset-2 ring-offset-veyra-canvas ring-accent',
+                          isLocked && 'opacity-80'
+                        )}
+                        style={{ backgroundColor: item.hex }}
+                      >
+                        {isSelected ? (
+                          <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
+                        ) : isLocked ? (
+                          <Lock className="w-3 h-3 text-white/90 drop-shadow" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="text-[10.5px] text-veyra-subtle">
-                  Transmite una señal instantánea por WebSocket a tus demás dispositivos conectados.
+                  {isPremium
+                    ? 'Transmite una señal instantánea por WebSocket a tus demás dispositivos conectados.'
+                    : 'Teal incluido en el plan gratuito. Los demás colores se desbloquean con Veyra Pro.'}
                 </p>
               </div>
 
@@ -1559,6 +1605,55 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   onChange={(e) => updateSetting('firstDayMonday', e.target.checked)}
                   className="w-4 h-4 rounded border-veyra-border text-accent focus:ring-accent accent-accent cursor-pointer"
                 />
+              </div>
+
+              {/* Escalación de alertas en recordatorios compartidos */}
+              <div className="py-5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-veyra-text flex items-center gap-1.5">
+                      <span>Margen de escalación a colaboradores</span>
+                      {!isPremium && <ProBadge />}
+                    </p>
+                    <p className="text-[10.5px] text-veyra-muted mt-0.5">
+                      Tiempo de espera en recordatorios compartidos con #importante o #urgente antes de alertar a colaboradores.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {ESCALATION_DELAY_OPTIONS_MINUTES.map((mins) => {
+                    const isLocked = !isPremium && mins !== DEFAULT_ESCALATION_DELAY_MINUTES;
+                    const active = (isPremium ? escalationDelayMin : DEFAULT_ESCALATION_DELAY_MINUTES) === mins;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => {
+                          if (isLocked) {
+                            openUpgradeModal({
+                              feature: 'escalation_custom',
+                              title: 'Escalación configurable con Veyra Pro',
+                              description:
+                                'En Free el margen estándar es de 3 minutos. Con Veyra Pro puedes ajustar el tiempo de espera antes de escalar alertas a colaboradores.',
+                            });
+                            return;
+                          }
+                          setEscalationDelayMin(mins);
+                          setStoredEscalationDelayMinutes(mins);
+                        }}
+                        className={cn(
+                          'py-2 px-2.5 rounded-md border font-medium text-center transition-colors cursor-pointer text-xs flex items-center justify-center gap-1',
+                          active
+                            ? 'bg-accent/10 border-accent text-accent font-semibold'
+                            : 'bg-transparent border-veyra-border text-veyra-muted hover:text-veyra-text'
+                        )}
+                      >
+                        <span>{mins} min</span>
+                        {isLocked && <Lock className="w-3 h-3 opacity-70" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

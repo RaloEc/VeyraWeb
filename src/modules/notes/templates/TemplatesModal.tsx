@@ -18,9 +18,12 @@ import {
   BookmarkPlus,
   Trash2,
   Sparkles,
+  Lock,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { NOTE_TEMPLATES, type NoteTemplate, type TemplateType } from './templatesData';
+import { useSubscription } from '../../../context/SubscriptionContext';
+import { ProBadge } from '../../../components/common/ProBadge';
 
 export interface TemplatesModalProps {
   isOpen: boolean;
@@ -48,6 +51,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
   onOpenSaveModal,
   onDeleteCustomTemplate,
 }) => {
+  const { isPremium, openUpgradeModal } = useSubscription();
   const [activeTab, setActiveTab] = useState<TemplateType>('block');
   const [activeSourceFilter, setActiveSourceFilter] = useState<'all' | 'system' | 'custom'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -332,6 +336,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                             Propia
                           </span>
                         )}
+                        {template.isPro && !isPremium && <ProBadge />}
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
                         {template.description}
@@ -383,6 +388,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                           {selectedTemplate.type === 'block' ? 'Bloque individual' : 'Página estructurada'}
                         </span>
                       )}
+                      {selectedTemplate.isPro && !isPremium && <ProBadge />}
                     </div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
                       {selectedTemplate.title}
@@ -423,26 +429,56 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                   {selectedTemplate.type === 'block' ? (
                     <button
                       type="button"
-                      onClick={() => onSelectTemplate(selectedTemplate, 'insert')}
+                      onClick={() => {
+                        if (selectedTemplate.isPro && !isPremium) {
+                          openUpgradeModal({
+                            feature: 'pro_templates',
+                            title: 'Plantilla avanzada de Veyra Pro',
+                            description: `La plantilla "${selectedTemplate.title}" forma parte de la colección Pro.`,
+                          });
+                          return;
+                        }
+                        onSelectTemplate(selectedTemplate, 'insert');
+                      }}
                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-medium bg-accent text-white hover:bg-accent/90 shadow-sm transition-all duration-150 cursor-pointer"
                     >
-                      <PlusCircle className="w-4 h-4" />
-                      <span>Insertar en la nota</span>
+                      {selectedTemplate.isPro && !isPremium ? <Lock className="w-3.5 h-3.5" /> : <PlusCircle className="w-4 h-4" />}
+                      <span>{selectedTemplate.isPro && !isPremium ? 'Desbloquear con Pro' : 'Insertar en la nota'}</span>
                     </button>
                   ) : isDocumentEmpty ? (
                     <button
                       type="button"
-                      onClick={() => onSelectTemplate(selectedTemplate, 'replace')}
+                      onClick={() => {
+                        if (selectedTemplate.isPro && !isPremium) {
+                          openUpgradeModal({
+                            feature: 'pro_templates',
+                            title: 'Plantilla avanzada de Veyra Pro',
+                            description: `La plantilla "${selectedTemplate.title}" forma parte de la colección Pro.`,
+                          });
+                          return;
+                        }
+                        onSelectTemplate(selectedTemplate, 'replace');
+                      }}
                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-medium bg-accent text-white hover:bg-accent/90 shadow-sm transition-all duration-150 cursor-pointer"
                     >
-                      <ArrowRight className="w-4 h-4" />
-                      <span>Aplicar a la página</span>
+                      {selectedTemplate.isPro && !isPremium ? <Lock className="w-3.5 h-3.5" /> : <ArrowRight className="w-4 h-4" />}
+                      <span>{selectedTemplate.isPro && !isPremium ? 'Desbloquear con Pro' : 'Aplicar a la página'}</span>
                     </button>
                   ) : (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => onSelectTemplate(selectedTemplate, 'append')}
+                        onClick={() => {
+                          if (selectedTemplate.isPro && !isPremium) {
+                            openUpgradeModal({
+                              feature: 'pro_templates',
+                              title: 'Plantilla avanzada de Veyra Pro',
+                              description: `La plantilla "${selectedTemplate.title}" forma parte de la colección Pro.`,
+                            });
+                            return;
+                          }
+                          onSelectTemplate(selectedTemplate, 'append');
+                        }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 transition-all cursor-pointer"
                         title="Agrega la plantilla al final de tu contenido actual"
                       >
@@ -451,12 +487,22 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onSelectTemplate(selectedTemplate, 'replace')}
+                        onClick={() => {
+                          if (selectedTemplate.isPro && !isPremium) {
+                            openUpgradeModal({
+                              feature: 'pro_templates',
+                              title: 'Plantilla avanzada de Veyra Pro',
+                              description: `La plantilla "${selectedTemplate.title}" forma parte de la colección Pro.`,
+                            });
+                            return;
+                          }
+                          onSelectTemplate(selectedTemplate, 'replace');
+                        }}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium bg-accent text-white hover:bg-accent/90 shadow-sm transition-all cursor-pointer"
                         title="Reemplaza todo el contenido existente de la nota con esta plantilla"
                       >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Reemplazar documento</span>
+                        {selectedTemplate.isPro && !isPremium ? <Lock className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                        <span>{selectedTemplate.isPro && !isPremium ? 'Desbloquear con Pro' : 'Reemplazar documento'}</span>
                       </button>
                     </div>
                   )}

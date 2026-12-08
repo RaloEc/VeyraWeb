@@ -22,11 +22,13 @@ import { toast } from '../../lib/toast';
 import { compressImage } from '../../lib/image-pipeline';
 import {
   parseQuickAddWithAI,
+  QuickAddAiError,
   fileToBase64Attachment,
   type QuickAddAttachment,
   type QuickAddChatMessage,
   type QuickAddProposalItem,
 } from '../../lib/ai/ai-quick-add-service';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { cn } from '../../lib/utils';
 
 export interface CreateWithVeyraAssistantProps {
@@ -181,6 +183,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
   onHasProposalChange,
   variant = 'modal',
 }) => {
+  const { refresh: refreshSubscription, openUpgradeModal } = useSubscription();
   const [promptText, setPromptText] = useState('');
   const [attachedFile, setAttachedFile] = useState<{ name: string; attachment: QuickAddAttachment } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -257,6 +260,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
         attachments,
         history: chatMessages,
       });
+      void refreshSubscription();
 
       if (result.action === 'unknown') {
         setErrorMsg(result.reason || 'No pude entender la solicitud. Intenta ser más específico.');
@@ -304,6 +308,24 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
         setExpandedEntryId(entries.length === 1 ? entries[0].id : null);
       }
     } catch (err: any) {
+      if (err instanceof QuickAddAiError) {
+        void refreshSubscription();
+        const usageLabel =
+          err.code === 'AI_MULTIMODAL_LIMIT' && err.usage
+            ? `${err.usage.multimodal_used ?? 0} / ${err.usage.multimodal_limit ?? 3} análisis multimodales este mes`
+            : err.usage?.daily_limit
+              ? `${err.usage.daily_used ?? 0} / ${err.usage.daily_limit} créditos hoy`
+              : undefined;
+        openUpgradeModal({
+          feature: err.code === 'AI_MULTIMODAL_LIMIT' ? 'ai_multimodal' : 'ai_credits',
+          title:
+            err.code === 'AI_MULTIMODAL_LIMIT'
+              ? 'Pruebas multimodales agotadas este mes'
+              : 'Límite de créditos de IA alcanzado',
+          description: err.message,
+          usageLabel,
+        });
+      }
       setErrorMsg(err?.message || 'Error al procesar con Kuraly IA.');
     } finally {
       setIsLoading(false);
