@@ -726,6 +726,79 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                 )}
               </div>
 
+              {/* Avatar personalizado sincronizado */}
+              <div className="py-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider">
+                      Avatar personalizado
+                    </label>
+                    <p className="text-[11px] text-veyra-subtle mt-0.5">
+                      Sincronizado en tiempo real con tu app móvil.
+                    </p>
+                  </div>
+                  {settings.userAvatar && (
+                    <button
+                      type="button"
+                      onClick={() => updateSetting('userAvatar', null)}
+                      className="text-[11px] font-medium text-veyra-muted hover:text-veyra-text px-2.5 py-1 rounded-lg bg-veyra-elevated/60 hover:bg-veyra-elevated transition-colors cursor-pointer"
+                    >
+                      Usar iniciales
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    {
+                      category: 'Alegres y amigables',
+                      emojis: ['😊', '😎', '✨', '🌟', '😄', '✌️', '😁', '😋'],
+                    },
+                    {
+                      category: 'Tranquilos y aesthetic',
+                      emojis: ['🌙', '☁️', '🌿', '🕯️', '🫧', '🤍', '🩷', '🌹'],
+                    },
+                    {
+                      category: 'Hobbies y comida',
+                      emojis: ['🎧', '🎮', '📚', '☕', '🎨', '🍕'],
+                    },
+                    {
+                      category: 'Actitud y misteriosos',
+                      emojis: ['🖤', '🦋', '🔥', '💫', '🕶️', '🪐', '🦄'],
+                    },
+                  ].map((group) => (
+                    <div
+                      key={group.category}
+                      className="p-2.5 rounded-xl bg-veyra-elevated/40 space-y-2"
+                    >
+                      <span className="block text-[10.5px] font-semibold text-veyra-muted px-0.5">
+                        {group.category}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {group.emojis.map((emoji) => {
+                          const isSelected = settings.userAvatar === emoji;
+                          return (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => updateSetting('userAvatar', isSelected ? null : emoji)}
+                              className={cn(
+                                'w-8 h-8 rounded-lg flex items-center justify-center text-base transition-all cursor-pointer',
+                                isSelected
+                                  ? 'bg-accent/18 ring-2 ring-accent scale-105'
+                                  : 'bg-veyra-card/60 hover:bg-veyra-elevated hover:scale-105'
+                              )}
+                            >
+                              <span>{emoji}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               {/* Nombre de usuario */}
               <div className="py-5 space-y-2.5">
                 <label className="block text-[11px] font-semibold text-veyra-muted uppercase tracking-wider">
@@ -881,100 +954,100 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     <FileText className="w-3.5 h-3.5 text-teal-400" />
                     <span>Términos de Servicio</span>
                   </a>
-                  <a
-                    href="/delete-account"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-veyra-border text-[11px] font-medium text-veyra-muted hover:text-red-400 hover:border-red-500/30 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                    <span>Eliminación de Cuenta</span>
-                  </a>
                 </div>
               </div>
 
-              {/* Valores predeterminados */}
-              <div className="py-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h5 className="text-xs font-semibold text-veyra-text">Valores predeterminados</h5>
-                  <p className="text-[10.5px] text-veyra-muted mt-0.5">
-                    Restaura todas las preferencias globales a su configuración inicial.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={resetToDefaults}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-veyra-border text-[11px] font-medium text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated/50 transition-colors cursor-pointer shrink-0"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Restablecer ajustes</span>
-                </button>
-              </div>
-
-              {/* Zona de peligro: Eliminación permanente de cuenta */}
-              <div className="py-5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h5 className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>Zona de peligro</span>
-                    </h5>
-                    <p className="text-[10.5px] text-veyra-muted mt-0.5">
-                      Elimina permanentemente tu cuenta, notas, recordatorios, eventos y datos locales.
-                    </p>
+              {/* Zona de peligro: Restablecer ajustes + Eliminación permanente de cuenta */}
+              <div className="py-5">
+                <div className="p-4 rounded-xl bg-red-500/[0.06] border border-red-500/20 space-y-4">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-red-400">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Zona de peligro</span>
                   </div>
-                  {!showDeleteConfirm && (
+
+                  {/* Valores predeterminados */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h5 className="text-xs font-semibold text-veyra-text">Valores predeterminados</h5>
+                      <p className="text-[10.5px] text-veyra-muted mt-0.5">
+                        Restaura todas las preferencias globales a su configuración inicial.
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowDeleteConfirm(true);
-                        setDeleteConfirmText('');
-                      }}
-                      className="px-3 py-1.5 rounded-md border border-red-500/35 hover:bg-red-500/10 text-red-400 font-semibold transition-colors cursor-pointer shrink-0"
+                      onClick={resetToDefaults}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-veyra-border text-[11px] font-medium text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated/50 transition-colors cursor-pointer shrink-0"
                     >
-                      Eliminar cuenta
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Restablecer ajustes</span>
                     </button>
-                  )}
-                </div>
+                  </div>
 
-                {showDeleteConfirm && (
-                  <div className="pt-2.5 border-t border-red-500/20 space-y-2.5">
-                    <p className="text-[11px] text-red-300">
-                      Esta acción es irreversible. Escribe <strong>ELIMINAR</strong> para confirmar:
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={deleteConfirmText}
-                        onChange={(e) => setDeleteConfirmText(e.target.value)}
-                        placeholder="ELIMINAR"
-                        className="flex-1 px-3 py-1.5 rounded-md bg-transparent border border-red-500/30 text-veyra-text placeholder:text-veyra-subtle focus:outline-none focus:border-red-400 text-xs font-mono"
-                      />
-                      <div className="flex items-center gap-1.5">
+                  <div className="border-t border-red-500/15" />
+
+                  {/* Eliminación de cuenta */}
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h5 className="text-xs font-semibold text-red-400">Eliminar cuenta</h5>
+                        <p className="text-[10.5px] text-veyra-muted mt-0.5">
+                          Elimina permanentemente tu cuenta, notas, recordatorios, eventos y datos locales.
+                        </p>
+                      </div>
+                      {!showDeleteConfirm && (
                         <button
                           type="button"
                           onClick={() => {
-                            setShowDeleteConfirm(false);
+                            setShowDeleteConfirm(true);
                             setDeleteConfirmText('');
                           }}
-                          disabled={isDeletingAccount}
-                          className="px-3 py-1.5 rounded-md border border-veyra-border text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                          className="px-3 py-1.5 rounded-md border border-red-500/35 hover:bg-red-500/10 text-red-400 text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
                         >
-                          Cancelar
+                          Eliminar cuenta
                         </button>
-                        <button
-                          type="button"
-                          onClick={handleDeleteAccount}
-                          disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'}
-                          className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-500 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center gap-1.5"
-                        >
-                          {isDeletingAccount && <Loader2 className="w-3 h-3 animate-spin" />}
-                          <span>Confirmar borrado</span>
-                        </button>
-                      </div>
+                      )}
                     </div>
+
+                    {showDeleteConfirm && (
+                      <div className="pt-2.5 border-t border-red-500/20 space-y-2.5">
+                        <p className="text-[11px] text-red-300">
+                          Esta acción es irreversible. Escribe <strong>ELIMINAR</strong> para confirmar:
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={deleteConfirmText}
+                            onChange={(e) => setDeleteConfirmText(e.target.value)}
+                            placeholder="ELIMINAR"
+                            className="flex-1 px-3 py-1.5 rounded-md bg-transparent border border-red-500/30 text-veyra-text placeholder:text-veyra-subtle focus:outline-none focus:border-red-400 text-xs font-mono"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowDeleteConfirm(false);
+                                setDeleteConfirmText('');
+                              }}
+                              disabled={isDeletingAccount}
+                              className="px-3 py-1.5 rounded-md border border-veyra-border text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleDeleteAccount}
+                              disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'}
+                              className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-500 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center gap-1.5"
+                            >
+                              {isDeletingAccount && <Loader2 className="w-3 h-3 animate-spin" />}
+                              <span>Confirmar borrado</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
             </div>
           )}

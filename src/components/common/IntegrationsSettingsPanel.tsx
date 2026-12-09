@@ -2,17 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Cloud,
-  Crown,
   HardDrive,
   Loader2,
   RefreshCw,
   Unlink,
 } from 'lucide-react';
 import { toast } from '../../lib/toast';
-import { useSubscription } from '../../context/SubscriptionContext';
-import { formatBytesMiB } from '../../lib/subscriptionGuards';
-import { ProBadge } from './ProBadge';
 import {
   AccountSwitchConfirmationError,
   connectGoogleDrivePopup,
@@ -23,7 +18,6 @@ import {
 import { GoogleIcon } from './GoogleIcon';
 
 export const IntegrationsSettingsPanel: React.FC = () => {
-  const { isPremium, usage, openUpgradeModal } = useSubscription();
   const [integration, setIntegration] = useState<GoogleIntegrationInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<'connect' | 'disconnect' | null>(null);
@@ -125,88 +119,6 @@ export const IntegrationsSettingsPanel: React.FC = () => {
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
-      </div>
-
-      {/* Cuotas de Almacenamiento y Google Drive */}
-      <div className="p-4 rounded-xl bg-veyra-card/70 border border-veyra-border space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-veyra-text">
-            <Cloud className="w-4 h-4 text-accent" />
-            <span>Kuraly Cloud y Google Drive</span>
-            {isPremium && <ProBadge />}
-          </div>
-          {!isPremium && (
-            <button
-              type="button"
-              onClick={() =>
-                openUpgradeModal({
-                  feature: 'storage_drive',
-                  title: 'Amplía tu almacenamiento y Drive',
-                  description:
-                    'Con Veyra Pro obtienes 300 MiB en la nube (archivos de hasta 50 MiB) y adjuntos ilimitados de Google Drive.',
-                  usageLabel: `${formatBytesMiB(usage.storage.used_bytes + usage.storage.reserved_bytes)} / ${formatBytesMiB(usage.storage.quota_bytes)} · ${usage.drive.attached_files} / ${usage.drive.max_files ?? 10} en Drive`,
-                })
-              }
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
-            >
-              <Crown className="w-3 h-3" />
-              <span>Ampliar con Pro</span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-veyra-muted">Almacenamiento propio</span>
-              <span className="font-semibold text-veyra-text tabular-nums">
-                {formatBytesMiB(usage.storage.used_bytes + usage.storage.reserved_bytes)} /{' '}
-                {formatBytesMiB(usage.storage.quota_bytes)}
-              </span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-veyra-elevated overflow-hidden">
-              <div
-                className="h-full rounded-full bg-accent transition-all duration-300"
-                style={{
-                  width: `${Math.min(
-                    100,
-                    Math.round(
-                      ((usage.storage.used_bytes + usage.storage.reserved_bytes) /
-                        Math.max(1, usage.storage.quota_bytes)) *
-                        100
-                    )
-                  )}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-veyra-muted">Adjuntos de Google Drive</span>
-              <span className="font-semibold text-veyra-text tabular-nums">
-                {usage.drive.attached_files} /{' '}
-                {usage.drive.max_files === null ? 'Ilimitado' : usage.drive.max_files}
-              </span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-veyra-elevated overflow-hidden">
-              <div
-                className="h-full rounded-full bg-accent transition-all duration-300"
-                style={{
-                  width:
-                    usage.drive.max_files === null
-                      ? '100%'
-                      : `${Math.min(
-                          100,
-                          Math.round(
-                            (usage.drive.attached_files / Math.max(1, usage.drive.max_files)) * 100
-                          )
-                        )}%`,
-                }}
-              />
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Tarjeta principal de Google Drive */}

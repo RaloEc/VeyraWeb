@@ -2079,14 +2079,27 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const syncTableContext = () => {
       if (editor.isDestroyed) return;
       const fState = tableFormulaPluginKey.getState(editor.state) ?? null;
-      setTableFormulaState(fState);
+      setTableFormulaState((prev) => {
+        if (prev === fState) return prev;
+        if (!prev || !fState) return fState;
+        if (
+          prev.activeTablePos === fState.activeTablePos &&
+          prev.activeCellPos === fState.activeCellPos &&
+          prev.activeCellCoord === fState.activeCellCoord &&
+          prev.activeCellFormula === fState.activeCellFormula &&
+          prev.editing === fState.editing
+        ) {
+          return prev;
+        }
+        return fState;
+      });
 
       const nextInsideTable =
         editor.isActive('table') ||
-        fState?.activeTablePos !== null ||
+        (fState?.activeTablePos !== null && fState?.activeTablePos !== undefined) ||
         Boolean(fState?.editing);
 
-      setIsInsideTable(nextInsideTable);
+      setIsInsideTable((prev) => (prev === nextInsideTable ? prev : nextInsideTable));
     };
 
     syncTableContext();
@@ -3185,7 +3198,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               type="button"
               onClick={onToggleSidebar}
               title="Mostrar barra lateral (Ctrl+\)"
-              className="p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+              className="md:hidden p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
             >
               <PanelLeft className="w-4 h-4 text-accent" />
             </button>
@@ -4356,7 +4369,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     return (
       <div className="flex-1 min-w-0 flex flex-col h-full bg-veyra-canvas select-none">
         {!isSidebarOpen && onToggleSidebar && (
-          <div className="h-10 border-b border-veyra-border px-4 flex items-center text-xs shrink-0 bg-veyra-card/30">
+          <div className="md:hidden h-10 border-b border-veyra-border px-4 flex items-center text-xs shrink-0 bg-veyra-card/30">
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -4472,7 +4485,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                 type="button"
                 onClick={onToggleSidebar}
                 title="Mostrar barra lateral (Ctrl+\)"
-                className="p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                className="md:hidden p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
               >
                 <PanelLeft className="w-4 h-4 text-accent" />
               </button>

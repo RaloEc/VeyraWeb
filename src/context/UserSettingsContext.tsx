@@ -23,6 +23,7 @@ export interface SoundSettings {
 export interface GlobalUserSettings {
   // Perfil & Cuenta
   userName: string;
+  userAvatar: string | null;
   defaultControlLevel: ControlLevel;
 
   // Apariencia
@@ -59,6 +60,7 @@ export interface GlobalUserSettings {
 
 export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
   userName: '',
+  userAvatar: null,
   defaultControlLevel: 'normal',
 
   accentTheme: 'teal',
@@ -289,6 +291,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // A) Leer metadata de auth (donde syncService y useStore de la app móvil guardan)
         const remoteSettings = user.user_metadata?.settings || {};
         const profileName = user.user_metadata?.full_name || user.user_metadata?.name || '';
+        const remoteAvatarEmoji = (user.user_metadata as any)?.avatar_emoji ?? remoteSettings.userAvatar ?? null;
         const rawCloudAccent = remoteSettings.accentTheme ?? user.user_metadata?.accentTheme;
         const cloudAccent = isValidAccentTheme(rawCloudAccent) ? rawCloudAccent : null;
 
@@ -323,6 +326,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
             ...prev,
             ...remoteSettings,
             userName: remoteSettings.userName || profileName || prev.userName,
+            userAvatar: remoteAvatarEmoji ?? prev.userAvatar,
             defaultControlLevel: normalizeControlLevel(
               profileRow?.default_control_level || remoteSettings.defaultControlLevel || prev.defaultControlLevel
             ),
@@ -433,6 +437,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const settingsPayload = {
         ...currentRemoteSettings,
         userName: newSettings.userName,
+        userAvatar: newSettings.userAvatar,
         defaultControlLevel: newSettings.defaultControlLevel,
         accentTheme: newSettings.accentTheme,
         // No sobrescribir `theme` para mantener el modo claro/oscuro independiente entre Web y Móvil
@@ -465,6 +470,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         data: {
           full_name: newSettings.userName || undefined,
           name: newSettings.userName || undefined,
+          avatar_emoji: newSettings.userAvatar ?? null,
           settings: settingsPayload,
         },
       });

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Loader2, PanelLeft, Search } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import { NotesSidebar } from './NotesSidebar';
+import { CollapsedSidebarRail } from './CollapsedSidebarRail';
 import { NoteEditor } from './NoteEditor';
 import { EventDetailView } from '../agenda/EventDetailView';
 import { ReminderDetailView } from '../agenda/ReminderDetailView';
@@ -496,76 +497,240 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
         />
       )}
 
-      {/* Super Smooth Animated & Resizable Left Sidebar (Drawer on mobile, inline on md+) */}
+      {/* Super Smooth Animated & Resizable Left Sidebar (Drawer on mobile, inline rail/panel on md+) */}
       <div
         className={cn(
           'fixed inset-y-0 left-0 z-50 md:static md:z-auto h-full shrink-0 overflow-hidden max-w-[85vw] md:max-w-none shadow-2xl md:shadow-none',
           isResizing
             ? 'transition-none'
             : 'transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-          isSidebarOpen ? 'opacity-100' : 'w-0 opacity-0 pointer-events-none'
+          isSidebarOpen
+            ? 'opacity-100'
+            : 'w-0 md:w-14 opacity-0 md:opacity-100 pointer-events-none md:pointer-events-auto'
         )}
-        style={{ width: isSidebarOpen ? `${sidebarWidth}px` : 0 }}
+        style={{ width: isSidebarOpen ? `${sidebarWidth}px` : undefined }}
       >
-        <div style={{ width: `${sidebarWidth}px` }} className="h-full max-w-[85vw] md:max-w-none relative">
-          <NotesSidebar
-            folders={folders}
-            notes={notes}
+        {isSidebarOpen ? (
+          <div style={{ width: `${sidebarWidth}px` }} className="h-full max-w-[85vw] md:max-w-none relative">
+            <NotesSidebar
+              folders={folders}
+              notes={notes}
+              allNotes={allNotes}
+              deletedNotes={deletedNotes}
+              selectedFolderId={selectedFolderId}
+              onSelectFolder={setSelectedFolderId}
+              selectedNoteId={selectedNoteId}
+              onSelectNote={handleSelectNote}
+              selectedEventId={selectedEventId}
+              onSelectEvent={handleSelectEvent}
+              selectedReminderId={selectedReminderId}
+              onSelectReminder={handleSelectReminder}
+              onOpenCalendar={handleOpenCalendar}
+              isCalendarOpen={isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+              onOpenDashboard={handleOpenDashboard}
+              isDashboardActive={!isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+              sidebarSection={sidebarSection}
+              onSectionChange={handleSectionChange}
+              onCreateNote={handleCreateNoteInFolder}
+              onCreateFolder={createFolder}
+              onUpdateFolder={updateFolder}
+              onDeleteFolder={deleteFolder}
+              onCreateNoteForEvent={handleCreateNoteForEvent}
+              onMoveNote={moveNote}
+              onMoveFolder={moveFolder}
+              onMoveNoteToEvent={moveNoteToEvent}
+              onDuplicateNote={duplicateNote}
+              onDeleteNote={handleDeleteNote}
+              onRestoreNote={restoreNote}
+              onDeleteForever={deleteNoteForever}
+              onEmptyTrash={emptyTrash}
+              onTogglePinNote={togglePinNote}
+              onToggleSidebar={onToggleSidebar}
+              remindersHook={remindersHook}
+              eventsHook={eventsHook}
+              userId={userId}
+              userEmail={userEmail}
+              userName={userName}
+              userAvatarUrl={userAvatarUrl}
+              onOpenSettings={() => {
+                setIsSettingsOpen(true);
+                closeSidebarOnMobile();
+              }}
+              isSettingsActive={isSettingsOpen}
+              onSignOut={onSignOut}
+            />
+
+            {/* Draggable Resizer Edge (Desktop only) */}
+            <div
+              onMouseDown={startResizing}
+              title="Arrastra para cambiar el ancho"
+              className={cn(
+                'hidden md:block absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-30 transition-colors',
+                isResizing ? 'bg-accent' : 'hover:bg-accent/50'
+              )}
+            />
+          </div>
+        ) : (
+          <CollapsedSidebarRail
             allNotes={allNotes}
-            deletedNotes={deletedNotes}
-            selectedFolderId={selectedFolderId}
-            onSelectFolder={setSelectedFolderId}
             selectedNoteId={selectedNoteId}
-            onSelectNote={handleSelectNote}
             selectedEventId={selectedEventId}
-            onSelectEvent={handleSelectEvent}
             selectedReminderId={selectedReminderId}
-            onSelectReminder={handleSelectReminder}
-            onOpenCalendar={handleOpenCalendar}
             isCalendarOpen={isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
-            onOpenDashboard={handleOpenDashboard}
             isDashboardActive={!isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+            isSettingsActive={isSettingsOpen}
             sidebarSection={sidebarSection}
-            onSectionChange={handleSectionChange}
-            onCreateNote={handleCreateNoteInFolder}
-            onCreateFolder={createFolder}
-            onUpdateFolder={updateFolder}
-            onDeleteFolder={deleteFolder}
-            onCreateNoteForEvent={handleCreateNoteForEvent}
-            onMoveNote={moveNote}
-            onMoveFolder={moveFolder}
-            onMoveNoteToEvent={moveNoteToEvent}
-            onDuplicateNote={duplicateNote}
-            onDeleteNote={handleDeleteNote}
-            onRestoreNote={restoreNote}
-            onDeleteForever={deleteNoteForever}
-            onEmptyTrash={emptyTrash}
-            onTogglePinNote={togglePinNote}
-            onToggleSidebar={onToggleSidebar}
             remindersHook={remindersHook}
             eventsHook={eventsHook}
-            userId={userId}
-            userEmail={userEmail}
             userName={userName}
+            userEmail={userEmail}
             userAvatarUrl={userAvatarUrl}
-            onOpenSettings={() => {
-              setIsSettingsOpen(true);
-              closeSidebarOnMobile();
+            onExpandSidebar={(targetSection) => {
+              if (targetSection) {
+                handleSectionChange(targetSection);
+              }
+              onToggleSidebar?.();
             }}
-            isSettingsActive={isSettingsOpen}
-            onSignOut={onSignOut}
-          />
-
-          {/* Draggable Resizer Edge (Desktop only) */}
-          <div
-            onMouseDown={startResizing}
-            title="Arrastra para cambiar el ancho"
-            className={cn(
-              'hidden md:block absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-30 transition-colors',
-              isResizing ? 'bg-accent' : 'hover:bg-accent/50'
+            onCreateNote={handleCreateNoteInFolder}
+            onOpenSearch={() => setIsGlobalSearchOpen(true)}
+            onOpenDashboard={handleOpenDashboard}
+            onOpenCalendar={handleOpenCalendar}
+            onOpenQuickAI={() => {
+              setIsQuickAIMinimized(false);
+              setIsQuickAIModalOpen(true);
+            }}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onSelectNote={handleSelectNote}
+            renderNotesFlyout={(closeFlyout) => (
+              <NotesSidebar
+                flyoutMode
+                folders={folders}
+                notes={notes}
+                allNotes={allNotes}
+                deletedNotes={deletedNotes}
+                selectedFolderId={selectedFolderId}
+                onSelectFolder={setSelectedFolderId}
+                selectedNoteId={selectedNoteId}
+                onSelectNote={(id) => {
+                  handleSelectNote(id);
+                  closeFlyout();
+                }}
+                selectedEventId={selectedEventId}
+                onSelectEvent={(id) => {
+                  handleSelectEvent(id);
+                  closeFlyout();
+                }}
+                selectedReminderId={selectedReminderId}
+                onSelectReminder={(id) => {
+                  handleSelectReminder(id);
+                  closeFlyout();
+                }}
+                onOpenCalendar={() => {
+                  handleOpenCalendar();
+                  closeFlyout();
+                }}
+                isCalendarOpen={isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+                onOpenDashboard={() => {
+                  handleOpenDashboard();
+                  closeFlyout();
+                }}
+                isDashboardActive={!isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+                sidebarSection="notes"
+                onSectionChange={handleSectionChange}
+                onCreateNote={() => {
+                  closeFlyout();
+                  handleCreateNoteInFolder();
+                }}
+                onCreateFolder={createFolder}
+                onUpdateFolder={updateFolder}
+                onDeleteFolder={deleteFolder}
+                onCreateNoteForEvent={(eventId, folderId) => {
+                  closeFlyout();
+                  handleCreateNoteForEvent(eventId, folderId);
+                }}
+                onMoveNote={moveNote}
+                onMoveFolder={moveFolder}
+                onMoveNoteToEvent={moveNoteToEvent}
+                onDuplicateNote={duplicateNote}
+                onDeleteNote={handleDeleteNote}
+                onRestoreNote={restoreNote}
+                onDeleteForever={deleteNoteForever}
+                onEmptyTrash={emptyTrash}
+                onTogglePinNote={togglePinNote}
+                remindersHook={remindersHook}
+                eventsHook={eventsHook}
+                userId={userId}
+                userEmail={userEmail}
+                userName={userName}
+                userAvatarUrl={userAvatarUrl}
+              />
+            )}
+            renderAgendaFlyout={(closeFlyout) => (
+              <NotesSidebar
+                flyoutMode
+                folders={folders}
+                notes={notes}
+                allNotes={allNotes}
+                deletedNotes={deletedNotes}
+                selectedFolderId={selectedFolderId}
+                onSelectFolder={setSelectedFolderId}
+                selectedNoteId={selectedNoteId}
+                onSelectNote={(id) => {
+                  handleSelectNote(id);
+                  closeFlyout();
+                }}
+                selectedEventId={selectedEventId}
+                onSelectEvent={(id) => {
+                  handleSelectEvent(id);
+                  closeFlyout();
+                }}
+                selectedReminderId={selectedReminderId}
+                onSelectReminder={(id) => {
+                  handleSelectReminder(id);
+                  closeFlyout();
+                }}
+                onOpenCalendar={() => {
+                  handleOpenCalendar();
+                  closeFlyout();
+                }}
+                isCalendarOpen={isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+                onOpenDashboard={() => {
+                  handleOpenDashboard();
+                  closeFlyout();
+                }}
+                isDashboardActive={!isCalendarActive && !selectedNote && !selectedEvent && !selectedReminder}
+                sidebarSection="agenda"
+                onSectionChange={handleSectionChange}
+                onCreateNote={() => {
+                  closeFlyout();
+                  handleCreateNoteInFolder();
+                }}
+                onCreateFolder={createFolder}
+                onUpdateFolder={updateFolder}
+                onDeleteFolder={deleteFolder}
+                onCreateNoteForEvent={(eventId, folderId) => {
+                  closeFlyout();
+                  handleCreateNoteForEvent(eventId, folderId);
+                }}
+                onMoveNote={moveNote}
+                onMoveFolder={moveFolder}
+                onMoveNoteToEvent={moveNoteToEvent}
+                onDuplicateNote={duplicateNote}
+                onDeleteNote={handleDeleteNote}
+                onRestoreNote={restoreNote}
+                onDeleteForever={deleteNoteForever}
+                onEmptyTrash={emptyTrash}
+                onTogglePinNote={togglePinNote}
+                remindersHook={remindersHook}
+                eventsHook={eventsHook}
+                userId={userId}
+                userEmail={userEmail}
+                userName={userName}
+                userAvatarUrl={userAvatarUrl}
+              />
             )}
           />
-        </div>
+        )}
       </div>
 
       {/* Main Center Stage with Permanent Clean Top Header (hidden when NoteEditor renders its unified contextual header) */}
@@ -574,7 +739,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
           <header className="h-12 border-b border-veyra-border px-4 md:px-6 flex items-center justify-between gap-3 shrink-0 bg-veyra-canvas/90 backdrop-blur-md z-20">
           <div className="flex items-center gap-2.5 min-w-0">
             {!isSidebarOpen && (
-              <>
+              <div className="flex items-center gap-2 min-w-0 md:hidden">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center font-bold text-white text-xs shadow-sm shrink-0">
                     K
@@ -593,7 +758,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                     <PanelLeft className="w-4 h-4 text-accent" />
                   </button>
                 )}
-              </>
+              </div>
             )}
 
             <button

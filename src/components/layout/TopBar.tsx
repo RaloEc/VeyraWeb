@@ -11,6 +11,7 @@ import { Sun, Moon } from 'lucide';
 import { useRealtimeConnection } from '../../hooks/useRealtimeConnection';
 import { useSyncStatus } from '../../hooks/useSyncStatus';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useUserSettings } from '../../context/UserSettingsContext';
 import { ACCENT_PALETTES, type AccentTheme } from '../../theme/accentColors';
 import type { User } from '@supabase/supabase-js';
 import type { Database } from '../../types/database';
@@ -46,10 +47,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { isConnected, latency } = useRealtimeConnection();
   const { status: syncStatus, pendingCount, isSyncing } = useSyncStatus();
   const { setMode, accentTheme, setAccentTheme, isDark } = useTheme();
+  const { settings } = useUserSettings();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const userInitial = (user?.email?.[0] || 'K').toUpperCase();
+  const avatarEmoji = settings.userAvatar || (user?.user_metadata as any)?.avatar_emoji;
   const displayName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || 'Usuario';
 
   useEffect(() => {
@@ -160,7 +163,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={displayName}
             className="w-7 h-7 rounded-full bg-veyra-elevated border border-veyra-border text-veyra-text font-semibold text-xs flex items-center justify-center hover:border-veyra-muted/40 transition-colors cursor-pointer"
           >
-            {userInitial}
+            {avatarEmoji ? <span className="text-sm">{avatarEmoji}</span> : userInitial}
           </button>
 
           {isMenuOpen && (

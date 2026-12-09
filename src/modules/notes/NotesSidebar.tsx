@@ -100,6 +100,7 @@ export interface NotesSidebarProps {
   onOpenSettings?: () => void;
   isSettingsActive?: boolean;
   onSignOut?: () => void;
+  flyoutMode?: boolean;
 }
 
 type ViewType = 'all' | 'favorites' | 'recent' | 'tags' | 'trash';
@@ -198,6 +199,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   onOpenSettings,
   isSettingsActive,
   onSignOut,
+  flyoutMode = false,
 }) => {
   const { settings } = useUserSettings();
   const [avatarError, setAvatarError] = useState(false);
@@ -1982,69 +1984,78 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   return (
     <aside
       onContextMenu={(e) => e.preventDefault()}
-      className="w-full bg-veyra-card/90 [.amoled_&]:bg-black border-r border-veyra-border flex flex-col h-full shrink-0 select-none overflow-hidden text-xs relative"
+      className={cn(
+        'w-full flex flex-col h-full shrink-0 select-none overflow-hidden text-xs relative',
+        flyoutMode
+          ? 'bg-transparent'
+          : 'bg-veyra-card/90 [.amoled_&]:bg-black border-r border-veyra-border'
+      )}
     >
       {/* 1. Header: Branding + Compact Nav + Settings + Collapse Toggle */}
-      <div className="h-12 px-3 flex items-center justify-between gap-2 border-b border-veyra-border shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <KuralyLogo className="w-6 h-6 shrink-0" />
-          <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text truncate">
-            Kuraly
-          </span>
-        </div>
+      {!flyoutMode && (
+        <div className="h-12 px-3 flex items-center justify-between gap-2 border-b border-veyra-border shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <KuralyLogo className="w-6 h-6 shrink-0" />
+            <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text truncate">
+              Kuraly
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {onToggleSidebar && (
-            <button
-              onClick={onToggleSidebar}
-              title="Ocultar barra lateral"
-              className="p-1 rounded text-veyra-subtle hover:text-veyra-text hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center"
-            >
-              <MorphIcon
-                icon={PanelLeftClose}
-                size={16}
-                color="var(--accent-primary)"
-              />
-            </button>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {onToggleSidebar && (
+              <button
+                onClick={onToggleSidebar}
+                title="Ocultar barra lateral"
+                className="p-1 rounded text-veyra-subtle hover:text-veyra-text hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center"
+              >
+                <MorphIcon
+                  icon={PanelLeftClose}
+                  size={16}
+                  color="var(--accent-primary)"
+                />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Selector de pestañas compacto para Notas y Agenda */}
-      <div className="px-2.5 py-2 border-b border-veyra-border shrink-0 bg-veyra-canvas/40 [.amoled_&]:bg-black">
-        <div className="grid grid-cols-2 p-0.5 rounded-lg bg-veyra-elevated/70 [.amoled_&]:bg-black border border-veyra-border text-xs">
-          <button
-            type="button"
-            onClick={() => handleSelectSection('notes')}
-            className={cn(
-              'flex items-center justify-center gap-1.5 py-1 px-2 rounded-md font-medium transition-all duration-150 cursor-pointer',
-              sidebarSection === 'notes'
-                ? 'bg-accent/15 text-accent shadow-xs font-semibold'
-                : 'text-veyra-muted hover:text-veyra-text'
-            )}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Notas</span>
-            <span className="text-[10px] opacity-75 font-mono">({allNotes.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectSection('agenda')}
-            className={cn(
-              'flex items-center justify-center gap-1.5 py-1 px-2 rounded-md font-medium transition-all duration-150 cursor-pointer',
-              sidebarSection === 'agenda'
-                ? 'bg-accent/15 text-accent shadow-xs font-semibold'
-                : 'text-veyra-muted hover:text-veyra-text'
-            )}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Agenda</span>
-            <span className="text-[10px] opacity-75 font-mono">
-              ({(remindersHook?.todayReminders?.length || 0) + (eventsHook?.todayEvents?.length || 0)})
-            </span>
-          </button>
+      {!flyoutMode && (
+        <div className="px-2.5 py-2 border-b border-veyra-border shrink-0 bg-veyra-canvas/40 [.amoled_&]:bg-black">
+          <div className="grid grid-cols-2 p-0.5 rounded-lg bg-veyra-elevated/70 [.amoled_&]:bg-black border border-veyra-border text-xs">
+            <button
+              type="button"
+              onClick={() => handleSelectSection('notes')}
+              className={cn(
+                'flex items-center justify-center gap-1.5 py-1 px-2 rounded-md font-medium transition-all duration-150 cursor-pointer',
+                sidebarSection === 'notes'
+                  ? 'bg-accent/15 text-accent shadow-xs font-semibold'
+                  : 'text-veyra-muted hover:text-veyra-text'
+              )}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Notas</span>
+              <span className="text-[10px] opacity-75 font-mono">({allNotes.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectSection('agenda')}
+              className={cn(
+                'flex items-center justify-center gap-1.5 py-1 px-2 rounded-md font-medium transition-all duration-150 cursor-pointer',
+                sidebarSection === 'agenda'
+                  ? 'bg-accent/15 text-accent shadow-xs font-semibold'
+                  : 'text-veyra-muted hover:text-veyra-text'
+              )}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Agenda</span>
+              <span className="text-[10px] opacity-75 font-mono">
+                ({(remindersHook?.todayReminders?.length || 0) + (eventsHook?.todayEvents?.length || 0)})
+              </span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {sidebarSection === 'agenda' ? (
         <AgendaSidebarView
@@ -2794,9 +2805,14 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
       )}
 
       {/* 5. Persistent User Profile Card + Settings Button (Visible in both Agenda & Notas) */}
+      {!flyoutMode && (
       <div className="border-t border-veyra-border bg-veyra-card/70 [.amoled_&]:bg-black p-2 shrink-0">
         <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-veyra-elevated/60 [.amoled_&]:bg-black border border-veyra-border hover:border-veyra-muted/30 transition-colors">
-          {userAvatarUrl && !avatarError ? (
+          {settings.userAvatar ? (
+            <div className="w-8 h-8 rounded-full bg-veyra-elevated border border-veyra-border flex items-center justify-center text-base shrink-0">
+              {settings.userAvatar}
+            </div>
+          ) : userAvatarUrl && !avatarError ? (
             <img
               src={userAvatarUrl}
               alt={displayName}
@@ -2836,6 +2852,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
           </button>
         </div>
       </div>
+      )}
 
       {/* Página de Ajustes: Preferencias y Cuenta (fallback si no se maneja desde el lienzo principal) */}
       {!onOpenSettings && (
