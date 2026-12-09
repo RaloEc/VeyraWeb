@@ -37,7 +37,6 @@ export interface CollapsedSidebarRailProps {
   onCreateNote: () => void;
   onOpenSearch: () => void;
   onOpenDashboard: () => void;
-  onOpenCalendar: () => void;
   onOpenQuickAI?: () => void;
   onOpenSettings: () => void;
   onSelectNote: (noteId: string) => void;
@@ -76,7 +75,6 @@ export const CollapsedSidebarRail: React.FC<CollapsedSidebarRailProps> = ({
   onCreateNote,
   onOpenSearch,
   onOpenDashboard,
-  onOpenCalendar,
   onOpenQuickAI,
   onOpenSettings,
   onSelectNote,
@@ -194,7 +192,7 @@ export const CollapsedSidebarRail: React.FC<CollapsedSidebarRailProps> = ({
   );
   const todayAgendaCount = todayEvents.length + todayReminders.length;
 
-  const displayName = settings.displayName?.trim() || userName?.trim() || userEmail?.split('@')[0] || 'Usuario';
+  const displayName = settings.userName?.trim() || userName?.trim() || userEmail?.split('@')[0] || 'Usuario';
   const userInitials = useMemo(() => {
     const parts = displayName.trim().split(/\s+/);
     if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();

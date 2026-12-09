@@ -594,7 +594,6 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
             onCreateNote={handleCreateNoteInFolder}
             onOpenSearch={() => setIsGlobalSearchOpen(true)}
             onOpenDashboard={handleOpenDashboard}
-            onOpenCalendar={handleOpenCalendar}
             onOpenQuickAI={() => {
               setIsQuickAIMinimized(false);
               setIsQuickAIModalOpen(true);
