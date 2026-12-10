@@ -326,7 +326,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           usageLabel,
         });
       }
-      setErrorMsg(err?.message || 'Error al procesar con Kuraly IA.');
+      setErrorMsg(err?.message || 'Error al procesar con Index IA.');
     } finally {
       setIsLoading(false);
     }
@@ -801,7 +801,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       }
 
       if (savedCount > 1) {
-        toast.success(`${savedCount} elementos creados con Kuraly`);
+        toast.success(`${savedCount} elementos creados con Index`);
       } else {
         const only = selectedEntries[0].item;
         const label =
@@ -837,7 +837,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-accent" />
-          <h3 className="font-display text-sm font-bold tracking-[-0.02em]">Crear con Kuraly</h3>
+          <h3 className="font-display text-sm font-bold tracking-[-0.02em]">Crear con Index</h3>
         </div>
         <div className="flex items-center gap-1.5">
           {onMinimize && (
@@ -868,7 +868,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
         </div>
       </div>
 
-      {/* Mini-chat contextual para aclaraciones de Kuraly */}
+      {/* Mini-chat contextual para aclaraciones de Index */}
       {chatMessages.length > 0 && proposalEntries.length === 0 && (
         <div className="space-y-2 animate-veyra-inline-reveal">
           <div className="flex items-center justify-end">
@@ -969,7 +969,7 @@ export const CreateWithVeyraAssistant: React.FC<CreateWithVeyraAssistantProps> =
           <button
             type="submit"
             disabled={isLoading}
-            title="Procesar con Kuraly"
+            title="Procesar con Index"
             className={cn(
               'bg-accent text-white flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0 disabled:opacity-50',
               variant === 'sidebar' ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-full'

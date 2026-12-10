@@ -78,7 +78,7 @@ export const ResetPasswordPage: React.FC = () => {
               Restablecer Contraseña
             </h2>
             <p className="text-xs text-veyra-muted mt-1">
-              Ingresa tu nueva contraseña para acceder a Kuraly
+              Ingresa tu nueva contraseña para acceder a Index
             </p>
           </div>
 

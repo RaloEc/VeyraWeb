@@ -256,7 +256,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
             K
           </div>
           <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text group-hover:text-accent transition-colors">
-            Kuraly <span className="text-[10px] text-veyra-muted font-sans font-normal tracking-normal ml-1">Web</span>
+            Index <span className="text-[10px] text-veyra-muted font-sans font-normal tracking-normal ml-1">Web</span>
           </span>
         </button>
 
@@ -302,7 +302,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
             </div>
             <h3 className="text-base font-semibold text-veyra-text">Verificando invitación...</h3>
             <p className="text-xs text-veyra-muted mt-1.5">
-              Consultando detalles y permisos en Kuraly Cloud
+              Consultando detalles y permisos en Index Cloud
             </p>
           </div>
         ) : errorMsg ? (
@@ -337,7 +337,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
                 onClick={() => navigateTo('/')}
                 className="w-full text-xs"
               >
-                Volver a Kuraly
+                Volver a Index
               </Button>
             </div>
           </div>
@@ -510,7 +510,7 @@ export const JoinPage: React.FC<JoinPageProps> = ({ currentUser: initialUser }) 
 
       {/* Footer */}
       <footer className="relative z-10 text-center text-xs text-veyra-subtle py-2">
-        <p>Kuraly — Colaboración Segura en Tiempo Real</p>
+        <p>Index — Colaboración Segura en Tiempo Real</p>
       </footer>
     </div>
   );

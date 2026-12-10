@@ -56,7 +56,7 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({
             className="inline-flex items-center gap-2 text-sm font-medium text-veyra-muted hover:text-veyra-text transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Volver a Kuraly</span>
+            <span>Volver a Index</span>
           </a>
 
           <nav className="flex items-center gap-1.5 flex-wrap">
@@ -85,7 +85,7 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({
         <div className="bg-veyra-card border border-veyra-border rounded-xl p-5 sm:p-8 shadow-elevated space-y-6">
           <div className="border-b border-veyra-border pb-5 space-y-2">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-veyra-elevated border border-veyra-border text-xs uppercase tracking-wider text-veyra-muted">
-              <span>Kuraly Legal</span>
+              <span>Index Legal</span>
               <span>•</span>
               <span>Solo mayores de 18 años</span>
             </div>
@@ -104,7 +104,7 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({
 
       <footer className="border-t border-veyra-border py-6 text-center text-sm text-veyra-subtle px-4">
         <p>
-          Kuraly — Contacto de privacidad:{' '}
+          Index — Contacto de privacidad:{' '}
           <a href="mailto:soporte@kuraly.app" className="text-accent hover:underline">
             soporte@kuraly.app
           </a>
@@ -119,13 +119,13 @@ export const PrivacyPolicyPage: React.FC = () => {
     <LegalLayout
       active="privacy"
       title="Política de Privacidad"
-      subtitle="Transparencia sobre cómo recopilamos, procesamos, sincronizamos y protegemos tu información en Kuraly Web y Android."
+      subtitle="Transparencia sobre cómo recopilamos, procesamos, sincronizamos y protegemos tu información en Index Web y Android."
       updatedAt="25 de noviembre de 2026"
     >
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-veyra-text leading-snug">1. Alcance y requisito de edad (+18)</h2>
         <p>
-          Kuraly es una plataforma de productividad (notas, recordatorios, agenda y asistente con inteligencia
+          Index es una plataforma de productividad (notas, recordatorios, agenda y asistente con inteligencia
           artificial) destinada exclusivamente a personas mayores de <strong className="text-veyra-text">18 años</strong>.
           Al registrarte confirmas tu mayoría de edad, registrándose la fecha de aceptación y verificación en tu cuenta
           para cumplimiento normativo (LOPDP de Ecuador y RGPD).
@@ -164,7 +164,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             los tokens OAuth de integraciones externas se almacenan cifrados mediante <strong className="text-veyra-text">Supabase Vault</strong>.
           </li>
           <li>
-            <strong className="text-veyra-text">Alcance real del cifrado:</strong> Kuraly <strong className="text-veyra-text">no implementa cifrado de extremo a extremo (E2EE)</strong>{' '}
+            <strong className="text-veyra-text">Alcance real del cifrado:</strong> Index <strong className="text-veyra-text">no implementa cifrado de extremo a extremo (E2EE)</strong>{' '}
             sobre el contenido de las notas ni cifrado a nivel de base de datos local (SQLite en Android / IndexedDB en Web),
             con el fin de permitir sincronización colaborativa, respaldo en la nube y funciones opcionales de IA bajo tu sesión autenticada.
           </li>
@@ -176,13 +176,13 @@ export const PrivacyPolicyPage: React.FC = () => {
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <strong className="text-veyra-text">Inteligencia Artificial (Google Gemini API):</strong> cuando invocas el
-            asistente de IA dentro de Kuraly, el texto o contexto de la nota/consulta que envíes se transmite a la API de
+            asistente de IA dentro de Index, el texto o contexto de la nota/consulta que envíes se transmite a la API de
             Google Gemini a través de nuestras Edge Functions autenticadas para generar resúmenes, borradores o respuestas.
             No se envía contenido a Gemini de forma pasiva si no utilizas las herramientas de IA.
           </li>
           <li>
             <strong className="text-veyra-text">Google Drive (opcional):</strong> si vinculas tu cuenta de Google Drive,
-            Kuraly utiliza permisos limitados para consultar y adjuntar únicamente los archivos que selecciones (modo de lectura
+            Index utiliza permisos limitados para consultar y adjuntar únicamente los archivos que selecciones (modo de lectura
             vía proxy autenticado). Puedes revocar esta integración en cualquier momento desde Ajustes o tu cuenta de Google.
           </li>
           <li>
@@ -222,13 +222,13 @@ export const TermsPage: React.FC = () => {
     <LegalLayout
       active="terms"
       title="Términos de Servicio"
-      subtitle="Condiciones de uso aplicables a la plataforma Kuraly en Web y Android."
+      subtitle="Condiciones de uso aplicables a la plataforma Index en Web y Android."
       updatedAt="25 de noviembre de 2026"
     >
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-veyra-text leading-snug">1. Elegibilidad (+18 años obligatorio)</h2>
         <p>
-          El acceso y creación de cuenta en Kuraly están estrictamente restringidos a personas mayores de{' '}
+          El acceso y creación de cuenta en Index están estrictamente restringidos a personas mayores de{' '}
           <strong className="text-veyra-text">18 años</strong> con capacidad legal para contratar. Este requisito es
           obligatorio tanto por responsabilidad legal como por las condiciones de servicio de las funciones de
           inteligencia artificial integradas mediante Google Gemini API.
@@ -247,7 +247,7 @@ export const TermsPage: React.FC = () => {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-veyra-text leading-snug">3. Propiedad del contenido</h2>
         <p>
-          Conservas todos los derechos sobre las notas, recordatorios, archivos y documentos que creas o subes a Kuraly.
+          Conservas todos los derechos sobre las notas, recordatorios, archivos y documentos que creas o subes a Index.
           Nos concedes únicamente una licencia técnica limitada y revocable para almacenar, sincronizar y procesar dicho
           contenido con el fin exclusivo de prestarte el servicio que solicitas.
         </p>
@@ -265,7 +265,7 @@ export const TermsPage: React.FC = () => {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-veyra-text leading-snug">5. Cancelación y eliminación</h2>
         <p>
-          Puedes dejar de usar Kuraly y eliminar permanentemente tu cuenta en cualquier momento desde la aplicación o
+          Puedes dejar de usar Index y eliminar permanentemente tu cuenta en cualquier momento desde la aplicación o
           visitando{' '}
           <a href="/delete-account" className="text-teal-400 hover:underline font-medium">
             /delete-account
@@ -289,9 +289,9 @@ export const DeleteAccountPage: React.FC = () => {
   const handleManualRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!requestEmail.trim()) return;
-    const subject = encodeURIComponent('Solicitud de eliminación de cuenta Kuraly');
+    const subject = encodeURIComponent('Solicitud de eliminación de cuenta Index');
     const body = encodeURIComponent(
-      `Hola equipo de Kuraly,\n\nSolicito la eliminación permanente de mi cuenta y todos mis datos asociados.\n\nCorreo registrado: ${requestEmail.trim()}\nMotivo (opcional): ${requestReason.trim() || 'No especificado'}\n`
+      `Hola equipo de Index,\n\nSolicito la eliminación permanente de mi cuenta y todos mis datos asociados.\n\nCorreo registrado: ${requestEmail.trim()}\nMotivo (opcional): ${requestReason.trim() || 'No especificado'}\n`
     );
     setSubmitted(true);
     window.location.href = `mailto:soporte@kuraly.app?subject=${subject}&body=${body}`;
@@ -301,7 +301,7 @@ export const DeleteAccountPage: React.FC = () => {
     <LegalLayout
       active="delete"
       title="Eliminación de Cuenta y Datos"
-      subtitle="Instrucciones directas para eliminar tu cuenta de Kuraly Web y Android de forma permanente."
+      subtitle="Instrucciones directas para eliminar tu cuenta de Index Web y Android de forma permanente."
       updatedAt="25 de noviembre de 2026"
     >
       <section className="p-4 rounded-lg bg-red-500/10 border border-red-500/25 flex items-start gap-3">
@@ -318,7 +318,7 @@ export const DeleteAccountPage: React.FC = () => {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-veyra-text leading-snug">1. Cómo eliminar tu cuenta desde la aplicación (Web y Android)</h2>
         <ol className="list-decimal pl-5 space-y-2">
-          <li>Inicia sesión en <strong className="text-veyra-text">Kuraly</strong> (Web o aplicación móvil Android).</li>
+          <li>Inicia sesión en <strong className="text-veyra-text">Index</strong> (Web o aplicación móvil Android).</li>
           <li>Abre el menú de <strong className="text-veyra-text">Ajustes / Configuración</strong> (o <strong className="text-veyra-text">Mi Perfil</strong> en Android).</li>
           <li>Dirígete a la sección de <strong className="text-veyra-text">Cuenta</strong> / <strong className="text-veyra-text">Zona de Riesgo</strong>.</li>
           <li>Selecciona <strong className="text-veyra-text">Eliminar cuenta definitivamente</strong> y sigue la confirmación solicitada.</li>

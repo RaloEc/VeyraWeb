@@ -598,7 +598,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   return (
     <div
       role="region"
-      aria-label="Ajustes de Kuraly"
+      aria-label="Ajustes de Index"
       className="flex-1 min-w-0 w-full h-full bg-veyra-canvas text-veyra-text flex flex-col overflow-hidden"
     >
       {/* Horizontal Minimalist Tab Bar */}
@@ -1991,7 +1991,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
-                    Permiso concedido para mostrar avisos mientras Kuraly está abierta. Este navegador no soporta notificaciones Push en segundo plano.
+                    Permiso concedido para mostrar avisos mientras Index está abierta. Este navegador no soporta notificaciones Push en segundo plano.
                   </div>
                 ))}
 
@@ -2098,7 +2098,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-emerald-300/90 mt-0.5">
-                        Kuraly se está ejecutando como aplicación instalada en este dispositivo.
+                        Index se está ejecutando como aplicación instalada en este dispositivo.
                       </p>
                     </div>
                   </div>
@@ -2112,7 +2112,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className="font-semibold text-xs text-veyra-text">Instalar Kuraly en la web (PWA)</p>
+                          <p className="font-semibold text-xs text-veyra-text">Instalar Index en la web (PWA)</p>
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-accent/20 text-accent">
                             Lista para instalar
                           </span>
@@ -2139,7 +2139,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-semibold text-xs text-veyra-text">Instalar Kuraly en iPhone / iPad</p>
+                      <p className="font-semibold text-xs text-veyra-text">Instalar Index en iPhone / iPad</p>
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-veyra-elevated text-veyra-muted border border-veyra-border">
                         Safari iOS
                       </span>
@@ -2164,7 +2164,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     </div>
                     <p className="text-[11px] text-veyra-muted mt-0.5 leading-relaxed">
                       {isSecureContext
-                        ? 'Puedes instalar Kuraly desde el ícono de instalar en la barra de direcciones o desde el menú del navegador (Instalar Kuraly / Guardar y compartir → Instalar página como aplicación).'
+                        ? 'Puedes instalar Index desde el ícono de instalar en la barra de direcciones o desde el menú del navegador (Instalar Index / Guardar y compartir → Instalar página como aplicación).'
                         : 'La instalación PWA directa requiere abrir la web mediante HTTPS o localhost.'}
                     </p>
                   </div>

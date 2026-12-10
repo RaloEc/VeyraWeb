@@ -239,7 +239,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
         authorName: userName,
         showVeyraBranding: !isPremium,
       });
-      await printHtmlDocument(printHtml);
+      await printHtmlDocument(printHtml, title);
       const toastId = toast.success('Documento preparado en alta definición vectorial', {
         duration: 3500,
       });
@@ -581,7 +581,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
                         <option value="calibri">Calibri (Word / APA - 11 pt)</option>
                         <option value="georgia">Georgia (APA - 11 pt)</option>
                       </optgroup>
-                      <optgroup label="Estilos Kuraly">
+                      <optgroup label="Estilos Index">
                         <option value="sans">Moderna (Plus Jakarta Sans)</option>
                         <option value="fira">Fira Sans</option>
                         <option value="serif">Elegante (Lora Serif)</option>
@@ -805,7 +805,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
 
                 <label className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-[#1B1B1F] border border-slate-200 dark:border-zinc-800 cursor-pointer">
                   <span className="text-[11px] font-medium text-slate-700 dark:text-zinc-200">
-                    Nueva página por hoja de Kuraly
+                    Nueva página por hoja de Index
                   </span>
                   <input
                     type="checkbox"

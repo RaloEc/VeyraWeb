@@ -3160,6 +3160,10 @@ html:not(.dark) .a4-page-mode .ProseMirror,
  * usan rem y, por tanto, cambiarían al modificar "Tamaño de fuente de la interfaz".
  * Valores equivalentes a los previos con raíz de 16px (1rem = 12pt).
  */
+.a4-page-mode .ProseMirror p {
+  line-height: var(--a4-line-height) !important;
+}
+
 .a4-page-mode .ProseMirror > p {
   margin-top: var(--a4-para-before);
   margin-bottom: var(--a4-para-after);

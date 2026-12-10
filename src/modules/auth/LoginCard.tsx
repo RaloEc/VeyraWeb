@@ -176,8 +176,8 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSuccess, embedded = fals
           {isForgotPassword
             ? 'Te enviaremos un enlace de acceso a tu correo'
             : isSignUp
-            ? 'Regístrate para empezar en Kuraly'
-            : 'Inicia sesión para continuar en Kuraly'}
+            ? 'Regístrate para empezar en Index'
+            : 'Inicia sesión para continuar en Index'}
         </p>
       </div>
 

@@ -726,16 +726,16 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
             <div className="p-4 rounded-2xl bg-veyra-card border border-veyra-border space-y-3">
               <div className="flex items-center gap-2.5">
                 <Download className="w-4 h-4 text-accent" />
-                <p className="text-xs font-bold text-veyra-text">Instalar Kuraly como App (PWA)</p>
+                <p className="text-xs font-bold text-veyra-text">Instalar Index como App (PWA)</p>
               </div>
               {isInstalled ? (
                 <p className="text-xs text-emerald-400">
-                  Kuraly ya está instalada en este dispositivo.
+                  Index ya está instalada en este dispositivo.
                 </p>
               ) : isIOS ? (
                 <p className="text-xs text-veyra-muted leading-relaxed">
                   En Safari de iOS, toca el botón <strong>Compartir</strong> y selecciona{' '}
-                  <strong>Añadir a la pantalla de inicio</strong> para usar Kuraly como aplicación
+                  <strong>Añadir a la pantalla de inicio</strong> para usar Index como aplicación
                   independiente y activar notificaciones Push.
                 </p>
               ) : isInstallable ? (

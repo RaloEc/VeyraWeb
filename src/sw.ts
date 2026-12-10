@@ -134,7 +134,7 @@ self.addEventListener('push', (event) => {
       return;
     }
 
-    const title = payload.title || 'Kuraly';
+    const title = payload.title || 'Index';
     const isCritical = payload.level === 'critical';
 
     const options: NotificationOptions & {
@@ -169,7 +169,7 @@ self.addEventListener('push', (event) => {
     console.error('[SW] Error handling push event:', err);
     // Fallback simple notification if JSON parsing fails
     event.waitUntil(
-      self.registration.showNotification('Kuraly', {
+      self.registration.showNotification('Index', {
         body: event.data.text() || 'Tienes una nueva notificación.',
         icon: '/pwa-192x192.png',
         badge: '/pwa-badge-96x96.png',

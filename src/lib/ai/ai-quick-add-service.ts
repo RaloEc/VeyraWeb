@@ -61,7 +61,7 @@ function buildSystemPrompt(): string {
   const weekday = now.toLocaleDateString('es-ES', { weekday: 'long' });
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-  return `Eres el asistente inteligente de creación rápida "Crear con Kuraly" en una app de productividad con Recordatorios, Eventos y Notas.
+  return `Eres el asistente inteligente de creación rápida "Crear con Index" en una app de productividad con Recordatorios, Eventos y Notas.
 Contexto temporal actual del usuario:
 - Fecha hoy: ${y}-${m}-${d} (${weekday})
 - Hora actual: ${hh}:${mm}
@@ -172,7 +172,7 @@ REGLAS DE INTERPRETACIÓN VISUAL Y DE TEXTO:
    - Si pide tomar nota, apuntar, resumir o guardar texto informativo sin fecha de agenda, usa "create_note" con HTML limpio.
 
 6. TONO EN PREGUNTAS ("clarify"):
-   - Nunca llames al usuario "Veyra" ni "Kuraly" (esos son nombres de la app). Haz la pregunta directamente en español natural (ej. "¿Qué deseas agendar o recordar para el 15 de diciembre?").`;
+   - Nunca llames al usuario "Veyra" ni "Index" (esos son nombres de la app). Haz la pregunta directamente en español natural (ej. "¿Qué deseas agendar o recordar para el 15 de diciembre?").`;
 }
 
 function extractJsonFromText(raw: string): any {
@@ -199,7 +199,7 @@ function formatPromptWithHistory(
   }
 
   const lines = history.slice(-6).map((msg) =>
-    `${msg.role === 'user' ? 'Usuario' : 'Kuraly'}: ${msg.text}`
+    `${msg.role === 'user' ? 'Usuario' : 'Index'}: ${msg.text}`
   );
   return [
     'Historial de conversación reciente (úsalos para resolver referencias o respuestas a tu pregunta anterior):',
@@ -349,7 +349,7 @@ export async function parseQuickAddWithAI(params: {
     } catch (err: any) {
       clearTimeout(timeoutId);
       if (err?.name === 'AbortError') {
-        lastError = new Error('Tiempo de espera agotado al conectar con Kuraly IA.');
+        lastError = new Error('Tiempo de espera agotado al conectar con Index IA.');
         if (attempt < maxAttempts) {
           console.warn('[QuickAdd AI] Timeout en intento', attempt, '- reintentando...');
           continue;
@@ -363,7 +363,7 @@ export async function parseQuickAddWithAI(params: {
     }
   }
 
-  throw lastError || new Error('No se pudo procesar con Kuraly IA.');
+  throw lastError || new Error('No se pudo procesar con Index IA.');
 }
 
 export function fileToBase64Attachment(file: Blob): Promise<QuickAddAttachment> {

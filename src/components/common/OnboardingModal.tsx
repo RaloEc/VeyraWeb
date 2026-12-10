@@ -141,7 +141,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 Nivel de control predeterminado
               </h2>
               <p className="text-xs text-veyra-muted mt-1">
-                Define la insistencia con la que Kuraly cuidará tus tareas pendientes.
+                Define la insistencia con la que Index cuidará tus tareas pendientes.
               </p>
             </div>
 
@@ -209,7 +209,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 Permiso de Notificaciones
               </h2>
               <p className="text-xs text-veyra-muted mt-1">
-                Para que Kuraly pueda alertarte cuando tus recordatorios y eventos venzan.
+                Para que Index pueda alertarte cuando tus recordatorios y eventos venzan.
               </p>
             </div>
 
@@ -259,7 +259,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 loading={saving}
                 size="md"
               >
-                <span>Comenzar a usar Kuraly</span>
+                <span>Comenzar a usar Index</span>
                 <Check className="w-4 h-4" />
               </Button>
             </div>

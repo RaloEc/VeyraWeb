@@ -171,9 +171,9 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-[#F4F4F6] dark:bg-veyra-canvas overflow-hidden">
       <main className="flex-1 overflow-y-auto px-4 sm:px-6 xl:px-10 pt-4 xl:pt-5 2xl:pt-6 pb-12 custom-scrollbar">
-        <div className="max-w-4xl xl:max-w-5xl 2xl:max-w-[1160px] mx-auto flex flex-col space-y-8 xl:space-y-10 2xl:space-y-12">
-          {/* Header + Single-line Today Strip + Compact Join with Code (top-right) */}
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+        <div className="max-w-4xl xl:max-w-5xl 2xl:max-w-[1160px] mx-auto flex flex-col space-y-6 lg:space-y-8 xl:space-y-10 2xl:space-y-12">
+          {/* Header + Single-line Today Strip + Compact Join with Code (stacked above scratchpad on <lg, top-right on lg+) */}
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
             <div className="min-w-0 flex-1">
               <GreetingWidget
                 userName={userName}
@@ -186,7 +186,7 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
               />
             </div>
 
-            <div className="shrink-0 w-full md:w-auto md:pt-0.5">
+            <div className="shrink-0 w-full lg:w-auto lg:pt-0.5">
               <JoinWithCodeWidget compact onJoinedResource={handleJoinedResource} />
             </div>
           </div>
@@ -237,7 +237,7 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
             ? 'Nuevo Evento'
             : isReminderModalOpen
               ? 'Nuevo Recordatorio'
-              : 'Crear con Kuraly'
+              : 'Crear con Index'
         }
         hasDraftIndicator={isEventModalOpen || isReminderModalOpen}
         maxWidthClass={

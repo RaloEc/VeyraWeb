@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, CalendarCheck, FileText, WifiOff } from 'lucide-react';
 import { LoginCard } from './LoginCard';
 import { KuralyLogo } from '../../components/common/KuralyLogo';
+import { IndexWordmark } from '../../components/common/IndexWordmark';
 
 const FEATURES = [
   { icon: FileText, label: 'Notas A4' },
@@ -81,9 +82,10 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="font-display text-3xl md:text-[42px] md:leading-[1.08] font-extrabold tracking-tight text-white drop-shadow-sm">
-                  Kuraly
-                </div>
+                <IndexWordmark
+                  className="text-3xl md:text-[42px] md:leading-[1.08] text-white dark:text-white drop-shadow-sm"
+                  dotClassName="bg-[#2DD4BF]"
+                />
                 <p className="text-sm md:text-base text-white/90 mt-2 max-w-[28ch] leading-relaxed">
                   Notas, agenda y recordatorios conectados en un solo lugar.
                 </p>
@@ -111,7 +113,7 @@ export const AuthPage: React.FC = () => {
       </main>
 
       <footer className="relative z-10 mt-6 pt-1 text-center text-xs text-veyra-subtle space-y-1.5">
-        <p>Kuraly — Notas, Recordatorios y Agenda en Tiempo Real</p>
+        <p>Index — Notas, Recordatorios y Agenda en Tiempo Real</p>
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-veyra-muted">
           <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-accent transition-colors">
             Política de Privacidad

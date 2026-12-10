@@ -175,7 +175,7 @@ function AuthenticatedAppContent({
           <KuralyLogo className="w-8 h-8" />
         </div>
         <p className="text-xs font-medium text-veyra-muted tracking-wider uppercase">
-          Iniciando Kuraly...
+          Iniciando Index...
         </p>
       </div>
     );

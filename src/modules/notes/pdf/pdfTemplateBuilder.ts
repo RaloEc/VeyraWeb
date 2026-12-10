@@ -165,7 +165,8 @@ export function buildDynamicPdfCss(
         background: #FFFFFF;
         color: #000000;
         box-shadow: 0 6px 24px rgba(0, 0, 0, ${isDarkCanvas ? '0.65' : '0.14'});
-        border: 1px solid ${isDarkCanvas ? 'rgba(255, 255, 255, 0.08)' : '#CBD5E1'};
+        border: none;
+        outline: 1px solid ${isDarkCanvas ? 'rgba(255, 255, 255, 0.08)' : '#CBD5E1'};
         border-radius: 4px;
         position: relative;
         display: flex;
@@ -290,7 +291,7 @@ export function buildDynamicPdfCss(
       left: 0;
       right: 0;
       width: 100%;
-      height: ${config.margins.top}mm;
+      height: ${effectiveTopMm}mm;
       box-sizing: border-box;
       overflow: visible;
       pointer-events: none;
@@ -304,7 +305,7 @@ export function buildDynamicPdfCss(
       left: 0;
       right: 0;
       width: 100%;
-      height: ${config.margins.bottom}mm;
+      height: ${effectiveBottomMm}mm;
       box-sizing: border-box;
       overflow: visible;
       pointer-events: none;
@@ -317,7 +318,6 @@ export function buildDynamicPdfCss(
       line-height: ${config.lineHeight};
       text-align: ${config.textAlign};
       ${config.firstLineIndentMm > 0 ? `text-indent: ${config.firstLineIndentMm}mm;` : ''}
-      min-height: 1.25em;
     }
 
     p:empty::before,
@@ -466,6 +466,12 @@ export function buildPdfDocumentHtml(
       min-height: 0;
       overflow: hidden;
       box-sizing: border-box;
+    }
+
+    .sheet-body > *:first-child,
+    .sheet-body > img:first-child,
+    .sheet-body > p:first-child > img:first-child {
+      margin-top: 0 !important;
     }
 
     /* Encabezado de página */
@@ -626,12 +632,20 @@ export function buildPdfDocumentHtml(
 
     blockquote {
       border-left: 3px solid #6366F1;
-      margin: 10px 0;
-      padding: 6px 14px;
+      margin: 10.2pt 0;
+      padding: 5.4pt 10.2pt 5.4pt 12pt;
       color: #475569;
       background-color: #F8FAFC;
       border-radius: 0 4px 4px 0;
       font-style: italic;
+    }
+
+    blockquote p {
+      margin: 0;
+    }
+
+    blockquote p:not(:last-child) {
+      margin-bottom: 4.2pt;
     }
 
     /* Custom Counter Styles for Parenthesized Numbering in PDF */
@@ -648,8 +662,13 @@ export function buildPdfDocumentHtml(
     }
 
     ul, ol {
-      margin: 6px 0 10px 0;
-      padding-left: 22px;
+      margin: 6pt 0;
+      padding-left: 19.2pt;
+    }
+
+    ul ul, ol ol:not([data-list-style]) {
+      margin: 3pt 0;
+      padding-left: 16.8pt;
     }
 
     ol:not([data-list-style]),
@@ -700,7 +719,14 @@ export function buildPdfDocumentHtml(
     }
 
     li {
-      margin-bottom: 3px;
+      margin: 2.4pt 0;
+      padding-left: 1.8pt;
+    }
+
+    ul li > p,
+    ol li > p,
+    li[data-type="taskItem"] p {
+      margin: 0 !important;
     }
 
     /* Math Formulas (KaTeX) Layout in PDF */
@@ -768,13 +794,16 @@ export function buildPdfDocumentHtml(
     li[data-type="taskItem"] label {
       margin-right: 5px;
       user-select: none;
+      pointer-events: none;
     }
 
     li[data-type="taskItem"] input[type="checkbox"] {
       width: 13px;
       height: 13px;
       margin-top: 3px;
-      accent-color: #6366F1;
+      accent-color: #0D9488;
+      pointer-events: none;
+      cursor: default;
     }
 
     li[data-type="taskItem"]:not(:has(input))::before {
@@ -785,13 +814,21 @@ export function buildPdfDocumentHtml(
       margin-top: 3px;
       margin-right: 7px;
       border-radius: 3px;
-      border: 1.5px solid #6366F1;
+      border: 1.5px solid #0D9488;
       flex-shrink: 0;
     }
 
     li[data-type="taskItem"][data-checked="true"]:not(:has(input))::before {
-      background-color: #6366F1;
+      background-color: #0D9488;
       box-shadow: inset 0 0 0 2px #FFFFFF;
+    }
+
+    li[data-type="taskItem"][data-checked="true"] > div,
+    li[data-type="taskItem"][data-checked="true"] > div > p,
+    li[data-type="taskItem"][data-checked="true"] > p {
+      text-decoration: line-through;
+      color: #64748b;
+      opacity: 0.75;
     }
 
     .sheet-body img {
@@ -871,11 +908,11 @@ export function buildPdfDocumentHtml(
     pre {
       background-color: #0F172A;
       color: #F8FAFC;
-      padding: 10px 14px;
+      padding: 10.2pt 13.2pt;
       border-radius: 6px;
       font-size: 0.85em;
       line-height: 1.45;
-      margin: 10px 0;
+      margin: 10.2pt 0;
       overflow: hidden;
     }
 
@@ -894,9 +931,14 @@ export function buildPdfDocumentHtml(
     table {
       width: 100%;
       border-collapse: collapse;
+      table-layout: fixed;
       margin: 10px 0 0 0;
-      font-size: 0.9em;
+      font-size: 1em;
       page-break-inside: auto;
+    }
+
+    table:not(:has(col[style*="width"])) {
+      table-layout: auto;
     }
 
     .tableWrapper {
@@ -965,17 +1007,19 @@ export function buildPdfDocumentHtml(
     }
 
     th, td {
+      min-width: 72px;
       border: 1px solid #94A3B8;
       padding: 5px 9px;
       vertical-align: middle;
+      box-sizing: border-box;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
-      line-height: 1.35;
+      line-height: ${config.lineHeight};
     }
 
     table p {
       margin: 0 !important;
-      line-height: 1.35 !important;
+      line-height: ${config.lineHeight} !important;
     }
 
     th {
@@ -1199,12 +1243,11 @@ export function buildPdfDocumentHtml(
         }
 
         function checkOverflow(container) {
-          if (container.scrollHeight > container.clientHeight) return true;
           var last = container.lastElementChild;
           if (!last) return false;
           var cRect = container.getBoundingClientRect();
           var lRect = last.getBoundingClientRect();
-          if (cRect.height > 0 && lRect.bottom > (cRect.bottom - 4)) return true;
+          if (cRect.height > 0 && lRect.bottom > (cRect.bottom + 0.5)) return true;
           return false;
         }
 
@@ -1245,7 +1288,7 @@ export function buildPdfDocumentHtml(
           }
           var cRect = container.getBoundingClientRect();
           if (!cRect || cRect.height <= 0) return null;
-          var maxBottom = cRect.bottom - 4;
+          var maxBottom = cRect.bottom + 0.5;
 
           var textNodes = [];
           var walker = document.createTreeWalker(pEl, NodeFilter.SHOW_TEXT, null);
@@ -1276,7 +1319,10 @@ export function buildPdfDocumentHtml(
                     top: r.top,
                     bottom: r.bottom,
                     node: tn,
+                    startOffset: m.index,
                     endOffset: m.index + m[0].length,
+                    endsAtNodeEnd: (m.index + m[0].length) === txt.length,
+                    startsAtNodeStart: m.index === 0,
                   });
                 }
               } catch (e) {}
@@ -1330,6 +1376,24 @@ export function buildPdfDocumentHtml(
 
           var splitLineWords = lines[lastFittingIdx];
           var lastWord = splitLineWords[splitLineWords.length - 1];
+          // Nunca partir en medio de una palabra dividida en múltiples nodos de texto contiguos
+          var globalLastIdx = words.indexOf(lastWord);
+          if (
+            globalLastIdx >= 0 &&
+            globalLastIdx + 1 < words.length &&
+            lastWord.endsAtNodeEnd &&
+            words[globalLastIdx + 1].startsAtNodeStart &&
+            lastWord.node !== words[globalLastIdx + 1].node
+          ) {
+            if (splitLineWords.length > 1) {
+              lastWord = splitLineWords[splitLineWords.length - 2];
+            } else if (lastFittingIdx > 0) {
+              var prevLine = lines[lastFittingIdx - 1];
+              lastWord = prevLine[prevLine.length - 1];
+            } else {
+              return null;
+            }
+          }
           try {
             var extractRange = document.createRange();
             extractRange.setStart(pEl, 0);
@@ -1456,6 +1520,9 @@ export function buildPdfDocumentHtml(
 
         var rawHojas = Array.from(rawDoc.querySelectorAll('.raw-hoja'));
         output.classList.add('is-paginating');
+        // Medir y paginar siempre a escala 1:1 para que la previsualización con zoom coincida exactamente con el PDF exportado
+        var prevInlineZoom = output.style.zoom;
+        output.style.zoom = '1';
 
         try {
         rawHojas.forEach(function(hoja, hojaIdx) {
@@ -1599,6 +1666,7 @@ export function buildPdfDocumentHtml(
           });
         });
         } finally {
+          output.style.zoom = prevInlineZoom;
           output.classList.remove('is-paginating');
         }
 

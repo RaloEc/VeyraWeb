@@ -32,9 +32,9 @@ export default defineConfig({
       },
       manifest: {
         id: '/',
-        name: 'Kuraly',
-        short_name: 'Kuraly',
-        description: 'Kuraly — Asistente de Productividad y Notas',
+        name: 'Index',
+        short_name: 'Index',
+        description: 'Index — Asistente de Productividad y Notas',
         lang: 'es',
         theme_color: '#0E0F11',
         background_color: '#0E0F11',

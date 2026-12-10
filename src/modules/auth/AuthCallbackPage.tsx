@@ -151,7 +151,7 @@ export const AuthCallbackPage: React.FC<AuthCallbackPageProps> = ({ onComplete }
           <Loader2 className="w-5 h-5 text-accent animate-spin" />
         </div>
         <div className="space-y-1">
-          <h2 className="font-display text-base font-bold tracking-[-0.02em] text-veyra-text">Conectando con Kuraly</h2>
+          <h2 className="font-display text-base font-bold tracking-[-0.02em] text-veyra-text">Conectando con Index</h2>
           <p className="text-xs text-veyra-muted">{statusText}</p>
         </div>
         <Button onClick={handleManualReturn} variant="ghost" size="sm" className="w-full">

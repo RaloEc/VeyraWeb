@@ -446,7 +446,7 @@ export function getEffectiveZoneHeightPx(
   config: A4HeaderFooterConfig,
   zone: 'header' | 'footer'
 ): number {
-  const defaultMarginPx = 95; // 2,5 cm
+  const defaultMarginPx = 96; // 25,4 mm (2,54 cm = 96 px a 96 CSS DPI)
   const manualHeight =
     zone === 'header' ? config.customHeaderHeightPx : config.customFooterHeightPx;
   const baseMarginPx = manualHeight ? Math.max(48, Math.min(260, manualHeight)) : defaultMarginPx;

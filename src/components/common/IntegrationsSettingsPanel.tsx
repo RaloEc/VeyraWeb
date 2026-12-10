@@ -105,7 +105,7 @@ export const IntegrationsSettingsPanel: React.FC = () => {
         <div>
           <h4 className="text-sm font-semibold text-veyra-text">Integraciones Externas</h4>
           <p className="text-[11px] text-veyra-muted mt-0.5">
-            Conecta tu almacenamiento externo sin gastar tu cuota de Kuraly Cloud. Este flujo es
+            Conecta tu almacenamiento externo sin gastar tu cuota de Index Cloud. Este flujo es
             independiente del inicio de sesión.
           </p>
         </div>
@@ -204,10 +204,10 @@ export const IntegrationsSettingsPanel: React.FC = () => {
               <ul className="list-disc list-inside space-y-1">
                 <li>
                   Adjuntar archivos e imágenes desde tu Google Drive directamente en tus notas sin
-                  consumir tu cuota de Kuraly Cloud.
+                  consumir tu cuota de Index Cloud.
                 </li>
                 <li>
-                  Kuraly solo accede a los archivos que selecciones manualmente desde el selector de
+                  Index solo accede a los archivos que selecciones manualmente desde el selector de
                   Drive, nunca al resto de tu almacenamiento.
                 </li>
               </ul>

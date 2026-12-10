@@ -4,10 +4,27 @@
  */
 import { resolveAttachmentUrisInHtml } from '../../../lib/storage/attachmentUriResolver';
 
-export async function printHtmlDocument(html: string): Promise<void> {
+function sanitizePdfFilename(rawTitle?: string): string {
+  const cleaned = (rawTitle || '')
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || 'Nota sin título';
+}
+
+export async function printHtmlDocument(html: string, documentTitle?: string): Promise<void> {
   const resolvedHtml = await resolveAttachmentUrisInHtml(html).catch(() => html);
 
   return new Promise<void>((resolve, reject) => {
+    const previousDocumentTitle = document.title;
+    let titleRestored = false;
+    const restoreDocumentTitle = () => {
+      if (!titleRestored) {
+        titleRestored = true;
+        document.title = previousDocumentTitle;
+      }
+    };
+
     try {
       // 1. Crear iframe invisible
       const iframe = document.createElement('iframe');
@@ -78,12 +95,24 @@ export async function printHtmlDocument(html: string): Promise<void> {
           // Pausa breve para estabilizar el layout
           await new Promise((r) => setTimeout(r, 200));
 
+          // Los navegadores usan document.title de la ventana principal como nombre sugerido al "Guardar como PDF"
+          const targetTitle = sanitizePdfFilename(documentTitle || iframeDoc.title);
+          document.title = targetTitle;
+          const handleAfterPrint = () => {
+            window.removeEventListener('afterprint', handleAfterPrint);
+            restoreDocumentTitle();
+          };
+          window.addEventListener('afterprint', handleAfterPrint);
+
           iframe.contentWindow?.focus();
           iframe.contentWindow?.print();
 
+          // Fallback por si el navegador no dispara afterprint en la ventana padre al imprimir un iframe
+          setTimeout(restoreDocumentTitle, 1000);
           cleanup();
           resolve();
         } catch (err) {
+          restoreDocumentTitle();
           cleanup();
           reject(err);
         }
@@ -98,6 +127,7 @@ export async function printHtmlDocument(html: string): Promise<void> {
         };
       }
     } catch (error) {
+      restoreDocumentTitle();
       reject(error);
     }
   });

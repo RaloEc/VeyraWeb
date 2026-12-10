@@ -145,7 +145,7 @@ export function formatPushSubscribeError(
   options?: { isBrave?: boolean; isSecureContext?: boolean }
 ): string {
   if (options?.isSecureContext === false) {
-    return 'Las notificaciones Push requieren abrir Kuraly mediante HTTPS o localhost.';
+    return 'Las notificaciones Push requieren abrir Index mediante HTTPS o localhost.';
   }
 
   const name = err instanceof Error ? err.name : typeof (err as { name?: unknown })?.name === 'string' ? (err as { name: string }).name : '';
@@ -160,7 +160,7 @@ export function formatPushSubscribeError(
     if (options?.isBrave) {
       return 'Brave desactiva el servicio Push por defecto. Ve a brave://settings/privacy, activa "Usar los servicios de Google para mensajería push", recarga la página e inténtalo de nuevo.';
     }
-    return 'El navegador no pudo conectarse al servicio Push (suele ocurrir en modo incógnito, en Brave sin Google Push habilitado, o si una VPN/bloqueador impide conectar con FCM). Las notificaciones mientras Kuraly está abierta siguen funcionando.';
+    return 'El navegador no pudo conectarse al servicio Push (suele ocurrir en modo incógnito, en Brave sin Google Push habilitado, o si una VPN/bloqueador impide conectar con FCM). Las notificaciones mientras Index está abierta siguen funcionando.';
   }
 
   if (name === 'NotAllowedError') {

@@ -138,7 +138,7 @@ export const JoinWithCodeWidget: React.FC<JoinWithCodeWidgetProps> = ({
 
   if (compact) {
     return (
-      <form onSubmit={handleSubmit} className="w-full md:w-[310px] lg:w-[330px]">
+      <form onSubmit={handleSubmit} className="w-full lg:w-[310px] xl:w-[330px]">
         <div
           className={cn(
             'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-colors',

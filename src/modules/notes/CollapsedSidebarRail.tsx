@@ -2,11 +2,9 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import {
   Plus,
-  Search,
   FileText,
   Calendar,
   Star,
-  Sparkles,
   PanelLeft,
   Home,
 } from 'lucide-react';
@@ -35,9 +33,7 @@ export interface CollapsedSidebarRailProps {
   userAvatarUrl?: string;
   onExpandSidebar: (targetSection?: 'notes' | 'agenda') => void;
   onCreateNote: () => void;
-  onOpenSearch: () => void;
   onOpenDashboard: () => void;
-  onOpenQuickAI?: () => void;
   onOpenSettings: () => void;
   onSelectNote: (noteId: string) => void;
   renderNotesFlyout?: (closeFlyout: () => void) => React.ReactNode;
@@ -73,9 +69,7 @@ export const CollapsedSidebarRail: React.FC<CollapsedSidebarRailProps> = ({
   userAvatarUrl,
   onExpandSidebar,
   onCreateNote,
-  onOpenSearch,
   onOpenDashboard,
-  onOpenQuickAI,
   onOpenSettings,
   onSelectNote,
   renderNotesFlyout,
@@ -240,7 +234,7 @@ export const CollapsedSidebarRail: React.FC<CollapsedSidebarRailProps> = ({
           aria-label="Expandir barra lateral (Ctrl+\)"
           className="group relative w-9 h-9 rounded-xl flex items-center justify-center hover:bg-veyra-elevated/80 [.amoled_&]:hover:bg-white/[0.06] transition-all duration-200 cursor-pointer active:scale-95"
         >
-          <KuralyLogo className="w-6 h-6 transition-all duration-200 group-hover:opacity-0 group-hover:scale-75" />
+          <KuralyLogo className="w-7 h-7 transition-all duration-200 group-hover:opacity-0 group-hover:scale-75" />
           <PanelLeft className="w-[18px] h-[18px] text-accent absolute transition-all duration-200 opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100" />
           {renderTooltip('Expandir barra', 'Ctrl \\')}
         </button>
@@ -256,24 +250,10 @@ export const CollapsedSidebarRail: React.FC<CollapsedSidebarRailProps> = ({
             onCreateNote();
           }}
           aria-label="Crear nueva nota"
-          className="group relative w-9 h-9 rounded-xl bg-accent/15 text-accent border border-accent/25 hover:bg-accent/25 hover:border-accent/40 flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 mb-1"
+          className="group relative w-9 h-9 rounded-xl bg-accent/15 text-accent border border-accent/25 hover:bg-accent/25 hover:border-accent/40 flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95"
         >
           <Plus className="w-[18px] h-[18px] stroke-[2.2]" />
           {renderTooltip('Nueva nota')}
-        </button>
-
-        {/* Global Search */}
-        <button
-          type="button"
-          onClick={() => {
-            closeFlyout();
-            onOpenSearch();
-          }}
-          aria-label="Buscar en Kuraly (Ctrl+K)"
-          className="group relative w-9 h-9 rounded-xl text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated/70 [.amoled_&]:hover:bg-white/[0.06] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95"
-        >
-          <Search className="w-[18px] h-[18px]" />
-          {renderTooltip('Buscar', 'Ctrl K')}
         </button>
 
         <div className="w-5 h-px bg-veyra-border/80 my-1" />
@@ -365,22 +345,6 @@ export const CollapsedSidebarRail: React.FC<CollapsedSidebarRailProps> = ({
           <Star className={cn('w-[18px] h-[18px]', activeFlyout === 'favorites' && 'fill-amber-400')} />
           {activeFlyout !== 'favorites' && renderTooltip('Favoritas')}
         </button>
-
-        {/* Quick AI Assistant (optional) */}
-        {onOpenQuickAI && (
-          <button
-            type="button"
-            onClick={() => {
-              closeFlyout();
-              onOpenQuickAI();
-            }}
-            aria-label="Asistente Kuraly IA"
-            className="group relative w-9 h-9 rounded-xl text-veyra-muted hover:text-accent hover:bg-veyra-elevated/70 [.amoled_&]:hover:bg-white/[0.06] flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95"
-          >
-            <Sparkles className="w-[18px] h-[18px]" />
-            {renderTooltip('Kuraly IA')}
-          </button>
-        )}
       </div>
 
       {/* Bottom: User Avatar -> Settings */}

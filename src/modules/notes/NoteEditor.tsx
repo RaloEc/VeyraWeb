@@ -3208,8 +3208,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             <button
               type="button"
               onClick={onOpenGlobalSearch}
-              title="Buscar en Kuraly (Ctrl+K)"
-              aria-label="Buscar en Kuraly (Ctrl+K)"
+              title="Buscar en Index (Ctrl+K)"
+              aria-label="Buscar en Index (Ctrl+K)"
               className="h-7 px-2 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
             >
               <Search className="w-3.5 h-3.5 text-accent shrink-0" />
@@ -3919,10 +3919,10 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                           'a4-page-mode min-h-[297mm] rounded-sm mb-4',
                           isA4Scaled ? '!w-[210mm] max-w-none' : isMosaicMode ? '!w-[210mm] max-w-none' : 'max-w-[210mm]',
                           isPaperLight
-                            ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
+                            ? 'bg-white ring-1 ring-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
                             : isPaperDark
-                              ? 'bg-[#161619] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
-                              : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
+                              ? 'bg-[#161619] ring-1 ring-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
+                              : 'bg-white dark:bg-[#161619] ring-1 ring-slate-300 dark:ring-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
                         )
                         : cn(
                           'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
@@ -4494,7 +4494,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
               <button
                 type="button"
                 onClick={onOpenGlobalSearch}
-                title="Buscar en Kuraly (Ctrl+K)"
+                title="Buscar en Index (Ctrl+K)"
                 className="h-7 px-2 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Search className="w-3.5 h-3.5 text-accent shrink-0" />

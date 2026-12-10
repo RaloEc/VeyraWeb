@@ -19,7 +19,7 @@ export interface FloatingKuralyPanelProps {
 
 /**
  * Botón flotante en la esquina inferior derecha que hace morph fluido
- * hacia el panel "Crear con Kuraly" (y viceversa al cerrar o minimizar).
+ * hacia el panel "Crear con Index" (y viceversa al cerrar o minimizar).
  */
 export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
   isOpen,
@@ -182,12 +182,12 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
       <button
         type="button"
         onClick={onOpen}
-        title="Crear con Kuraly IA (Texto, Voz o Imagen)"
-        aria-label="Crear con Kuraly"
+        title="Crear con Index IA (Texto, Voz o Imagen)"
+        aria-label="Crear con Index"
         className="fixed bottom-4 right-4 z-50 origin-bottom-right flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-accent text-white dark:text-black shadow-[0_10px_28px_rgba(0,0,0,0.24)] hover:brightness-110 active:scale-[0.97] text-xs font-semibold transition-[filter,transform] duration-150 cursor-pointer animate-kuraly-fab-in select-none"
       >
         <Sparkles className="w-4 h-4 shrink-0" />
-        <span>Crear con Kuraly</span>
+        <span>Crear con Index</span>
       </button>
     );
   }
@@ -199,7 +199,7 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
     <>
       <aside
         ref={asideRef}
-        aria-label="Crear con Kuraly"
+        aria-label="Crear con Index"
         onAnimationEnd={(e) => {
           if (e.target !== e.currentTarget) return;
 
@@ -249,11 +249,11 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
           <button
             type="button"
             onClick={onRestore}
-            title={`Restaurar ${minimizedTitle || 'Crear con Kuraly'}`}
+            title={`Restaurar ${minimizedTitle || 'Crear con Index'}`}
             className="flex items-center gap-2 text-xs font-semibold text-veyra-text hover:text-accent transition-colors cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span>{minimizedTitle || 'Crear con Kuraly'}</span>
+            <span>{minimizedTitle || 'Crear con Index'}</span>
             {(isExpanded || hasDraftIndicator) && (
               <span
                 className="w-2 h-2 rounded-full bg-accent animate-pulse"
@@ -266,7 +266,7 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
             type="button"
             onClick={onRestore}
             title="Expandir"
-            aria-label="Expandir Crear con Kuraly"
+            aria-label="Expandir Crear con Index"
             className="w-7 h-7 rounded-lg hover:bg-veyra-elevated flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -275,7 +275,7 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
             type="button"
             onClick={onClose}
             title="Cerrar"
-            aria-label="Cerrar Crear con Kuraly"
+            aria-label="Cerrar Crear con Index"
             className="w-7 h-7 rounded-lg hover:bg-veyra-elevated flex items-center justify-center text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />

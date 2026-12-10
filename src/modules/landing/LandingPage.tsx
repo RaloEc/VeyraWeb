@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
 import { KuralyLogo } from '../../components/common/KuralyLogo';
+import { IndexWordmark } from '../../components/common/IndexWordmark';
 import { useUserSettings } from '../../context/UserSettingsContext';
 import './landing.css';
 
@@ -21,11 +22,11 @@ const LEGACY_THEME_KEY = 'veyra_landing_theme';
 export const SIGNUP_URL = '/?auth=1&mode=signup';
 export const LOGIN_URL = '/?auth=1';
 
-function KuralyMark({ size = 34 }: { size?: number }) {
+function IndexMark({ size = 36 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center gap-2.5 font-semibold text-[17px] tracking-tight">
+    <span className="inline-flex items-center gap-1.5 font-semibold tracking-tight">
       <KuralyLogo size={size} className="block shrink-0" />
-      <span className="font-display font-semibold tracking-[-0.02em]">Kuraly</span>
+      <IndexWordmark className="text-[20px]" />
     </span>
   );
 }
@@ -72,7 +73,7 @@ function CollabShowcase() {
       <div className="vl-surface overflow-hidden max-w-[380px]">
         <img
           src="/screenshots/lifestyle-collab.jpg"
-          alt="Personas colaborando en tiempo real con Kuraly"
+          alt="Personas colaborando en tiempo real con Index"
           loading="lazy"
           className="w-full aspect-square object-cover block vl-photo-depth"
         />
@@ -89,7 +90,7 @@ function CollabShowcase() {
             <span>Pág. 1</span>
           </div>
         </div>
-        <div className="font-semibold text-sm">Lanzamiento Kuraly</div>
+        <div className="font-semibold text-sm">Lanzamiento Index</div>
         <p className="pt-2 pb-3 leading-[2.25]" style={{ color: 'var(--vl-muted)' }}>
           Revisar{' '}
           <span
@@ -143,7 +144,7 @@ function FocusOrganizeShowcase() {
       <div className="vl-surface overflow-hidden max-w-[380px] sm:ml-auto">
         <img
           src="/screenshots/lifestyle-organiza.jpg"
-          alt="Estudiante enfocada organizando sus clases con Kuraly"
+          alt="Estudiante enfocada organizando sus clases con Index"
           loading="lazy"
           className="w-full aspect-square object-cover block vl-photo-depth"
         />
@@ -195,7 +196,7 @@ export function LandingPage() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = 'Kuraly — Notas, agenda y recordatorios en un solo lugar';
+    document.title = 'Index — Notas, agenda y recordatorios en un solo lugar';
     return () => { document.title = prev; };
   }, []);
 
@@ -288,20 +289,20 @@ export function LandingPage() {
   };
 
   const faqs = [
-    ['¿Qué es Kuraly?', 'Una plataforma de productividad personal que integra notas avanzadas, agenda, recordatorios, Pomodoro e inteligencia artificial.'],
+    ['¿Qué es Index?', 'Una plataforma de productividad personal que integra notas avanzadas, agenda, recordatorios, Pomodoro e inteligencia artificial.'],
     ['¿En qué dispositivos funciona?', 'En la web (instalable como PWA) y en Android. Tu cuenta y tus datos se sincronizan entre ambos.'],
-    ['¿Puedo usarla sin conexión?', 'Sí. Kuraly guarda tus datos en tu dispositivo (IndexedDB en web y SQLite en Android) y los sincroniza al recuperar internet.'],
+    ['¿Puedo usarla sin conexión?', 'Sí. Index guarda tus datos en tu dispositivo (IndexedDB en web y SQLite en Android) y los sincroniza al recuperar internet.'],
     ['¿Puedo compartir mis notas?', 'Sí. Puedes invitar a otras personas a notas, carpetas, eventos o recordatorios con permiso de edición o lectura, y editar notas en tiempo real.'],
     ['¿Qué puede hacer la IA?', 'Crear y editar notas, eventos y recordatorios a partir de texto, audio o imágenes. Siempre revisas y editas la propuesta antes de guardar.'],
-    ['¿Kuraly es gratuita?', 'Sí, el plan Gratis incluye las funciones principales. El plan Pro amplía los límites de colaboración y archivos adjuntos.'],
+    ['¿Index es gratuita?', 'Sí, el plan Gratis incluye las funciones principales. El plan Pro amplía los límites de colaboración y archivos adjuntos.'],
   ];
 
   return (
     <div className={`vl ${dark ? 'vl-dark' : ''}`}>
-      {/* TopBar estilo Kuraly */}
+      {/* TopBar estilo Index */}
       <header className="vl-nav">
         <div className="vl-container vl-nav-inner">
-          <a href="#top" aria-label="Kuraly, inicio"><KuralyMark size={28} /></a>
+          <a href="#top" aria-label="Index, inicio"><IndexMark size={28} /></a>
           <nav className="vl-nav-links" aria-label="Principal">
             <a href="#funciones">Funciones</a>
             <a href="#notas">Notas</a>
@@ -463,7 +464,7 @@ export function LandingPage() {
                 <div className="relative aspect-video overflow-hidden border-b" style={{ background: 'var(--vl-elevated)' }}>
                   <img
                     src="/screenshots/lifestyle-web.jpg"
-                    alt="Persona trabajando con Kuraly Web en su portátil"
+                    alt="Persona trabajando con Index Web en su portátil"
                     loading="lazy"
                     className="w-full h-full object-cover object-center block"
                   />
@@ -475,7 +476,7 @@ export function LandingPage() {
                 <div className="p-6 flex-1 flex flex-col justify-between gap-5">
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-2">
-                      <h3 className="text-lg">Kuraly Web</h3>
+                      <h3 className="text-lg">Index Web</h3>
                       <span className="vl-pill">PWA instalable</span>
                     </div>
                     <Bullets items={[
@@ -486,7 +487,7 @@ export function LandingPage() {
                   </div>
                   <div>
                     <a href={SIGNUP_URL} onClick={syncThemeBeforeAuth} className="vl-btn vl-btn-ghost vl-btn-sm">
-                      Abrir Kuraly Web
+                      Abrir Index Web
                     </a>
                   </div>
                 </div>
@@ -496,7 +497,7 @@ export function LandingPage() {
                 <div className="relative aspect-video overflow-hidden border-b" style={{ background: 'var(--vl-elevated)' }}>
                   <img
                     src="/screenshots/lifestyle-android.jpg"
-                    alt="Usuario revisando Kuraly en su teléfono Android"
+                    alt="Usuario revisando Index en su teléfono Android"
                     loading="lazy"
                     className="w-full h-full object-cover object-center block"
                   />
@@ -508,7 +509,7 @@ export function LandingPage() {
                 <div className="p-6 flex-1 flex flex-col justify-between gap-5">
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-2">
-                      <h3 className="text-lg">Kuraly Android</h3>
+                      <h3 className="text-lg">Index Android</h3>
                       <span className="vl-pill">App nativa</span>
                     </div>
                     <Bullets items={[
@@ -518,7 +519,7 @@ export function LandingPage() {
                     ]} />
                   </div>
                   <div className="text-xs font-medium" style={{ color: 'var(--vl-muted)' }}>
-                    Sincroniza con tu cuenta de Kuraly Web.
+                    Sincroniza con tu cuenta de Index Web.
                   </div>
                 </div>
               </div>
@@ -648,7 +649,7 @@ export function LandingPage() {
           <div className="vl-container">
             <div className="vl-surface vl-reveal p-8 sm:p-12 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div>
-                <h2 className="text-2xl sm:text-3xl">Organiza tus días y notas en Kuraly.</h2>
+                <h2 className="text-2xl sm:text-3xl">Organiza tus días y notas en Index.</h2>
                 <p className="text-sm mt-2" style={{ color: 'var(--vl-muted)' }}>
                   Disponible en Web y Android, listo para funcionar sin conexión.
                 </p>
@@ -664,7 +665,7 @@ export function LandingPage() {
       <footer className="vl-footer">
         <div className="vl-container flex flex-wrap items-center justify-between gap-6">
           <div className="flex items-center gap-3">
-            <KuralyMark size={28} />
+            <IndexMark size={28} />
             <span>· Notas, agenda y recordatorios.</span>
           </div>
           <div className="vl-footer-links">

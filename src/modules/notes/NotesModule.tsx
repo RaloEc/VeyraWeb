@@ -3,6 +3,8 @@ import { Loader2, PanelLeft, Search } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import { NotesSidebar } from './NotesSidebar';
 import { CollapsedSidebarRail } from './CollapsedSidebarRail';
+import { KuralyLogo } from '../../components/common/KuralyLogo';
+import { IndexWordmark } from '../../components/common/IndexWordmark';
 import { NoteEditor } from './NoteEditor';
 import { EventDetailView } from '../agenda/EventDetailView';
 import { ReminderDetailView } from '../agenda/ReminderDetailView';
@@ -36,9 +38,9 @@ export interface NotesModuleProps {
   onSignOut?: () => void;
 }
 
-const MIN_SIDEBAR_WIDTH = 210;
+const MIN_SIDEBAR_WIDTH = 300;
 const MAX_SIDEBAR_WIDTH = 480;
-const DEFAULT_SIDEBAR_WIDTH = 245;
+const DEFAULT_SIDEBAR_WIDTH = 300;
 
 export const NotesModule: React.FC<NotesModuleProps> = ({
   userId,
@@ -592,12 +594,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
               onToggleSidebar?.();
             }}
             onCreateNote={handleCreateNoteInFolder}
-            onOpenSearch={() => setIsGlobalSearchOpen(true)}
             onOpenDashboard={handleOpenDashboard}
-            onOpenQuickAI={() => {
-              setIsQuickAIMinimized(false);
-              setIsQuickAIModalOpen(true);
-            }}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onSelectNote={handleSelectNote}
             renderNotesFlyout={(closeFlyout) => (
@@ -738,14 +735,10 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
           <header className="h-12 border-b border-veyra-border px-4 md:px-6 flex items-center justify-between gap-3 shrink-0 bg-veyra-canvas/90 backdrop-blur-md z-20">
           <div className="flex items-center gap-2.5 min-w-0">
             {!isSidebarOpen && (
-              <div className="flex items-center gap-2 min-w-0 md:hidden">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center font-bold text-white text-xs shadow-sm shrink-0">
-                    K
-                  </div>
-                  <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text truncate">
-                    Kuraly
-                  </span>
+              <div className="flex items-center gap-1.5 min-w-0 md:hidden">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <KuralyLogo className="w-7 h-7 shrink-0" />
+                  <IndexWordmark className="text-[16px]" />
                 </div>
                 {onToggleSidebar && (
                   <button
@@ -763,12 +756,12 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
             <button
               type="button"
               onClick={() => setIsGlobalSearchOpen(true)}
-              title="Buscar en todo Kuraly (Ctrl+K)"
+              title="Buscar en todo Index (Ctrl+K)"
               className="flex items-center justify-between gap-3 px-3 py-1.5 rounded-lg bg-veyra-elevated/50 border border-veyra-border/80 hover:bg-veyra-elevated hover:border-accent/40 text-xs text-veyra-muted hover:text-veyra-text transition-colors cursor-pointer sm:w-56 md:w-64"
             >
               <span className="flex items-center gap-2 min-w-0 truncate">
                 <Search className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span className="truncate hidden sm:inline">Buscar en Kuraly...</span>
+                <span className="truncate hidden sm:inline">Buscar en Index...</span>
               </span>
               <kbd className="hidden md:inline-flex items-center px-1.5 py-0.2 rounded bg-veyra-canvas border border-veyra-border text-[10px] font-mono text-veyra-subtle shrink-0">
                 Ctrl K
@@ -966,7 +959,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
             ? 'Nuevo Evento'
             : isQuickReminderModalOpen
               ? 'Nuevo Recordatorio'
-              : 'Crear con Kuraly'
+              : 'Crear con Index'
         }
         hasDraftIndicator={isQuickEventModalOpen || isQuickReminderModalOpen}
         maxWidthClass={

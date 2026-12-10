@@ -37,7 +37,7 @@ export interface AINoteContext {
   youtubeVideos?: AIYouTubeVideoContext[];
 }
 
-const SYSTEM_PROMPT = `Eres el asistente de IA integrado en el editor de notas de Kuraly (basado en TipTap / ProseMirror).
+const SYSTEM_PROMPT = `Eres el asistente de IA integrado en el editor de notas de Index (basado en TipTap / ProseMirror).
 El usuario te dará una orden que comienza tras el comando /ia.
 Tu objetivo es analizar la orden (y el HTML actual del documento, texto previo, imágenes o videos de YouTube si existen) y responder SIEMPRE un JSON válido con esta estructura exacta:
 {
@@ -78,16 +78,16 @@ Puedes usar y combinar todas estas etiquetas y atributos cuando la orden lo requ
    - Enlace: <a href="https://...">texto</a>
 3. Color de texto (TextStyle + Color):
    - <span style="color: #0D9488">texto</span>
-   - Paleta recomendada de Kuraly: Teal #0D9488, Rojo #E11D48, Naranja #F97316, Ámbar #F59E0B, Verde #10B981, Azul #3B82F6, Morado #8B5CF6, Rosa #EC4899, Gris #9CA3AF (o cualquier color hex válido).
+   - Paleta recomendada de Index: Teal #0D9488, Rojo #E11D48, Naranja #F97316, Ámbar #F59E0B, Verde #10B981, Azul #3B82F6, Morado #8B5CF6, Rosa #EC4899, Gris #9CA3AF (o cualquier color hex válido).
 4. Resaltado / Marcatexto (Highlight):
    - <mark data-color="rgba(250, 204, 21, 0.35)" style="background-color: rgba(250, 204, 21, 0.35)">texto</mark>
-   - Colores de resaltado de Kuraly: Amarillo rgba(250, 204, 21, 0.35), Verde rgba(74, 222, 128, 0.35), Azul rgba(96, 165, 250, 0.35), Rosa rgba(244, 114, 182, 0.35), Morado rgba(192, 132, 252, 0.35), Naranja rgba(251, 146, 60, 0.35).
+   - Colores de resaltado de Index: Amarillo rgba(250, 204, 21, 0.35), Verde rgba(74, 222, 128, 0.35), Azul rgba(96, 165, 250, 0.35), Rosa rgba(244, 114, 182, 0.35), Morado rgba(192, 132, 252, 0.35), Naranja rgba(251, 146, 60, 0.35).
 5. Fuente y tamaño de letra (FontFamily + FontSize en <span style="...">):
    - Fuente: <span style="font-family: Times New Roman">texto</span>
    - Tamaño: <span style="font-size: 18px">texto</span>
    - Puedes combinar atributos en un mismo span: <span style="font-family: Times New Roman; font-size: 16px; color: #0D9488">texto</span>
-   - Fuentes disponibles en Kuraly: Times New Roman, Arial, Calibri, Georgia, Plus Jakarta Sans, Lora, Fira Sans, JetBrains Mono, Caveat, Quicksand.
-   - Tamaños estándar en Kuraly: 11px, 12px, 14px, 16px, 18px, 20px, 24px, 28px, 32px.
+   - Fuentes disponibles en Index: Times New Roman, Arial, Calibri, Georgia, Plus Jakarta Sans, Lora, Fira Sans, JetBrains Mono, Caveat, Quicksand.
+   - Tamaños estándar en Index: 11px, 12px, 14px, 16px, 18px, 20px, 24px, 28px, 32px.
 6. Alineación y justificación de texto (TextAlign):
    - Aplica style="text-align: left | center | right | justify" en <p>, <h1>, <h2>, <h3>, <td>, <th>.
    - Ejemplo justificado: <p style="text-align: justify">...</p>
@@ -233,7 +233,7 @@ export async function generateNoteContentWithAI(
   if (!authToken) {
     return {
       success: false,
-      error: 'Debes iniciar sesión en tu cuenta de Kuraly para usar el asistente de IA.',
+      error: 'Debes iniciar sesión en tu cuenta de Index para usar el asistente de IA.',
     };
   }
 
@@ -395,7 +395,7 @@ export async function generateNoteContentWithAI(
       }
 
       if (response.status === 401) {
-        errMsg = 'No tienes autorización para usar el servicio de IA. Inicia sesión en Kuraly.';
+        errMsg = 'No tienes autorización para usar el servicio de IA. Inicia sesión en Index.';
       } else if (
         errCode === 'AI_QUOTA_EXCEEDED' ||
         errCode === 'AI_MULTIMODAL_LIMIT' ||

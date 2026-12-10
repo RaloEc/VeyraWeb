@@ -996,7 +996,7 @@ export const EventModal: React.FC<EventModalProps> = ({
         <div className="flex items-center justify-between">
           <label className="text-xs font-medium text-veyra-muted flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-accent" />
-            <span>Vincular Nota de Kuraly</span>
+            <span>Vincular Nota de Index</span>
           </label>
           {linkedNoteId && (
             <button

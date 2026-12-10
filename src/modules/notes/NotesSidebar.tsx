@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { KuralyLogo } from '../../components/common/KuralyLogo';
+import { IndexWordmark } from '../../components/common/IndexWordmark';
 import {
   Plus,
   FolderPlus,
@@ -1994,11 +1995,9 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
       {/* 1. Header: Branding + Compact Nav + Settings + Collapse Toggle */}
       {!flyoutMode && (
         <div className="h-12 px-3 flex items-center justify-between gap-2 border-b border-veyra-border shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <KuralyLogo className="w-6 h-6 shrink-0" />
-            <span className="font-display font-bold text-sm tracking-[-0.02em] text-veyra-text truncate">
-              Kuraly
-            </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <KuralyLogo className="w-7 h-7 shrink-0" />
+            <IndexWordmark className="text-[16px]" />
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
