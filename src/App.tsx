@@ -5,6 +5,7 @@ import { AuthCallbackPage } from './modules/auth/AuthCallbackPage';
 import { GoogleDriveCallbackPage } from './modules/auth/GoogleDriveCallbackPage';
 import { ResetPasswordPage } from './modules/auth/ResetPasswordPage';
 import { JoinPage } from './modules/join/JoinPage';
+import { BillingReturnPage } from './modules/billing/BillingReturnPage';
 import { LandingPage } from './modules/landing/LandingPage';
 import { PrivacyPolicyPage, TermsPage, DeleteAccountPage } from './modules/legal/LegalPages';
 import { AppLayout } from './components/layout/AppLayout';
@@ -138,6 +139,15 @@ function AuthenticatedAppContent({
     return (
       <ErrorBoundary>
         <JoinPage currentUser={user} />
+      </ErrorBoundary>
+    );
+  }
+
+  // /billing/return route - Polar checkout/portal return page
+  if (currentPath.startsWith('/billing/return')) {
+    return (
+      <ErrorBoundary>
+        <BillingReturnPage />
       </ErrorBoundary>
     );
   }

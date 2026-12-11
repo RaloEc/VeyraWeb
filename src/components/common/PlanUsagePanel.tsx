@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { formatBytesMiB } from '../../lib/subscriptionGuards';
+import { createPolarPortalSession } from '../../lib/polarBilling';
+import { toast } from '../../lib/toast';
 import { supabase } from '../../lib/supabase';
 import { cn } from '../../lib/utils';
 
@@ -195,6 +197,7 @@ export const PlanUsagePanel: React.FC = () => {
   const { isPremium, status, subscription, usage, limits, refresh, openUpgradeModal } =
     useSubscription();
   const [refreshing, setRefreshing] = useState(false);
+  const [openingPortal, setOpeningPortal] = useState(false);
   const [detailKind, setDetailKind] = useState<DetailKind>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -389,12 +392,14 @@ export const PlanUsagePanel: React.FC = () => {
       ? null
       : (usage.templates.saved_count / Math.max(1, usage.templates.max_saved_templates)) * 100;
 
+  const isCanceling = isPremium && (status === 'canceled' || subscription.cancel_at_period_end);
+
   const statusLabel =
     status === 'trialing'
       ? 'Prueba gratuita activa'
       : status === 'past_due'
         ? 'Pago pendiente (en período de gracia)'
-        : status === 'canceled' && isPremium
+        : isCanceling
           ? 'Cancelada (activa hasta fin de período)'
           : isPremium
             ? 'Suscripción activa'
@@ -437,11 +442,18 @@ export const PlanUsagePanel: React.FC = () => {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-veyra-text">
-                {isPremium ? 'Veyra Pro' : 'Veyra Free'}
+                {isPremium ? 'Index Pro' : 'Index Free'}
               </span>
               {isPremium && (
-                <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-accent/12 text-accent">
-                  Activo
+                <span
+                  className={cn(
+                    'text-[10.5px] font-semibold px-2 py-0.5 rounded-full',
+                    isCanceling
+                      ? 'bg-amber-500/15 text-amber-500'
+                      : 'bg-accent/12 text-accent'
+                  )}
+                >
+                  {isCanceling ? 'Cancelación programada' : 'Activo'}
                 </span>
               )}
             </div>
@@ -454,13 +466,13 @@ export const PlanUsagePanel: React.FC = () => {
           </div>
         </div>
 
-        {!isPremium && (
+        {!isPremium ? (
           <button
             type="button"
             onClick={() =>
               openUpgradeModal({
                 feature: 'plan_usage_panel',
-                title: 'Pasa a Veyra Pro',
+                title: 'Pasa a Index Pro',
                 description:
                   'Amplía tus créditos de IA, sube hasta 300 MiB, conecta Drive sin tope y comparte recursos ilimitados.',
               })
@@ -468,9 +480,32 @@ export const PlanUsagePanel: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent/90 transition-colors cursor-pointer"
           >
             <Crown className="w-3.5 h-3.5" />
-            <span>Ver Veyra Pro</span>
+            <span>Ver Index Pro</span>
           </button>
-        )}
+        ) : subscription.provider === 'polar' ? (
+          <button
+            type="button"
+            disabled={openingPortal}
+            onClick={async () => {
+              setOpeningPortal(true);
+              try {
+                const { portal_url } = await createPolarPortalSession();
+                window.location.assign(portal_url);
+              } catch (err) {
+                toast.error(
+                  err instanceof Error
+                    ? err.message
+                    : 'No se pudo abrir el portal de facturación.'
+                );
+                setOpeningPortal(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-veyra-border bg-veyra-card text-veyra-text text-xs font-semibold hover:bg-veyra-elevated disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            {openingPortal && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>{openingPortal ? 'Abriendo portal...' : 'Administrar facturación'}</span>
+          </button>
+        ) : null}
       </div>
 
       {storageBytesUsed > usage.storage.quota_bytes && (
