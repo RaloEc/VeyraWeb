@@ -2191,6 +2191,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       for (let idx = 0; idx < children.length; idx++) {
         const li = children[idx];
         if (li.tagName.toLowerCase() !== 'li') continue;
+        if (window.getComputedStyle(li).display === 'none') continue;
         const j = idx + 1;
         const liSelector = `${listSelector} > :nth-child(${j})`;
         const pushListInstead = isTopLevelList && j === 1;
@@ -2198,14 +2199,24 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         const targetEl = pushListInstead ? listEl : li;
 
         const liChildren = Array.from(li.children) as HTMLElement[];
-        const nestedLists: Array<{ el: HTMLElement; childIdx: number }> = [];
+        const nestedLists: Array<{ el: HTMLElement; selector: string }> = [];
         let firstContentEl: HTMLElement | null = null;
 
         for (let cIdx = 0; cIdx < liChildren.length; cIdx++) {
           const c = liChildren[cIdx];
           const cTag = c.tagName.toLowerCase();
           if (cTag === 'ul' || cTag === 'ol') {
-            nestedLists.push({ el: c, childIdx: cIdx + 1 });
+            nestedLists.push({ el: c, selector: `${liSelector} > :nth-child(${cIdx + 1})` });
+          } else if (c.dataset?.type === 'taskList-wrapper') {
+            const nestedTaskInner = c.querySelector(
+              ':scope > [data-node-view-content][data-type="taskList"] > div'
+            ) as HTMLElement | null;
+            if (nestedTaskInner) {
+              nestedLists.push({
+                el: nestedTaskInner,
+                selector: `${liSelector} > :nth-child(${cIdx + 1}) > [data-node-view-content][data-type="taskList"] > div`,
+              });
+            }
           } else if (!firstContentEl) {
             firstContentEl = c;
           }
@@ -2222,7 +2233,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             isHeadingOrLead: true,
           });
           for (const nl of nestedLists) {
-            collectListItems(nl.el, `${liSelector} > :nth-child(${nl.childIdx})`, false, out);
+            collectListItems(nl.el, nl.selector, false, out);
           }
         } else {
           const text = (li.textContent || '').trim();
@@ -2333,6 +2344,39 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             if (tag === 'ul' || tag === 'ol') {
               collectListItems(child, childSelector, true, items);
               continue;
+            }
+
+            if (child.dataset.type === 'taskList-wrapper') {
+              const taskListInner = child.querySelector(
+                ':scope > [data-node-view-content][data-type="taskList"] > div'
+              ) as HTMLElement | null;
+              if (taskListInner) {
+                const innerSelector = `${childSelector} > [data-node-view-content][data-type="taskList"] > div`;
+                const beforeCount = items.length;
+                collectListItems(taskListInner, innerSelector, false, items);
+                if (items.length > beforeCount) {
+                  items[beforeCount].targetEl = child;
+                  items[beforeCount].selector = childSelector;
+                  const headerEl = child.querySelector(':scope > .veyra-task-list-header') as HTMLElement | null;
+                  if (headerEl) {
+                    items[beforeCount].topEl = headerEl;
+                  }
+                }
+                const completedEl = child.querySelector(
+                  ':scope > .veyra-task-list-completed-section'
+                ) as HTMLElement | null;
+                if (completedEl) {
+                  items.push({
+                    topEl: completedEl,
+                    bottomEl: completedEl,
+                    targetEl: completedEl,
+                    selector: `${childSelector} > .veyra-task-list-completed-section`,
+                    prop: 'margin-top',
+                    isHeadingOrLead: false,
+                  });
+                }
+                continue;
+              }
             }
 
             if (child.classList.contains('tableWrapper')) {
@@ -2901,6 +2945,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     };
 
     let rafId: number | null = null;
+    let roTimer: number | null = null;
     let pendingFromEditorUpdate = false;
     const scheduleCalculate = (fromEditorUpdate = false) => {
       if (fromEditorUpdate) {
@@ -2928,7 +2973,11 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       ) {
         return;
       }
-      scheduleCalculate(false);
+      if (roTimer !== null) window.clearTimeout(roTimer);
+      roTimer = window.setTimeout(() => {
+        roTimer = null;
+        scheduleCalculate(false);
+      }, 90);
     });
     ro.observe(sheetEl);
     if (pmEl) ro.observe(pmEl);
@@ -2939,6 +2988,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
+      if (roTimer !== null) window.clearTimeout(roTimer);
       ro.disconnect();
       if (editor) {
         editor.off('update', handleEditorUpdate);

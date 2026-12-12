@@ -1,6 +1,40 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
-import { ListChecks, Plus, X } from 'lucide-react';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { TextSelection } from '@tiptap/pm/state';
+import { Check, ChevronRight, Image as ImageIcon, ListChecks, Plus, X } from 'lucide-react';
+import { useResolvedAttachmentSrc } from '../../../lib/storage';
+
+interface CompletedTaskImage {
+  src: string;
+  alt: string;
+}
+
+interface CompletedTaskEntry {
+  pos: number;
+  text: string;
+  images: CompletedTaskImage[];
+}
+
+const CompletedTaskThumbnail: React.FC<CompletedTaskImage> = ({ src, alt }) => {
+  const { resolvedSrc } = useResolvedAttachmentSrc(src);
+  if (!resolvedSrc) {
+    return (
+      <span className="veyra-task-list-completed-thumb-placeholder" aria-hidden="true">
+        <ImageIcon size={14} />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={resolvedSrc}
+      alt={alt || 'Imagen de tarea'}
+      className="veyra-task-list-completed-thumb"
+      loading="lazy"
+      draggable={false}
+    />
+  );
+};
 
 export const TaskListNodeView: React.FC<NodeViewProps> = ({
   node,
@@ -9,6 +43,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   getPos,
 }) => {
   const savedTitle = (node.attrs.title as string) || '';
+  const isCompletedCollapsed = node.attrs.completedCollapsed !== false;
   const [localTitle, setLocalTitle] = useState(savedTitle);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -19,9 +54,11 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
 
   // Detectar si es una sublista anidada dentro de otro taskItem
   let isNested = false;
+  let listPos: number | null = null;
   if (typeof getPos === 'function') {
     const pos = getPos();
     if (typeof pos === 'number') {
+      listPos = pos;
       try {
         const resolved = editor.state.doc.resolve(pos);
         isNested = resolved.parent.type.name === 'taskItem';
@@ -31,17 +68,37 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
     }
   }
 
-  // Calcular progreso de tareas directas en este bloque
+  // Calcular progreso y recopilar tareas completadas de este bloque
   let totalTasks = 0;
   let checkedTasks = 0;
-  node.forEach((child) => {
+  const completedItems: CompletedTaskEntry[] = [];
+
+  node.forEach((child: ProseMirrorNode, offset: number) => {
     if (child.type.name === 'taskItem') {
       totalTasks++;
       if (child.attrs.checked) {
         checkedTasks++;
+        if (!isNested && listPos !== null) {
+          const images: CompletedTaskImage[] = [];
+          child.descendants((desc) => {
+            if (desc.type.name === 'image' && typeof desc.attrs.src === 'string' && desc.attrs.src) {
+              images.push({
+                src: desc.attrs.src,
+                alt: typeof desc.attrs.alt === 'string' ? desc.attrs.alt : '',
+              });
+            }
+          });
+          completedItems.push({
+            pos: listPos + 1 + offset,
+            text: child.textBetween(0, child.content.size, ' ').trim(),
+            images,
+          });
+        }
       }
     }
   });
+
+  const pendingTasks = totalTasks - checkedTasks;
 
   const handleStartEdit = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -94,13 +151,74 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
     }
   };
 
+  const handleToggleCompleted = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    updateAttributes({ completedCollapsed: !isCompletedCollapsed });
+  };
+
+  const handleUncheckTask = (e: React.MouseEvent, item: CompletedTaskEntry) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!editor.isEditable) return;
+    const currentNode = editor.state.doc.nodeAt(item.pos);
+    if (!currentNode || currentNode.type.name !== 'taskItem') return;
+    const tr = editor.state.tr.setNodeMarkup(item.pos, undefined, {
+      ...currentNode.attrs,
+      checked: false,
+    });
+    editor.view.dispatch(tr);
+  };
+
+  const handleDeleteCompletedTask = (e: React.MouseEvent, item: CompletedTaskEntry) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!editor.isEditable) return;
+    const currentNode = editor.state.doc.nodeAt(item.pos);
+    if (!currentNode || currentNode.type.name !== 'taskItem') return;
+
+    const tr = editor.state.tr;
+    if (node.childCount <= 1 && listPos !== null) {
+      const paragraphType = editor.state.schema.nodes.paragraph;
+      if (paragraphType) {
+        tr.replaceWith(listPos, listPos + node.nodeSize, paragraphType.create());
+      } else {
+        tr.delete(listPos, listPos + node.nodeSize);
+      }
+    } else {
+      tr.delete(item.pos, item.pos + currentNode.nodeSize);
+    }
+    editor.view.dispatch(tr);
+  };
+
+  const handleAddPendingTask = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!editor.isEditable || listPos === null) return;
+    const taskItemType = editor.state.schema.nodes.taskItem;
+    const paragraphType = editor.state.schema.nodes.paragraph;
+    if (!taskItemType || !paragraphType) return;
+
+    const newItem = taskItemType.create({ checked: false }, paragraphType.create());
+    const tr = editor.state.tr.insert(listPos + 1, newItem);
+    try {
+      tr.setSelection(TextSelection.near(tr.doc.resolve(listPos + 3)));
+    } catch {
+      // Ignorar si no se puede resolver la selección
+    }
+    editor.view.dispatch(tr);
+    editor.view.focus();
+  };
+
   const hasTitle = Boolean(localTitle.trim());
   const showTitleRow = !isNested && (hasTitle || isEditingTitle);
+  const showCompletedSection = !isNested && checkedTasks > 0;
+  const allCompleted = !isNested && pendingTasks === 0 && checkedTasks > 0;
 
   return (
     <NodeViewWrapper
       as="div"
-      className={`veyra-task-list-wrapper${isNested ? ' is-nested' : ''}${hasTitle ? ' has-title' : ''}`}
+      className={`veyra-task-list-wrapper${isNested ? ' is-nested' : ''}${hasTitle ? ' has-title' : ''}${showCompletedSection ? ' has-completed-tasks' : ''}${allCompleted ? ' all-tasks-completed' : ''}`}
       data-type="taskList-wrapper"
     >
       {!isNested && (
@@ -174,6 +292,95 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
         </div>
       )}
       <NodeViewContent data-type="taskList" data-title={savedTitle || undefined} />
+      {allCompleted && editor.isEditable && (
+        <div contentEditable={false} className="veyra-task-list-empty-pending">
+          <button
+            type="button"
+            className="veyra-task-list-add-pending-btn"
+            onMouseDown={handleAddPendingTask}
+          >
+            <Plus size={13} />
+            <span>Añadir tarea pendiente</span>
+          </button>
+        </div>
+      )}
+      {showCompletedSection && (
+        <div
+          contentEditable={false}
+          className={`veyra-task-list-completed-section${isCompletedCollapsed ? ' is-collapsed' : ''}`}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="veyra-task-list-completed-toggle"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onClick={handleToggleCompleted}
+            aria-expanded={!isCompletedCollapsed}
+          >
+            <ChevronRight
+              size={14}
+              className={`veyra-task-list-completed-chevron${!isCompletedCollapsed ? ' is-open' : ''}`}
+            />
+            <span>Completadas</span>
+            <span className="veyra-task-list-completed-count">{checkedTasks}</span>
+          </button>
+          <div
+            className={`veyra-task-list-completed-collapse${!isCompletedCollapsed ? ' is-open' : ''}`}
+            aria-hidden={isCompletedCollapsed}
+          >
+            <div className="veyra-task-list-completed-collapse-inner">
+              <div className="veyra-task-list-completed-list">
+                {completedItems.map((item) => (
+                  <div key={item.pos} className="veyra-task-list-completed-item">
+                    <button
+                      type="button"
+                      className="veyra-task-list-completed-checkbox"
+                      onMouseDown={(e) => handleUncheckTask(e, item)}
+                      title="Marcar como pendiente"
+                      aria-label={`Marcar como pendiente: ${item.text || 'Tarea'}`}
+                      disabled={!editor.isEditable}
+                      tabIndex={isCompletedCollapsed ? -1 : undefined}
+                    >
+                      <Check size={11} strokeWidth={3} />
+                    </button>
+                    <div className="veyra-task-list-completed-body">
+                      {(item.text || item.images.length === 0) && (
+                        <span
+                          className={`veyra-task-list-completed-text${!item.text ? ' is-empty' : ''}`}
+                        >
+                          {item.text || 'Tarea sin texto'}
+                        </span>
+                      )}
+                      {item.images.length > 0 && (
+                        <div className="veyra-task-list-completed-thumbs">
+                          {item.images.map((img, idx) => (
+                            <CompletedTaskThumbnail key={`${item.pos}-img-${idx}`} src={img.src} alt={img.alt} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {editor.isEditable && (
+                      <button
+                        type="button"
+                        className="veyra-task-list-completed-delete"
+                        onMouseDown={(e) => handleDeleteCompletedTask(e, item)}
+                        title="Eliminar tarea"
+                        aria-label={`Eliminar tarea: ${item.text || 'Tarea'}`}
+                        tabIndex={isCompletedCollapsed ? -1 : undefined}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </NodeViewWrapper>
   );
 };

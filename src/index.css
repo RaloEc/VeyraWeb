@@ -1463,11 +1463,11 @@ html:not(.dark) .veyra-task-drag-ghost {
   box-shadow: inset 0 -2px 0 0 var(--accent-primary, #2DD4BF);
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li > .veyra-task-drag-handle {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li > .veyra-task-drag-handle {
   color: #94a3b8;
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li > .veyra-task-drag-handle:hover {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li > .veyra-task-drag-handle:hover {
   color: #18181b;
   background-color: rgba(15, 23, 42, 0.07);
 }
@@ -1558,80 +1558,440 @@ html.dark .sheet-light-mode .tiptap [data-type="taskList"] li > .veyra-task-drag
   opacity: 0.65;
 }
 
-/* Modo Papel Claro (.sheet-light-mode) para TaskList */
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li {
+/* Ocultar tareas completadas en la lista principal para mostrarlas en la sección colapsable */
+.tiptap .veyra-task-list-wrapper:not(.is-nested) > [data-node-view-content][data-type="taskList"] > div > li[data-checked="true"] {
+  display: none !important;
+}
+
+.veyra-task-list-wrapper.all-tasks-completed > [data-node-view-content][data-type="taskList"] {
+  display: none;
+}
+
+.veyra-task-list-empty-pending {
+  margin-bottom: 0.25rem;
+}
+
+.veyra-task-list-add-pending-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted, #A6B0BD);
+  background: transparent;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.veyra-task-list-add-pending-btn:hover {
+  color: var(--text-main, #F3F4F6);
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.veyra-task-list-completed-section {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.veyra-task-list-wrapper.all-tasks-completed .veyra-task-list-completed-section {
+  margin-top: 0.15rem;
+  padding-top: 0.25rem;
+  border-top: none;
+}
+
+.veyra-task-list-completed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.45rem;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #A6B0BD);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.veyra-task-list-completed-toggle:hover {
+  color: var(--text-main, #F3F4F6);
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.veyra-task-list-completed-chevron {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+.veyra-task-list-completed-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.veyra-task-list-completed-count {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted, #A6B0BD);
+}
+
+.veyra-task-list-completed-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition:
+    grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.veyra-task-list-completed-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.veyra-task-list-completed-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veyra-task-list-completed-chevron,
+  .veyra-task-list-completed-collapse {
+    transition: none;
+  }
+}
+
+.veyra-task-list-completed-list {
+  margin: 0.25rem 0 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.veyra-task-list-completed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.32rem 0.55rem;
+  margin: 0;
+  border-radius: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: background-color 150ms ease;
+}
+
+.veyra-task-list-completed-item:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.veyra-task-list-completed-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--accent-primary, #2DD4BF);
+  background-color: var(--accent-primary, #2DD4BF);
+  color: #0f172a;
+  cursor: pointer;
+  padding: 0;
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.veyra-task-list-completed-checkbox:hover:not(:disabled) {
+  opacity: 0.85;
+  transform: scale(1.05);
+}
+
+.veyra-task-list-completed-checkbox:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.veyra-task-list-completed-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.veyra-task-list-completed-text {
+  min-width: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-decoration: line-through;
+  color: var(--text-muted, #9099A7);
+  opacity: 0.7;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.veyra-task-list-completed-text.is-empty {
+  font-style: italic;
+  opacity: 0.5;
+}
+
+.veyra-task-list-completed-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.veyra-task-list-completed-thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  opacity: 0.58;
+  filter: grayscale(25%);
+  transition: opacity 150ms ease, filter 150ms ease;
+}
+
+.veyra-task-list-completed-item:hover .veyra-task-list-completed-thumb {
+  opacity: 0.85;
+  filter: grayscale(0%);
+}
+
+.veyra-task-list-completed-thumb-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--text-subtle, #9099A7);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.65;
+}
+
+.veyra-task-list-completed-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-subtle, #9099A7);
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.veyra-task-list-completed-item:hover .veyra-task-list-completed-delete,
+.veyra-task-list-completed-delete:focus-visible {
+  opacity: 1;
+}
+
+.veyra-task-list-completed-delete:hover {
+  color: #f87171;
+  background-color: rgba(248, 113, 113, 0.12);
+}
+
+/* Modo Papel Claro (.sheet-light-mode o tema claro por defecto) para TaskList */
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li {
   border-color: transparent;
   background-color: transparent;
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li:hover {
-  border-color: rgba(15, 23, 42, 0.06);
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li:hover {
+  border-color: rgba(15, 23, 42, 0.08);
   background-color: rgba(15, 23, 42, 0.04);
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"] {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li>label input[type="checkbox"] {
   border-color: #94a3b8;
   background-color: #ffffff;
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"]:checked {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li>label input[type="checkbox"]:checked {
   background-color: var(--accent-primary, #0D9488);
   border-color: var(--accent-primary, #0D9488);
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"] {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li[data-checked="true"] {
   background-color: transparent;
   border-color: transparent;
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]:hover {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li[data-checked="true"]:hover {
   background-color: rgba(15, 23, 42, 0.03);
   border-color: rgba(15, 23, 42, 0.05);
 }
 
-html.dark .sheet-light-mode .tiptap [data-type="taskList"] li[data-checked="true"]>div>p {
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li[data-checked="true"]>div>p {
   color: #64748b !important;
   opacity: 0.75;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-wrapper:not(.is-nested) {
-  border-color: #e2e8f0;
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-wrapper:not(.is-nested) {
+  border-color: #cbd5e1;
   background-color: #f8fafc;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-wrapper:not(.is-nested):focus-within {
-  border-color: #cbd5e1;
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-wrapper:not(.is-nested):focus-within {
+  border-color: #94a3b8;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-wrapper.is-nested {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-wrapper.is-nested {
   border-left-color: #cbd5e1;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-title-row {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-title-row {
   border-bottom-color: #e2e8f0;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-title-input {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-title-input {
   color: #18181b;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-title-input::placeholder {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-title-input::placeholder {
   color: #94a3b8;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-add-title-btn {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-add-title-btn {
   color: #64748b;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-add-title-btn:hover {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-add-title-btn:hover {
   color: #18181b;
   background-color: #f1f5f9;
   border-color: #e2e8f0;
 }
 
-html.dark .sheet-light-mode .veyra-task-list-counter {
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-counter {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-add-pending-btn {
+  color: #64748b;
+  border-color: #cbd5e1;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-add-pending-btn:hover {
+  color: #18181b;
   background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-section {
+  border-top-color: #e2e8f0;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-toggle {
   color: #475569;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-toggle:hover {
+  color: #18181b;
+  background-color: #f1f5f9;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-count {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-item:hover {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-checkbox {
+  border-color: var(--accent-primary, #0D9488);
+  background-color: var(--accent-primary, #0D9488);
+  color: #ffffff;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-text {
+  color: #64748b;
+  opacity: 0.78;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-delete {
+  color: #94a3b8;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-thumb {
+  border-color: #cbd5e1;
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-completed-thumb-placeholder {
+  border-color: #cbd5e1;
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+
+/* Restaurar estilo oscuro cuando el usuario fuerza hoja oscura (.sheet-dark-mode) dentro de tema claro */
+html:not(.dark) .sheet-dark-mode .veyra-task-list-wrapper:not(.is-nested) {
+  border-color: rgba(255, 255, 255, 0.09);
+  background-color: rgba(255, 255, 255, 0.022);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-wrapper:not(.is-nested):focus-within {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-wrapper.is-nested {
+  border-left-color: rgba(255, 255, 255, 0.12);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-title-row {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-title-input {
+  color: var(--text-main, #F3F4F6);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-counter,
+html:not(.dark) .sheet-dark-mode .veyra-task-list-completed-count {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted, #A6B0BD);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-completed-section {
+  border-top-color: rgba(255, 255, 255, 0.07);
+}
+
+html:not(.dark) .sheet-dark-mode .veyra-task-list-completed-toggle,
+html:not(.dark) .sheet-dark-mode .veyra-task-list-completed-text {
+  color: var(--text-muted, #A6B0BD);
+}
+
+html:not(.dark) .sheet-dark-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"] {
+  border-color: rgba(255, 255, 255, 0.28);
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+html:not(.dark) .sheet-dark-mode .tiptap [data-type="taskList"] li>label input[type="checkbox"]:checked {
+  background-color: var(--accent-primary, #2DD4BF);
+  border-color: var(--accent-primary, #2DD4BF);
 }
 
 /* Línea vertical del cursor colaborativo */
