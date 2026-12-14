@@ -169,6 +169,19 @@ function moveTaskItem(
 }
 
 export const CustomTaskItem = TaskItem.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      collapsed: {
+        default: false,
+        keepOnSplit: false,
+        parseHTML: (element) => element.getAttribute('data-collapsed') === 'true',
+        renderHTML: (attributes) =>
+          attributes.collapsed ? { 'data-collapsed': 'true' } : {},
+      },
+    };
+  },
+
   addNodeView() {
     const parentNodeView = this.parent?.();
 
@@ -192,6 +205,89 @@ export const CustomTaskItem = TaskItem.extend({
       dragHandle.setAttribute('aria-label', 'Arrastrar para reordenar');
       dragHandle.innerHTML =
         '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.3"/><circle cx="10.5" cy="3.5" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12.5" r="1.3"/><circle cx="10.5" cy="12.5" r="1.3"/></svg>';
+
+      const collapseBtn = document.createElement('button');
+      collapseBtn.type = 'button';
+      collapseBtn.className = 'veyra-task-collapse-btn';
+      collapseBtn.contentEditable = 'false';
+      collapseBtn.innerHTML =
+        '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+
+      const syncCollapseState = (targetNode: typeof props.node) => {
+        const hasNested = targetNode.content.content.some(
+          (child) =>
+            child.type.name === 'taskList' ||
+            child.type.name === 'bulletList' ||
+            child.type.name === 'orderedList'
+        );
+        const isCollapsed = Boolean(targetNode.attrs.collapsed);
+        listItem.setAttribute('data-has-children', hasNested ? 'true' : 'false');
+        listItem.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
+        collapseBtn.title = isCollapsed ? 'Desplegar subtareas' : 'Contraer subtareas';
+        collapseBtn.setAttribute('aria-label', collapseBtn.title);
+        collapseBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      };
+
+      syncCollapseState(props.node);
+
+      const handleCollapseMouseDown = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+
+      const handleCollapseClick = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof getPos !== 'function') return;
+        const pos = getPos();
+        if (typeof pos !== 'number') return;
+        const currentNode = editor.state.doc.nodeAt(pos);
+        if (!currentNode || currentNode.type.name !== 'taskItem') return;
+        editor.view.dispatch(
+          editor.state.tr.setNodeMarkup(pos, undefined, {
+            ...currentNode.attrs,
+            collapsed: !currentNode.attrs.collapsed,
+          })
+        );
+      };
+
+      collapseBtn.addEventListener('mousedown', handleCollapseMouseDown);
+      collapseBtn.addEventListener('click', handleCollapseClick);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'veyra-task-delete-btn';
+      deleteBtn.contentEditable = 'false';
+      deleteBtn.title = 'Eliminar tarea';
+      deleteBtn.setAttribute('aria-label', 'Eliminar tarea');
+      deleteBtn.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+
+      const handleDeleteMouseDown = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+
+      const handleDeleteClick = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!editor.isEditable || typeof getPos !== 'function') return;
+        const pos = getPos();
+        if (typeof pos !== 'number') return;
+        const currentNode = editor.state.doc.nodeAt(pos);
+        if (!currentNode || currentNode.type.name !== 'taskItem') return;
+        const $pos = editor.state.doc.resolve(pos);
+        const parent = $pos.parent;
+        if (parent.type.name === 'taskList' && parent.childCount === 1) {
+          const listPos = $pos.before($pos.depth);
+          editor.view.dispatch(editor.state.tr.delete(listPos, listPos + parent.nodeSize));
+        } else {
+          editor.view.dispatch(editor.state.tr.delete(pos, pos + currentNode.nodeSize));
+        }
+      };
+
+      deleteBtn.addEventListener('mousedown', handleDeleteMouseDown);
+      deleteBtn.addEventListener('click', handleDeleteClick);
 
       const handlePointerDown = (startEvent: PointerEvent) => {
         if (!editor.isEditable || typeof getPos !== 'function') return;
@@ -332,12 +428,27 @@ export const CustomTaskItem = TaskItem.extend({
 
       dragHandle.addEventListener('pointerdown', handlePointerDown);
 
+      listItem.insertBefore(collapseBtn, listItem.firstChild);
       listItem.insertBefore(dragHandle, listItem.firstChild);
+      listItem.appendChild(deleteBtn);
+
+      const originalUpdate = nodeView.update?.bind(nodeView);
+      nodeView.update = (updatedNode, decorations, innerDecorations) => {
+        const res = originalUpdate ? originalUpdate(updatedNode, decorations, innerDecorations) : true;
+        if (res && updatedNode.type.name === 'taskItem') {
+          syncCollapseState(updatedNode);
+        }
+        return res;
+      };
 
       const originalDestroy = nodeView.destroy?.bind(nodeView);
       nodeView.destroy = () => {
         taskItemGetPosMap.delete(listItem);
         dragHandle.removeEventListener('pointerdown', handlePointerDown);
+        collapseBtn.removeEventListener('mousedown', handleCollapseMouseDown);
+        collapseBtn.removeEventListener('click', handleCollapseClick);
+        deleteBtn.removeEventListener('mousedown', handleDeleteMouseDown);
+        deleteBtn.removeEventListener('click', handleDeleteClick);
         originalDestroy?.();
       };
 

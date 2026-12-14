@@ -22,6 +22,7 @@ import type { NoteTemplate } from './templates/templatesData';
 import { useNotes } from '../../hooks/useNotes';
 import { useReminders } from '../../hooks/useReminders';
 import { useEvents } from '../../hooks/useEvents';
+import { useDocumentTitle, type DocumentTitleTarget } from '../../hooks/useDocumentTitle';
 import { cn } from '../../lib/utils';
 
 export interface NotesModuleProps {
@@ -147,6 +148,13 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
     }
     return true;
   });
+
+  const [liveNoteTitle, setLiveNoteTitle] = useState<{ noteId: string; title: string } | null>(null);
+  const handleLiveNoteTitleChange = useCallback((noteId: string, title: string) => {
+    setLiveNoteTitle((prev) =>
+      prev?.noteId === noteId && prev.title === title ? prev : { noteId, title }
+    );
+  }, []);
 
   // Ensure note is not selected simultaneously if an event, reminder or calendar was deep-linked
   useEffect(() => {
@@ -445,6 +453,28 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
   };
 
   const isCalendarActive = isCalendarOpen && agendaViewMode === 'calendar';
+
+  const documentTitleTarget = useMemo<DocumentTitleTarget>(() => {
+    if (isSettingsOpen) return { kind: 'section', label: 'Ajustes' };
+    if (selectedEvent) return { kind: 'event', title: selectedEvent.title };
+    if (selectedReminder) return { kind: 'reminder', title: selectedReminder.title };
+    if (selectedNote) {
+      const currentTitle =
+        liveNoteTitle?.noteId === selectedNote.id ? liveNoteTitle.title : selectedNote.title;
+      return { kind: 'note', title: currentTitle };
+    }
+    if (isCalendarActive) return { kind: 'section', label: 'Calendario' };
+    return { kind: 'home' };
+  }, [
+    isSettingsOpen,
+    selectedEvent,
+    selectedReminder,
+    selectedNote,
+    liveNoteTitle,
+    isCalendarActive,
+  ]);
+
+  useDocumentTitle(documentTitleTarget);
 
   // Global search shortcut (Ctrl+K / Cmd+K)
   useEffect(() => {
@@ -874,6 +904,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                     : null
                 }
                 onConsumeSearchHighlight={() => setPendingSearchHighlight(null)}
+                onLiveTitleChange={handleLiveNoteTitleChange}
               />
             </div>
           ) : isCalendarActive ? (

@@ -3,7 +3,7 @@ import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { Check, X, Trash2 } from 'lucide-react';
 import { renderLatex, unescapeHtml } from './mathUtils';
 import { cn } from '../../../lib/utils';
-import { useTheme } from '../../../theme/ThemeProvider';
+import { useNoteSheetDark } from '../context/NoteSheetThemeContext';
 
 const MATH_INLINE_SIZES = [
   { key: 'small', label: 'S', em: '0.85em', desc: 'Pequeño' },
@@ -39,8 +39,7 @@ export const MathInlineNodeView: React.FC<NodeViewProps> = ({
   deleteNode,
   selected,
 }) => {
-  const { isPaperLight, isPaperDark, isDark } = useTheme();
-  const effectiveDark = isPaperLight ? false : isPaperDark ? true : isDark;
+  const effectiveDark = useNoteSheetDark();
   const rawLatex = unescapeHtml(node.attrs.latex || '');
   const currentSize = node.attrs.size || 'normal';
   const sizeEm = MATH_INLINE_SIZES.find((s) => s.key === currentSize)?.em || '1em';

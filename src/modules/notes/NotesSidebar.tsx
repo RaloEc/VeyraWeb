@@ -3093,6 +3093,28 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
 
           {contextMenu.target.type === 'note' && (
             <>
+              {/* Abrir en otra pestaña */}
+              {activeView !== 'trash' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetNote = contextMenu.target?.type === 'note' ? contextMenu.target.note : null;
+                    closeContextMenu();
+                    if (targetNote && typeof window !== 'undefined') {
+                      window.open(
+                        `${window.location.origin}/notes/${targetNote.id}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      );
+                    }
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded hover:bg-white/5 text-left transition-colors cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-veyra-subtle shrink-0" />
+                  <span>Abrir en otra pestaña</span>
+                </button>
+              )}
+
               {/* Fijar en favoritas / Desfijar */}
               {activeView !== 'trash' && onTogglePinNote && (
                 <button

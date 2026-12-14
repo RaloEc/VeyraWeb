@@ -8,6 +8,7 @@ import { JoinPage } from './modules/join/JoinPage';
 import { BillingReturnPage } from './modules/billing/BillingReturnPage';
 import { LandingPage } from './modules/landing/LandingPage';
 import { PrivacyPolicyPage, TermsPage, DeleteAccountPage } from './modules/legal/LegalPages';
+import { ShareTargetPage } from './components/share/ShareTargetPage';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { KuralyLogo } from './components/common/KuralyLogo';
@@ -139,6 +140,20 @@ function AuthenticatedAppContent({
     return (
       <ErrorBoundary>
         <JoinPage currentUser={user} />
+      </ErrorBoundary>
+    );
+  }
+
+  // /share route - PWA Web Share Target handler
+  if (currentPath.startsWith('/share')) {
+    return (
+      <ErrorBoundary>
+        <ShareTargetPage
+          userId={user?.id}
+          onNavigateHome={() => {
+            window.location.href = '/';
+          }}
+        />
       </ErrorBoundary>
     );
   }

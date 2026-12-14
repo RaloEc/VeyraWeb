@@ -28,6 +28,7 @@ import type { CalendarEvent } from '../../hooks/useEvents';
 import type { Note, Folder } from '../../types/notes';
 import type { useReminders } from '../../hooks/useReminders';
 import type { useEvents } from '../../hooks/useEvents';
+import { useUserSettings } from '../../context/UserSettingsContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import { cn, isImageAttachment, parseAttachments, toLocalYmd } from '../../lib/utils';
 import { ConfirmTooltip } from '../../components/common/ConfirmTooltip';
@@ -43,6 +44,35 @@ const COLOR_OPTIONS = [
   { value: '#06B6D4', label: 'Cian' },
   { value: '#64748B', label: 'Pizarra' },
 ];
+
+const URL_REGEX = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+
+function renderTextWithLinks(text: string): React.ReactNode {
+  const parts = text.split(URL_REGEX);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (/^(https?:\/\/|www\.)/i.test(part)) {
+      const cleaned = part.replace(/[.,;:!?)]+$/, '');
+      const trailing = part.slice(cleaned.length);
+      const href = cleaned.startsWith('www.') ? `https://${cleaned}` : cleaned;
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="text-accent hover:underline break-all"
+          >
+            {cleaned}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 export interface EventDetailViewProps {
   event: CalendarEvent;
@@ -644,12 +674,23 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     return str.charAt(0).toUpperCase() + str.slice(1);
   }, [startTimeMs]);
 
+  const { settings } = useUserSettings();
+  const useHour12 = !settings.timeFormat24h;
+
   const formattedTimeRange = useMemo(() => {
     if (!startTimeMs || !endTimeMs) return '';
-    const s = new Date(startTimeMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const e = new Date(endTimeMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const s = new Date(startTimeMs).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: useHour12,
+    });
+    const e = new Date(endTimeMs).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: useHour12,
+    });
     return `${s} – ${e}`;
-  }, [startTimeMs, endTimeMs]);
+  }, [startTimeMs, endTimeMs, useHour12]);
 
   const recurrenceText = useMemo(() => {
     if (siblingEvents.length > 1) {
@@ -965,7 +1006,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     const sibTime = sib.is_all_day
                       ? 'Todo el día'
                       : sibStart && sibEnd
-                        ? `${new Date(sibStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${new Date(sibEnd).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        ? `${new Date(sibStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: useHour12 })} – ${new Date(sibEnd).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: useHour12 })}`
                         : '';
                     const hasDifferentLocation =
                       sib.location &&
@@ -1139,7 +1180,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               <div className="text-xs font-semibold uppercase tracking-wider text-veyra-subtle mb-1">
                 Descripción
               </div>
-              {event.description}
+              {renderTextWithLinks(event.description)}
             </div>
           ) : null}
 
@@ -1485,6 +1526,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                             {new Date(reminder.due_date_ms).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
+                              hour12: useHour12,
                             })}
                           </span>
                         )}

@@ -19,6 +19,7 @@ import type { NoteTemplate } from '../notes/templates/templatesData';
 import type { useNotes } from '../../hooks/useNotes';
 import type { useReminders } from '../../hooks/useReminders';
 import type { useEvents } from '../../hooks/useEvents';
+import { useDocumentTitle, type DocumentTitleTarget } from '../../hooks/useDocumentTitle';
 
 export interface MobileAppShellProps {
   userId: string;
@@ -101,6 +102,36 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         : null,
     [selectedReminderId, remindersHook.reminders]
   );
+
+  const [liveNoteTitle, setLiveNoteTitle] = useState<{ noteId: string; title: string } | null>(null);
+  const handleLiveNoteTitleChange = useCallback((noteId: string, title: string) => {
+    setLiveNoteTitle((prev) =>
+      prev?.noteId === noteId && prev.title === title ? prev : { noteId, title }
+    );
+  }, []);
+
+  const documentTitleTarget = useMemo<DocumentTitleTarget>(() => {
+    if (selectedEvent) return { kind: 'event', title: selectedEvent.title };
+    if (selectedReminder) return { kind: 'reminder', title: selectedReminder.title };
+    if (selectedNote) {
+      const currentTitle =
+        liveNoteTitle?.noteId === selectedNote.id ? liveNoteTitle.title : selectedNote.title;
+      return { kind: 'note', title: currentTitle };
+    }
+    if (isCalendarOpen) return { kind: 'section', label: 'Calendario' };
+    if (activeTab === 'notes') return { kind: 'section', label: 'Notas' };
+    if (activeTab === 'agenda') return { kind: 'section', label: 'Agenda' };
+    return { kind: 'home' };
+  }, [
+    selectedEvent,
+    selectedReminder,
+    selectedNote,
+    liveNoteTitle,
+    isCalendarOpen,
+    activeTab,
+  ]);
+
+  useDocumentTitle(documentTitleTarget);
 
   const handleSelectNote = useCallback(
     (id: string | null, searchQuery?: string) => {
@@ -359,6 +390,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
               ? pendingSearchHighlight
               : null
           }
+          onLiveTitleChange={handleLiveNoteTitleChange}
           onConsumeSearchHighlight={() => setPendingSearchHighlight(null)}
         />
       </div>

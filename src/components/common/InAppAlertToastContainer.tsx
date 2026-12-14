@@ -174,12 +174,6 @@ const AlertToastCard: React.FC<AlertToastCardProps> = ({
                 </div>
               )}
             </div>
-
-            {item.description && (
-              <p className="pt-2.5 border-t border-veyra-border/60 text-xs text-veyra-muted leading-relaxed line-clamp-3">
-                {item.description}
-              </p>
-            )}
           </div>
         </div>
 

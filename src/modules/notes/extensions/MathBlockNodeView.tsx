@@ -4,6 +4,7 @@ import { Edit3, Copy, Trash2, Check, X, Sparkles } from 'lucide-react';
 import { renderLatex, unescapeHtml } from './mathUtils';
 import { cn } from '../../../lib/utils';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { useNoteSheetDark } from '../context/NoteSheetThemeContext';
 import { toast } from '../../../lib/toast';
 
 const MATH_SIZES = [
@@ -159,8 +160,8 @@ export const MathBlockNodeView: React.FC<NodeViewProps> = ({
   deleteNode,
   selected,
 }) => {
-  const { isPaperLight, isPaperDark, isDark } = useTheme();
-  const effectiveDark = isPaperLight ? false : isPaperDark ? true : isDark;
+  const { isDark } = useTheme();
+  const effectiveDark = useNoteSheetDark();
   const rawLatex = unescapeHtml(node.attrs.latex || '');
   const currentSize = node.attrs.size || 'normal';
   const sizeEm = MATH_SIZES.find((s) => s.key === currentSize)?.em || '1.05em';

@@ -34,6 +34,12 @@ export const CustomTaskList = TaskList.extend({
           return {};
         },
       },
+      collapsed: {
+        default: false,
+        parseHTML: (element) => element.getAttribute('data-list-collapsed') === 'true',
+        renderHTML: (attributes) =>
+          attributes.collapsed ? { 'data-list-collapsed': 'true' } : {},
+      },
     };
   },
 

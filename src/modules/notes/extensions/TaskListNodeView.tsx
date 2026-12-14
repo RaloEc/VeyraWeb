@@ -45,7 +45,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   const savedTitle = (node.attrs.title as string) || '';
   const isCompletedCollapsed = node.attrs.completedCollapsed !== false;
   const [localTitle, setLocalTitle] = useState(savedTitle);
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [_isEditingTitle, setIsEditingTitle] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -211,14 +211,15 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   };
 
   const hasTitle = Boolean(localTitle.trim());
-  const showTitleRow = !isNested && (hasTitle || isEditingTitle);
+  const showTitleRow = !isNested;
   const showCompletedSection = !isNested && checkedTasks > 0;
   const allCompleted = !isNested && pendingTasks === 0 && checkedTasks > 0;
+  const isListCollapsed = !isNested && Boolean(node.attrs.collapsed);
 
   return (
     <NodeViewWrapper
       as="div"
-      className={`veyra-task-list-wrapper${isNested ? ' is-nested' : ''}${hasTitle ? ' has-title' : ''}${showCompletedSection ? ' has-completed-tasks' : ''}${allCompleted ? ' all-tasks-completed' : ''}`}
+      className={`veyra-task-list-wrapper${isNested ? ' is-nested' : ''}${hasTitle ? ' has-title' : ''}${showCompletedSection ? ' has-completed-tasks' : ''}${allCompleted ? ' all-tasks-completed' : ''}${isListCollapsed ? ' is-list-collapsed' : ''}`}
       data-type="taskList-wrapper"
     >
       {!isNested && (
@@ -234,6 +235,19 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
         >
           {showTitleRow ? (
             <div className="veyra-task-list-title-row">
+              <button
+                type="button"
+                className="veyra-task-list-collapse-btn"
+                onClick={() => updateAttributes({ collapsed: !isListCollapsed })}
+                title={isListCollapsed ? 'Desplegar lista de tareas' : 'Contraer lista de tareas'}
+                aria-label={isListCollapsed ? 'Desplegar lista de tareas' : 'Contraer lista de tareas'}
+                aria-expanded={!isListCollapsed}
+              >
+                <ChevronRight
+                  size={14}
+                  className={`transition-transform duration-150 ${isListCollapsed ? '' : 'rotate-90'}`}
+                />
+              </button>
               <ListChecks className="veyra-task-list-icon" size={15} />
               <input
                 ref={inputRef}
@@ -244,7 +258,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
                 onBlur={handleBlur}
                 onKeyDown={handleKeyDown}
                 onMouseDown={(e) => e.stopPropagation()}
-                placeholder="Título de la lista..."
+                placeholder="Lista sin título"
                 aria-label="Título de la lista de tareas"
               />
               {totalTasks > 0 && (
@@ -291,7 +305,11 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
           )}
         </div>
       )}
-      <NodeViewContent data-type="taskList" data-title={savedTitle || undefined} />
+      <div className="veyra-task-list-body-collapse">
+        <div className="veyra-task-list-body-collapse-inner">
+          <NodeViewContent data-type="taskList" data-title={savedTitle || undefined} />
+        </div>
+      </div>
       {allCompleted && editor.isEditable && (
         <div contentEditable={false} className="veyra-task-list-empty-pending">
           <button

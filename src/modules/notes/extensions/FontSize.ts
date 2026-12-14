@@ -1,4 +1,5 @@
 import { Extension } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import '@tiptap/extension-text-style';
 
 declare module '@tiptap/core' {
@@ -84,6 +85,39 @@ export const FontSize = Extension.create({
             .run();
         },
     };
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('fontSizeKeepOnEnter'),
+        appendTransaction(transactions, oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null;
+          if (!newState.selection.empty) return null;
+
+          const { $from } = newState.selection;
+          // Only preserve when Enter creates a new empty paragraph
+          if ($from.parent.type.name !== 'paragraph' || $from.parent.content.size !== 0) {
+            return null;
+          }
+          if ($from.pos <= oldState.selection.$from.pos) return null;
+
+          const prevMarks = oldState.storedMarks || oldState.selection.$from.marks();
+          const fontSizeMark = prevMarks.find(
+            (m) => m.type.name === 'textStyle' && Boolean(m.attrs?.fontSize)
+          );
+          if (!fontSizeMark) return null;
+
+          const currentStored = newState.storedMarks || [];
+          const alreadyHasFontSize = currentStored.some(
+            (m) => m.type.name === 'textStyle' && Boolean(m.attrs?.fontSize)
+          );
+          if (alreadyHasFontSize) return null;
+
+          return newState.tr.addStoredMark(fontSizeMark);
+        },
+      }),
+    ];
   },
 });
 

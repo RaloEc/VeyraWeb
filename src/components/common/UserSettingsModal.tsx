@@ -1242,6 +1242,9 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     <span>Papel Oscuro</span>
                   </button>
                 </div>
+                <p className="text-[11px] text-veyra-subtle leading-relaxed">
+                  Aplica únicamente a la vista infinita. Las hojas en formato A4 se muestran siempre en blanco.
+                </p>
               </div>
 
               {/* Avanzado y Accesibilidad */}

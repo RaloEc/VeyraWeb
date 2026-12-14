@@ -50,6 +50,11 @@ import {
   getNextLargerFontSize,
   getNextSmallerFontSize,
 } from './extensions/FontSize';
+import {
+  TEXT_CASE_OPTIONS,
+  transformTextCase,
+  type TextCaseMode,
+} from './utils/textCase';
 import { useRecentEditorColors } from './hooks/useRecentEditorColors';
 import {
   TextColorPopover,
@@ -131,6 +136,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const fontMenuRef = useRef<HTMLDivElement>(null);
   const fontSizeBtnRef = useRef<HTMLButtonElement>(null);
   const fontSizeMenuRef = useRef<HTMLDivElement>(null);
+  const textCaseBtnRef = useRef<HTMLButtonElement>(null);
+  const textCaseMenuRef = useRef<HTMLDivElement>(null);
   const orderedListBtnRef = useRef<HTMLButtonElement>(null);
   const orderedListMenuRef = useRef<HTMLDivElement>(null);
 
@@ -138,6 +145,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const [isHighlightMenuOpen, setIsHighlightMenuOpen] = useState(false);
   const [isFontMenuOpen, setIsFontMenuOpen] = useState(false);
   const [isFontSizeMenuOpen, setIsFontSizeMenuOpen] = useState(false);
+  const [isTextCaseMenuOpen, setIsTextCaseMenuOpen] = useState(false);
   const [isOrderedListMenuOpen, setIsOrderedListMenuOpen] = useState(false);
 
   const [textColorCoords, setTextColorCoords] = useState<{ top: number; left: number }>({
@@ -150,6 +158,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   });
   const [fontCoords, setFontCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [fontSizeCoords, setFontSizeCoords] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
+  const [textCaseCoords, setTextCaseCoords] = useState<{ top: number; left: number }>({
     top: 0,
     left: 0,
   });
@@ -170,6 +182,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const overflowMenuRef = useRef<HTMLDivElement>(null);
   const itemWidthsRef = useRef<Map<string, number>>(new Map());
   const [visibleCount, setVisibleCount] = useState<number | null>(null);
+  const [compactHeight, setCompactHeight] = useState<number>(36);
   const [extendedHeight, setExtendedHeight] = useState<number>(82);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   const hasToggledModeRef = useRef(false);
@@ -193,6 +206,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     setIsHighlightMenuOpen(false);
     setIsFontMenuOpen(false);
     setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
     setIsOrderedListMenuOpen(false);
     setIsOverflowOpen(false);
     setToolbarMode((prev) => {
@@ -264,6 +278,13 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     if (!fontSizeBtnRef.current) return;
     setFontSizeCoords(
       clampPopoverCoords(fontSizeBtnRef.current.getBoundingClientRect(), 208, 300)
+    );
+  }, [clampPopoverCoords]);
+
+  const updateTextCasePosition = useCallback(() => {
+    if (!textCaseBtnRef.current) return;
+    setTextCaseCoords(
+      clampPopoverCoords(textCaseBtnRef.current.getBoundingClientRect(), 240, 210)
     );
   }, [clampPopoverCoords]);
 
@@ -478,6 +499,23 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   }, [recalculateVisibleCount, editor, toolbarMode]);
 
   useEffect(() => {
+    if (toolbarMode !== 'compact') return;
+    const el = toolbarTrackRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next > 0) {
+        setCompactHeight((prev) => (prev === next ? prev : next));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [toolbarMode, editor, visibleCount]);
+
+  useEffect(() => {
     if (toolbarMode !== 'extended') return;
     const el = extendedContentRef.current;
     if (!el) return;
@@ -520,6 +558,23 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       scroller.scrollTo({ left: 0, behavior: 'smooth' });
     }
   }, [isInsideTable, toolbarMode]);
+
+  useEffect(() => {
+    if (toolbarMode !== 'compact') return;
+    const el = toolbarTrackRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next > 0) {
+        setCompactHeight((prev) => (prev === next ? prev : next));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [toolbarMode, editor, visibleCount]);
 
   useEffect(() => {
     if (toolbarMode !== 'extended') return;
@@ -575,6 +630,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         !fontSizeBtnRef.current.contains(target)
       ) {
         setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
+      }
+      if (
+        textCaseMenuRef.current &&
+        !textCaseMenuRef.current.contains(target) &&
+        textCaseBtnRef.current &&
+        !textCaseBtnRef.current.contains(target)
+      ) {
+        setIsTextCaseMenuOpen(false);
       }
       if (
         orderedListMenuRef.current &&
@@ -614,6 +678,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         setIsHighlightMenuOpen(false);
         setIsFontMenuOpen(false);
         setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
         setIsOrderedListMenuOpen(false);
       } else if (isOverflowOpen) {
         setIsOverflowOpen(false);
@@ -625,6 +690,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       if (isHighlightMenuOpen) updateHighlightPosition();
       if (isFontMenuOpen) updateFontPosition();
       if (isFontSizeMenuOpen) updateFontSizePosition();
+      if (isTextCaseMenuOpen) updateTextCasePosition();
       if (isOrderedListMenuOpen) updateOrderedListPosition();
       if (isOverflowOpen) updateOverflowPosition();
     };
@@ -645,6 +711,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     isHighlightMenuOpen,
     isFontMenuOpen,
     isFontSizeMenuOpen,
+    isTextCaseMenuOpen,
     isOrderedListMenuOpen,
     isOverflowOpen,
     updateTextColorPosition,
@@ -745,6 +812,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       setIsHighlightMenuOpen(false);
       setIsFontMenuOpen(false);
       setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
       setIsOrderedListMenuOpen(false);
       setIsTextColorMenuOpen(true);
     } else {
@@ -758,6 +826,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       setIsTextColorMenuOpen(false);
       setIsFontMenuOpen(false);
       setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
       setIsOrderedListMenuOpen(false);
       setIsHighlightMenuOpen(true);
     } else {
@@ -771,6 +840,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       setIsTextColorMenuOpen(false);
       setIsHighlightMenuOpen(false);
       setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
       setIsOrderedListMenuOpen(false);
       setIsFontMenuOpen(true);
     } else {
@@ -794,6 +864,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       setIsFontSizeMenuOpen(true);
     } else {
       setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
     }
   };
 
@@ -826,6 +897,65 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     if (!editor) return;
     const prevSize = getNextSmallerFontSize(effectiveFontSize.value);
     applyFontSize(prevSize);
+  };
+
+  const toggleTextCaseMenu = () => {
+    if (!isTextCaseMenuOpen) {
+      updateTextCasePosition();
+      setIsTextColorMenuOpen(false);
+      setIsHighlightMenuOpen(false);
+      setIsFontMenuOpen(false);
+      setIsFontSizeMenuOpen(false);
+      setIsOrderedListMenuOpen(false);
+      setIsOverflowOpen(false);
+      setIsTextCaseMenuOpen(true);
+    } else {
+      setIsTextCaseMenuOpen(false);
+    }
+  };
+
+  const applyTextCase = (mode: TextCaseMode) => {
+    if (!editor) return;
+    const { state, view } = editor;
+    let from = state.selection.from;
+    let to = state.selection.to;
+
+    if (from === to && lastSelectionRef.current) {
+      from = lastSelectionRef.current.from;
+      to = lastSelectionRef.current.to;
+    }
+
+    if (from === to) {
+      setIsTextCaseMenuOpen(false);
+      return;
+    }
+
+    const slices: Array<{ from: number; to: number; text: string }> = [];
+    const caseState = { sentenceStart: true, wordStart: true };
+    state.doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isText || !node.text) return;
+      const sliceFrom = Math.max(from, pos);
+      const sliceTo = Math.min(to, pos + node.nodeSize);
+      if (sliceFrom >= sliceTo) return;
+      const raw = node.text.slice(sliceFrom - pos, sliceTo - pos);
+      slices.push({
+        from: sliceFrom,
+        to: sliceTo,
+        text: transformTextCase(raw, mode, caseState),
+      });
+    });
+
+    if (slices.length > 0) {
+      const tr = state.tr;
+      for (let i = slices.length - 1; i >= 0; i--) {
+        const s = slices[i];
+        tr.insertText(s.text, s.from, s.to);
+      }
+      view.dispatch(tr);
+      editor.chain().focus().setTextSelection({ from, to }).run();
+      lastSelectionRef.current = { from, to };
+    }
+    setIsTextCaseMenuOpen(false);
   };
 
   const handleTriggerImageUpload = () => {
@@ -1113,6 +1243,32 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       ),
     },
     {
+      id: 'text-case',
+      group: 'font',
+      isActive: isTextCaseMenuOpen,
+      render: () => (
+        <button
+          ref={textCaseBtnRef}
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggleTextCaseMenu}
+          title="Cambiar mayúsculas y minúsculas"
+          className={cn(
+            'h-6 px-1.5 rounded flex items-center justify-center gap-0.5 cursor-pointer transition-colors text-[11px] font-semibold text-veyra-muted hover:text-veyra-text hover:bg-black/10 dark:hover:bg-white/10',
+            isTextCaseMenuOpen && 'bg-black/10 dark:bg-white/10 text-veyra-text'
+          )}
+        >
+          <span>Aa</span>
+          <ChevronDown
+            className={cn(
+              'w-2.5 h-2.5 transition-transform duration-150',
+              isTextCaseMenuOpen && 'rotate-180'
+            )}
+          />
+        </button>
+      ),
+    },
+    {
       id: 'clear-format',
       group: 'font',
       isActive: false,
@@ -1311,6 +1467,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                 setIsHighlightMenuOpen(false);
                 setIsFontMenuOpen(false);
                 setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
                 setIsOrderedListMenuOpen(true);
               } else {
                 setIsOrderedListMenuOpen(false);
@@ -1731,7 +1888,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           'border-b border-veyra-border bg-veyra-surface/40 shrink-0 select-none text-xs overflow-hidden transition-[height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
           !isEditorReady && 'pointer-events-none opacity-65'
         )}
-        style={{ height: toolbarMode === 'compact' ? 36 : extendedHeight }}
+        style={{ height: toolbarMode === 'compact' ? compactHeight : extendedHeight }}
       >
         {toolbarMode === 'compact' ? (
           <div
@@ -1770,6 +1927,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                       setIsHighlightMenuOpen(false);
                       setIsFontMenuOpen(false);
                       setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
                       setIsOrderedListMenuOpen(false);
                       setIsOverflowOpen(true);
                     } else {
@@ -1879,6 +2037,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                   <div className="flex items-center gap-1">
                     {renderItem('font-family')}
                     {renderItem('font-size')}
+                    {renderItem('text-case')}
                     {renderItem('clear-format')}
                   </div>
                   <div className="flex items-center gap-0.5">
@@ -2337,6 +2496,34 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         )}
 
       {/* POPUP FLOTANTE (PORTAL): Selector de Tamaño de Texto */}
+      {isTextCaseMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={textCaseMenuRef}
+            style={{
+              position: 'fixed',
+              top: textCaseCoords.top,
+              left: textCaseCoords.left,
+              zIndex: 9999,
+            }}
+            className="p-1.5 rounded-xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-xl w-60 animate-in fade-in zoom-in-95 duration-100 select-none text-xs"
+          >
+            {TEXT_CASE_OPTIONS.map((opt) => (
+              <button
+                key={opt.mode}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => applyTextCase(opt.mode)}
+                className="w-full flex items-center px-2.5 py-1.5 rounded-lg text-xs text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 text-left transition-colors cursor-pointer"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>,
+          document.body
+        )}
+
       {isFontSizeMenuOpen &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -2356,6 +2543,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               onClick={() => {
                 applyFontSize(null);
                 setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
               }}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer mb-1',
@@ -2393,6 +2581,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                   onClick={() => {
                     applyFontSize(size.value);
                     setIsFontSizeMenuOpen(false);
+    setIsTextCaseMenuOpen(false);
                   }}
                   className={cn(
                     'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer my-0.5',

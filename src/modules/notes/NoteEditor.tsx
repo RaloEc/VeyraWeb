@@ -72,6 +72,7 @@ import {
   mmToPx,
 } from './layout/documentLayout';
 import { A4_SHEET_STYLE } from './layout/a4SheetStyle';
+import { NoteSheetThemeProvider } from './context/NoteSheetThemeContext';
 import { AICommandExtension } from './extensions/AICommandExtension';
 import { SearchAndReplaceExtension } from './extensions/SearchAndReplaceExtension';
 import { InNoteFindReplaceBar } from './components/InNoteFindReplaceBar';
@@ -156,6 +157,7 @@ export interface NoteEditorProps {
   onSelectEvent?: (eventId: string) => void;
   pendingSearchHighlight?: { noteId: string; query: string; ts: number } | null;
   onConsumeSearchHighlight?: () => void;
+  onLiveTitleChange?: (noteId: string, title: string) => void;
 }
 
 interface YjsActiveEditorProps {
@@ -193,6 +195,7 @@ interface YjsActiveEditorProps {
   skipInitialEnter?: boolean;
   pendingSearchHighlight?: { noteId: string; query: string; ts: number } | null;
   onConsumeSearchHighlight?: () => void;
+  onLiveTitleChange?: (noteId: string, title: string) => void;
 }
 
 const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
@@ -221,6 +224,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   skipInitialEnter = false,
   pendingSearchHighlight,
   onConsumeSearchHighlight,
+  onLiveTitleChange,
 }) => {
   const {
     isPremium: isSubscriptionPro,
@@ -244,6 +248,10 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   });
   const [pages, setPages] = useState<string[]>(() => Array.from(new Set(initialPages)));
   const [title, setTitle] = useState(initialMetaTitle || note.title || '');
+
+  useEffect(() => {
+    onLiveTitleChange?.(note.id, title);
+  }, [note.id, title, onLiveTitleChange]);
   const [collabUsers, setCollabUsers] = useState<CollabUser[]>([]);
   const [syncStatus, setSyncStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -467,7 +475,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     setFormatSwitchSeq((s) => s + 1);
     const timer = window.setTimeout(() => {
       setIsFormatSwitching(false);
-    }, 340);
+    }, 430);
     return () => window.clearTimeout(timer);
   }, [pageFormat]);
 
@@ -3773,7 +3781,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             </span>
           </button>
 
-          {/* Indicador LED discreto de conexión y autoguardado en esquina inferior derecha */}
+          {/* Indicador LED discreto de conexión y autoguardado en esquina inferior izquierda */}
           <div
             title={
               saveStatus === 'error'
@@ -3786,7 +3794,12 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       ? 'Conectando con Supabase Realtime...'
                       : 'Guardado'
             }
-            className="group/sync absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-2 py-1.5 rounded-full border border-black/10 dark:border-white/10 bg-veyra-card/85 backdrop-blur-sm text-[10.5px] text-veyra-muted select-none transition-all duration-200"
+            className={cn(
+              'group/sync absolute bottom-3 left-3 z-20 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-veyra-card/85 backdrop-blur-sm text-[10.5px] text-veyra-muted select-none transition-all duration-200',
+              saveStatus === 'error' || saveStatus === 'saving' || syncStatus === 'connecting'
+                ? 'px-2.5 py-1.5'
+                : 'p-2 hover:px-2.5 hover:py-1.5'
+            )}
           >
             <span
               className={cn(
@@ -3804,8 +3817,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               className={cn(
                 'overflow-hidden whitespace-nowrap transition-all duration-200 font-medium',
                 saveStatus === 'error' || saveStatus === 'saving' || syncStatus === 'connecting'
-                  ? 'max-w-[110px] opacity-100'
-                  : 'max-w-0 opacity-0 group-hover/sync:max-w-[90px] group-hover/sync:opacity-100'
+                  ? 'max-w-[110px] opacity-100 ml-1.5'
+                  : 'max-w-0 opacity-0 ml-0 group-hover/sync:max-w-[90px] group-hover/sync:opacity-100 group-hover/sync:ml-1.5'
               )}
             >
               {saveStatus === 'error'
@@ -3852,12 +3865,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       title={`Ir a la hoja ${sheetIdx + 1}`}
                       style={{ width: `${cardW}px`, height: `${cardH}px` }}
                       className={cn(
-                        'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150',
-                        isPaperLight
-                          ? 'bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)]'
-                          : isPaperDark
-                            ? 'bg-[#161619] border border-white/12 shadow-[0_8px_24px_rgb(0,0,0,0.5)]'
-                            : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/12 shadow-[0_6px_20px_rgb(0,0,0,0.14)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.65)]',
+                        'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150 bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.5)]',
                         isActive
                           ? 'ring-2 ring-accent ring-offset-2 ring-offset-[#e4e7ec] dark:ring-offset-[#0B0B0C]'
                           : 'hover:ring-2 hover:ring-accent/60'
@@ -3874,11 +3882,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       >
                         <div
                           style={{ ...A4_SHEET_STYLE, marginTop: `${-sheetIdx * A4_STRIDE_PX}px` }}
-                          className={cn(
-                            'a4-page-mode w-[210mm] min-h-[297mm] flex flex-col relative',
-                            isPaperLight && 'sheet-light-mode',
-                            isPaperDark && 'sheet-dark-mode'
-                          )}
+                          className="a4-page-mode sheet-light-mode w-[210mm] min-h-[297mm] flex flex-col relative"
                           dangerouslySetInnerHTML={{ __html: mosaicSnapshotHtml }}
                         />
                       </div>
@@ -3910,7 +3914,10 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                       : isSheetScaled
                         ? 'mx-auto relative shrink-0'
                         : 'w-full',
-                    isFormatSwitching && isNarrowSheetViewport && 'veyra-note-format-switch-mobile'
+                    isFormatSwitching &&
+                      (pageFormat === 'a4'
+                        ? 'veyra-note-format-switch-to-a4'
+                        : 'veyra-note-format-switch-to-infinite')
                   )}
                   style={
                     isMosaicMode
@@ -3931,7 +3938,15 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                   {/* Note Document Sheet (Documento central: gris carbón oscuro y sobrio / negro AMOLED si activo / Hoja A4) */}
                   <div
                     ref={docSheetRef}
-                    data-sheet-theme={isPaperLight ? 'light' : isPaperDark ? 'dark' : undefined}
+                    data-sheet-theme={
+                      pageFormat === 'a4'
+                        ? 'light'
+                        : isPaperLight
+                          ? 'light'
+                          : isPaperDark
+                            ? 'dark'
+                            : undefined
+                    }
                     style={
                       isA4Scaled
                         ? {
@@ -3962,19 +3977,11 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                               : 'veyra-note-sheet-entering'
                           : undefined,
                       isNarrowSheetViewport && isFormatSwitching && 'veyra-note-sheet-scaled',
-                      isPaperLight && 'sheet-light-mode',
-                      isPaperDark && 'sheet-dark-mode',
                       pageFormat === 'a4'
-                        ? cn(
-                          'a4-page-mode min-h-[297mm] rounded-sm mb-4',
-                          isA4Scaled ? '!w-[210mm] max-w-none' : isMosaicMode ? '!w-[210mm] max-w-none' : 'max-w-[210mm]',
-                          isPaperLight
-                            ? 'bg-white ring-1 ring-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
-                            : isPaperDark
-                              ? 'bg-[#161619] ring-1 ring-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
-                              : 'bg-white dark:bg-[#161619] ring-1 ring-slate-300 dark:ring-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
-                        )
+                        ? 'a4-page-mode sheet-light-mode min-h-[297mm] rounded-sm mb-4 bg-white ring-1 ring-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
                         : cn(
+                          isPaperLight && 'sheet-light-mode',
+                          isPaperDark && 'sheet-dark-mode',
                           'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
                           isInfiniteScaled ? 'max-w-none' : 'max-w-[760px]',
                           isPaperLight
@@ -3984,7 +3991,9 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                               : isDark && isAmoled
                                 ? 'bg-black border border-white/12 shadow-2xl'
                                 : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
-                        )
+                        ),
+                      pageFormat === 'a4' &&
+                        (isA4Scaled ? '!w-[210mm] max-w-none' : isMosaicMode ? '!w-[210mm] max-w-none' : 'max-w-[210mm]')
                     )}
                   >
                     {pageFormat === 'a4' && <style ref={a4StyleRef} />}
@@ -4030,46 +4039,19 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                           className="absolute -left-[1px] -right-[1px] h-[36px] pointer-events-none select-none z-20 flex flex-col justify-between animate-in fade-in duration-150 ease-out"
                         >
                           {/* Borde inferior de la hoja anterior + sombra de papel físico */}
-                          <div
-                            className={cn(
-                              'w-full h-[1px]',
-                              isPaperLight
-                                ? 'bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)]'
-                                : isPaperDark
-                                  ? 'bg-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.65)]'
-                                  : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.8)]'
-                            )}
-                          />
+                          <div className="w-full h-[1px] bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
 
                           {/* Espacio real entre hojas: fondo exacto del lienzo exterior */}
                           <div className="w-full flex-1 bg-[#e4e7ec] dark:bg-[#030304] flex items-center justify-center relative">
                             <div className="flex items-center gap-2">
-                              <span
-                                className={cn(
-                                  'px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95',
-                                  isPaperLight
-                                    ? 'bg-white text-slate-700 border-slate-300'
-                                    : isPaperDark
-                                      ? 'bg-[#161619] text-zinc-300 border-zinc-700'
-                                      : 'bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border border-slate-300/80 dark:border-zinc-700'
-                                )}
-                              >
+                              <span className="px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95 bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border-slate-300/80 dark:border-zinc-700">
                                 Hoja {idx + 2}
                               </span>
                             </div>
                           </div>
 
                           {/* Borde superior de la nueva hoja + sombra de papel físico */}
-                          <div
-                            className={cn(
-                              'w-full h-[1px]',
-                              isPaperLight
-                                ? 'bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)]'
-                                : isPaperDark
-                                  ? 'bg-white/10 shadow-[0_-3px_14px_rgba(0,0,0,0.6)]'
-                                  : 'bg-slate-300/90 dark:bg-white/10 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.7)]'
-                            )}
-                          />
+                          <div className="w-full h-[1px] bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.65)]" />
                         </div>
                       ))}
 
@@ -4130,7 +4112,12 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                         className={cn(
                           'w-full flex-1 flex flex-col',
                           showFormattingMarks && 'show-formatting-marks',
-                          isPaperLight ? 'text-slate-900' : isPaperDark ? 'text-[#EDEDEF]' : 'text-veyra-text'
+                          isFormatSwitching && 'veyra-note-format-content-switching',
+                          pageFormat === 'a4' || isPaperLight
+                            ? 'text-slate-900'
+                            : isPaperDark
+                              ? 'text-[#EDEDEF]'
+                              : 'text-veyra-text'
                         )}
                         onClick={(e) => {
                           const target = e.target as HTMLElement | null;
@@ -4149,7 +4136,19 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                           }
                         }}
                       >
-                        <EditorContent editor={editor} className="flex-1" />
+                        <NoteSheetThemeProvider
+                          effectiveDark={
+                            pageFormat === 'a4'
+                              ? false
+                              : isPaperLight
+                                ? false
+                                : isPaperDark
+                                  ? true
+                                  : isDark
+                          }
+                        >
+                          <EditorContent editor={editor} className="flex-1" />
+                        </NoteSheetThemeProvider>
                         <EditorBubbleMenu editor={editor} />
                         <EditorImageBubbleMenu
                           editor={editor}
@@ -4182,7 +4181,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
 
           {/* Indicador flotante de zoom del documento (solo visible cuando zoom != 100%) */}
           {docZoom !== 1 && (
-            <div className="absolute bottom-4 right-4 z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-veyra-card/90 backdrop-blur-md border border-veyra-border shadow-lg text-xs select-none animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute bottom-16 right-4 z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-veyra-card/90 backdrop-blur-md border border-veyra-border shadow-lg text-xs select-none animate-in fade-in zoom-in-95 duration-150">
               <button
                 type="button"
                 onClick={() => applyDocZoom((z) => z - 0.1)}
@@ -4336,6 +4335,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   onSelectEvent,
   pendingSearchHighlight,
   onConsumeSearchHighlight,
+  onLiveTitleChange,
 }) => {
   const [displayedState, setDisplayedState] = useState<{
     note: Note;
@@ -4656,14 +4656,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                     ? 'veyra-note-sheet-a4-entering'
                     : 'veyra-note-sheet-entering',
                 cachedFormat === 'a4'
-                  ? cn(
-                    'a4-page-mode max-w-[210mm] min-h-[297mm] rounded-sm mb-4',
-                    isPaperLight
-                      ? 'bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
-                      : isPaperDark
-                        ? 'bg-[#161619] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.45)]'
-                        : 'bg-white dark:bg-[#161619] border border-slate-300 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
-                  )
+                  ? 'a4-page-mode sheet-light-mode max-w-[210mm] min-h-[297mm] rounded-sm mb-4 bg-white border border-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
                   : cn(
                     'max-w-[760px] rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
                     isPaperLight
@@ -4692,10 +4685,10 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
               )}
 
               <div className="flex-1 space-y-3.5 animate-pulse">
-                <div className="h-3.5 w-3/4 rounded bg-black/[0.06] dark:bg-white/[0.07]" />
-                <div className="h-3.5 w-full rounded bg-black/[0.05] dark:bg-white/[0.06]" />
-                <div className="h-3.5 w-5/6 rounded bg-black/[0.05] dark:bg-white/[0.05]" />
-                <div className="h-3.5 w-2/3 rounded bg-black/[0.04] dark:bg-white/[0.04]" />
+                <div className={cn('h-3.5 w-3/4 rounded', cachedFormat === 'a4' ? 'bg-black/[0.06]' : 'bg-black/[0.06] dark:bg-white/[0.07]')} />
+                <div className={cn('h-3.5 w-full rounded', cachedFormat === 'a4' ? 'bg-black/[0.05]' : 'bg-black/[0.05] dark:bg-white/[0.06]')} />
+                <div className={cn('h-3.5 w-5/6 rounded', cachedFormat === 'a4' ? 'bg-black/[0.05]' : 'bg-black/[0.05] dark:bg-white/[0.05]')} />
+                <div className={cn('h-3.5 w-2/3 rounded', cachedFormat === 'a4' ? 'bg-black/[0.04]' : 'bg-black/[0.04] dark:bg-white/[0.04]')} />
               </div>
 
               {cachedFormat !== 'a4' && (
@@ -4706,8 +4699,8 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
             </div>
           </div>
 
-          {/* Bottom-right loading status LED pill */}
-          <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-black/10 dark:border-white/10 bg-veyra-card/85 backdrop-blur-sm text-[10.5px] text-veyra-muted">
+          {/* Bottom-left loading status LED pill */}
+          <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-black/10 dark:border-white/10 bg-veyra-card/85 backdrop-blur-sm text-[10.5px] text-veyra-muted">
             <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
             <span className="font-medium">Cargando contenido...</span>
           </div>
@@ -4747,6 +4740,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       skipInitialEnter={shellAnimPhase === 'entered'}
       pendingSearchHighlight={pendingSearchHighlight}
       onConsumeSearchHighlight={onConsumeSearchHighlight}
+      onLiveTitleChange={onLiveTitleChange}
     />
   );
 };

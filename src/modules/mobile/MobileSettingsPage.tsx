@@ -709,6 +709,9 @@ export const MobileSettingsPage: React.FC<MobileSettingsPageProps> = ({
                   </button>
                 ))}
               </div>
+              <p className="text-[11px] text-veyra-subtle leading-relaxed">
+                Solo aplica a la vista infinita; el formato A4 siempre usa hoja blanca.
+              </p>
             </div>
           </div>
         )}

@@ -452,9 +452,10 @@ export const EditorSlashMenu: React.FC<EditorSlashMenuProps> = ({ editor, onOpen
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % (filteredItems.length || 1));
-      } else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
         if (filteredItems[selectedIndex]) {
           e.preventDefault();
+          e.stopPropagation();
           executeItem(filteredItems[selectedIndex]);
         }
       } else if (e.key === 'Escape') {

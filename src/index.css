@@ -1403,6 +1403,137 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
   display: none;
 }
 
+/* Botón para contraer/desplegar subtareas en taskItem */
+.tiptap [data-type="taskList"] li > .veyra-task-collapse-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  margin-right: 2px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: rgba(161, 161, 170, 0.75);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.tiptap [data-type="taskList"] li[data-has-children="true"] > .veyra-task-collapse-btn {
+  display: inline-flex;
+}
+
+.tiptap [data-type="taskList"] li > .veyra-task-collapse-btn:hover {
+  color: var(--accent-primary, #2DD4BF);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+:is(html:not(.dark), .sheet-light-mode) .tiptap [data-type="taskList"] li > .veyra-task-collapse-btn:hover {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > .veyra-task-collapse-btn svg {
+  transform: rotate(-90deg);
+}
+
+.tiptap [data-type="taskList"] li[data-collapsed="true"] .veyra-task-list-wrapper.is-nested,
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > div > ul[data-type="taskList"],
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > div > ul,
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > div > ol,
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > ul[data-type="taskList"],
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > ul,
+.tiptap [data-type="taskList"] li[data-collapsed="true"] > ol {
+  display: none !important;
+}
+
+.veyra-task-list-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: rgba(161, 161, 170, 0.85);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.veyra-task-list-collapse-btn:hover {
+  color: var(--accent-primary, #2DD4BF);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+:is(html:not(.dark), .sheet-light-mode) .veyra-task-list-collapse-btn:hover {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+.veyra-task-list-body-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.veyra-task-list-body-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.veyra-task-list-wrapper.is-list-collapsed .veyra-task-list-body-collapse {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.veyra-task-list-wrapper.is-list-collapsed .veyra-task-list-header {
+  margin-bottom: 0 !important;
+}
+
+.veyra-task-list-wrapper.is-list-collapsed .veyra-task-list-title-row {
+  border-bottom-width: 0 !important;
+  border-bottom-color: transparent !important;
+  padding-bottom: 0.25rem !important;
+}
+
+.tiptap [data-type="taskList"] li > .veyra-task-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  margin-top: 1px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: rgba(161, 161, 170, 0.7);
+  opacity: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.tiptap [data-type="taskList"] li:hover > .veyra-task-delete-btn,
+.tiptap [data-type="taskList"] li > .veyra-task-delete-btn:focus-visible {
+  opacity: 1;
+}
+
+.tiptap [data-type="taskList"] li > .veyra-task-delete-btn:hover {
+  color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.12);
+}
+
+.tiptap[contenteditable="false"] [data-type="taskList"] li > .veyra-task-delete-btn {
+  display: none;
+}
+
 body.veyra-task-dragging-active {
   cursor: grabbing !important;
   user-select: none !important;
@@ -1559,7 +1690,7 @@ html:not(.dark) .veyra-task-drag-ghost {
 }
 
 /* Ocultar tareas completadas en la lista principal para mostrarlas en la sección colapsable */
-.tiptap .veyra-task-list-wrapper:not(.is-nested) > [data-node-view-content][data-type="taskList"] > div > li[data-checked="true"] {
+.tiptap .veyra-task-list-wrapper:not(.is-nested) > .veyra-task-list-body-collapse > .veyra-task-list-body-collapse-inner > [data-node-view-content][data-type="taskList"] > div > li[data-checked="true"] {
   display: none !important;
 }
 
@@ -3237,8 +3368,31 @@ html.dark .sheet-light-mode .veyra-table-coords-active [data-row-label]:not(.sel
 }
 
 .veyra-table .veyra-formula-editing-cell {
-  box-shadow: inset 0 0 0 2px var(--accent-primary, #2DD4BF) !important;
-  background-color: color-mix(in srgb, var(--accent-primary, #2DD4BF) 10%, transparent) !important;
+  position: relative;
+  z-index: 20;
+  background-color: #ffffff !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-primary, #2DD4BF),
+    0 6px 18px rgba(0, 0, 0, 0.16) !important;
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  text-align: left !important;
+}
+
+.dark .veyra-table .veyra-formula-editing-cell {
+  background-color: #181a1f !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-primary, #2DD4BF),
+    0 8px 24px rgba(0, 0, 0, 0.48) !important;
+}
+
+.sheet-light-mode .veyra-table .veyra-formula-editing-cell {
+  background-color: #ffffff !important;
+}
+
+.veyra-table .veyra-formula-editing-cell::before {
+  display: none !important;
 }
 
 .veyra-table-formula-mode [data-cell-coord]:not(.veyra-formula-editing-cell) {
@@ -3534,6 +3688,31 @@ html:not(.dark) .a4-page-mode .ProseMirror,
   margin-bottom: 2pt;
 }
 
+.tiptap hr,
+.ProseMirror hr {
+  border: none;
+  border-top: 1.5px solid #cbd5e1;
+  margin: 1.25rem 0;
+  height: 0;
+}
+
+.dark .tiptap hr,
+.dark .ProseMirror hr,
+.sheet-dark-mode .ProseMirror hr {
+  border-top-color: rgba(255, 255, 255, 0.22);
+}
+
+html:not(.dark) .tiptap hr,
+html:not(.dark) .ProseMirror hr,
+.sheet-light-mode .ProseMirror hr {
+  border-top-color: #cbd5e1;
+}
+
+.tiptap hr.ProseMirror-selectednode,
+.ProseMirror hr.ProseMirror-selectednode {
+  border-top-color: var(--accent-primary, #2DD4BF);
+}
+
 .a4-page-mode .ProseMirror blockquote {
   padding: 5.4pt 10.2pt 5.4pt 12pt;
   margin: 10.2pt 0;
@@ -3815,26 +3994,26 @@ html:not(.dark) .a4-page-mode .ProseMirror,
   transition:
     opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
-    max-width 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    min-height 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    padding 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-radius 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease !important;
+    max-width 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    min-height 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .veyra-note-sheet-scaled {
   transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease !important;
+    background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-@keyframes veyra-format-switch-mobile {
+@keyframes veyra-format-switch-to-a4 {
   0% {
-    opacity: 0.55;
-    transform: translate3d(0, 10px, 0) scale(0.965);
+    opacity: 0.45;
+    transform: translate3d(0, 14px, 0) scale(0.968);
   }
   100% {
     opacity: 1;
@@ -3842,10 +4021,48 @@ html:not(.dark) .a4-page-mode .ProseMirror,
   }
 }
 
-.veyra-note-format-switch-mobile {
+@keyframes veyra-format-switch-to-infinite {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, -10px, 0) scale(0.972);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes veyra-format-content-fade {
+  0% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.veyra-note-format-switch-to-a4 {
   transform-origin: center top;
   will-change: transform, opacity;
-  animation: veyra-format-switch-mobile 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: veyra-format-switch-to-a4 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.veyra-note-format-switch-to-infinite {
+  transform-origin: center top;
+  will-change: transform, opacity;
+  animation: veyra-format-switch-to-infinite 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.veyra-note-format-content-switching {
+  animation: veyra-format-content-fade 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veyra-note-format-switch-to-a4,
+  .veyra-note-format-switch-to-infinite,
+  .veyra-note-format-content-switching {
+    animation: none !important;
+  }
 }
 
 /* Smooth collapse & fade-out when deleting notes or folders (desktop & mobile) */

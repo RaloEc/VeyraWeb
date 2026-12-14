@@ -1265,9 +1265,22 @@ export const TableFormulaBar: React.FC<TableFormulaBarProps> = ({
 
   const activeEditing = formulaState?.editing ?? null;
   const activeCoord = activeEditing?.cellCoord ?? formulaState?.activeCellCoord ?? null;
+
+  let activeCellText = '';
+  if (!activeEditing && !formulaState?.activeCellFormula) {
+    const { $from } = editor.state.selection;
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d);
+      if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') {
+        activeCellText = node.textContent.replace(/\s+/g, ' ').trim();
+        break;
+      }
+    }
+  }
+
   const activeValue = activeEditing
     ? activeEditing.draftFormula
-    : formulaState?.activeCellFormula ?? '';
+    : formulaState?.activeCellFormula || activeCellText;
 
   const livePreview =
     activeEditing && activeValue.trim().startsWith('=')
@@ -1294,7 +1307,7 @@ export const TableFormulaBar: React.FC<TableFormulaBarProps> = ({
           if (!activeEditing) {
             startCellFormulaEdit(
               editor,
-              formulaState?.activeCellFormula || '=',
+              formulaState?.activeCellFormula || activeCellText || '=',
               'bar'
             );
           }
