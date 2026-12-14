@@ -468,6 +468,8 @@ export interface Database {
           token: string;
           platform: string;
           device_id: string | null;
+          device_model: string | null;
+          location: string | null;
           created_at: string | null;
           updated_at: string | null;
         };
@@ -477,6 +479,8 @@ export interface Database {
           token: string;
           platform: string;
           device_id?: string | null;
+          device_model?: string | null;
+          location?: string | null;
           created_at?: string | null;
           updated_at?: string | null;
         };
@@ -486,6 +490,8 @@ export interface Database {
           token?: string;
           platform?: string;
           device_id?: string | null;
+          device_model?: string | null;
+          location?: string | null;
           created_at?: string | null;
           updated_at?: string | null;
         };
@@ -499,6 +505,8 @@ export interface Database {
           p256dh: string;
           auth: string;
           user_agent: string | null;
+          is_pwa: boolean | null;
+          location: string | null;
           created_at: string;
           last_seen_at: string;
         };
@@ -509,6 +517,8 @@ export interface Database {
           p256dh: string;
           auth: string;
           user_agent?: string | null;
+          is_pwa?: boolean | null;
+          location?: string | null;
           created_at?: string;
           last_seen_at?: string;
         };
@@ -519,6 +529,8 @@ export interface Database {
           p256dh?: string;
           auth?: string;
           user_agent?: string | null;
+          is_pwa?: boolean | null;
+          location?: string | null;
           created_at?: string;
           last_seen_at?: string;
         };
