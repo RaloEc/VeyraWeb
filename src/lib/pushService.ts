@@ -53,6 +53,18 @@ async function persistSubscription(
   auth: string
 ): Promise<{ error: string | null }> {
   const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : null;
+  const isPwa =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches ||
+      ('standalone' in navigator && (navigator as unknown as { standalone: boolean }).standalone === true));
+
+  let location: string | null = null;
+  try {
+    const { data: locData } = await supabase.functions.invoke('get-ip-location');
+    if (locData?.location) location = locData.location;
+  } catch {
+    // Ubicación opcional
+  }
 
   const { error: rpcError } = await supabase.rpc('upsert_web_push_subscription', {
     p_endpoint: endpoint,
@@ -62,6 +74,10 @@ async function persistSubscription(
   });
 
   if (!rpcError) {
+    await supabase
+      .from('web_push_subscriptions')
+      .update({ is_pwa: isPwa, ...(location ? { location } : {}) })
+      .eq('endpoint', endpoint);
     return { error: null };
   }
 
@@ -73,6 +89,8 @@ async function persistSubscription(
       p256dh,
       auth,
       user_agent: userAgent,
+      is_pwa: isPwa,
+      ...(location ? { location } : {}),
       last_seen_at: new Date().toISOString(),
     },
     { onConflict: 'endpoint' }

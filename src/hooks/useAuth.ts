@@ -179,7 +179,7 @@ export function useAuth() {
         console.warn('[useAuth] Error consultando perfil:', error);
         if (error.code === 'PGRST301' || (error as any).status === 401 || (error as any).status === 521) {
           await clearAllWebLocalData();
-          await supabase.auth.signOut().catch(() => {});
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           setUser(null);
           setSession(null);
           setProfile(null);
@@ -203,7 +203,7 @@ export function useAuth() {
 
   const signOut = async () => {
     await clearAllWebLocalData();
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
     setUser(null);
     setSession(null);

@@ -11,8 +11,11 @@ export interface ConnectedDevice {
   endpoint?: string;
   os: string;
   browser?: string;
+  isPwa?: boolean;
+  location?: string;
   isCurrent: boolean;
   lastActive: string;
+  createdAt?: string;
   source: 'push_tokens' | 'web_push' | 'current';
 }
 
@@ -117,17 +120,20 @@ export class DeviceService {
 
           const isAndroid = item.platform === 'android';
           const isIos = item.platform === 'ios';
+          const fallbackName = isIos ? 'iPhone / iPad' : (isAndroid ? 'Dispositivo Android' : 'Dispositivo Móvil');
 
           devices.push({
             id: item.id || `push-${item.token.slice(-8)}`,
             token: item.token,
             rawDeviceId: item.device_id || undefined,
             type: isIos ? 'mobile_ios' : (isAndroid ? 'mobile_android' : 'web_browser'),
-            name: isIos ? 'iPhone / iPad' : (isAndroid ? 'Dispositivo Android' : 'Dispositivo Móvil'),
+            name: item.device_model || fallbackName,
             os: isIos ? 'Apple iOS' : (isAndroid ? 'Google Android' : 'Móvil'),
-            model: item.device_id ? `ID: ${item.device_id.slice(0, 10)}...` : undefined,
+            model: item.device_model || (item.device_id ? `ID: ${item.device_id.slice(0, 10)}...` : undefined),
+            location: item.location || undefined,
             isCurrent: false,
             lastActive: item.updated_at || item.created_at || new Date().toISOString(),
+            createdAt: item.created_at || undefined,
             source: 'push_tokens',
           });
         }
@@ -148,15 +154,19 @@ export class DeviceService {
           if (currentEndpoint && sub.endpoint === currentEndpoint) continue;
 
           const parsed = parseUserAgent(sub.user_agent || '');
+          const isPwa = Boolean(sub.is_pwa);
           devices.push({
             id: sub.id || `web-${sub.endpoint.slice(-8)}`,
             endpoint: sub.endpoint,
-            type: parsed.isMobile ? 'mobile_android' : 'web_browser',
-            name: `${parsed.browser} en ${parsed.os}`,
+            type: isPwa ? 'desktop_pwa' : (parsed.isMobile ? 'mobile_android' : 'web_browser'),
+            name: isPwa ? `${parsed.browser} (App PWA)` : `${parsed.browser} en ${parsed.os}`,
             os: parsed.os,
             browser: parsed.browser,
+            isPwa,
+            location: sub.location || undefined,
             isCurrent: false,
             lastActive: sub.last_seen_at || sub.created_at || new Date().toISOString(),
+            createdAt: sub.created_at || undefined,
             source: 'web_push',
           });
         }

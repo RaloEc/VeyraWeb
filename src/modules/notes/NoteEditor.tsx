@@ -271,21 +271,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
   const [pageFormat, setPageFormat] = useState<'infinite' | 'a4'>(() => {
-    // 1. Prioridad: Metadato Yjs de esta nota específica
-    const metaFmt = ydoc.getMap('meta').get('pageFormat');
-    if (metaFmt === 'a4' || metaFmt === 'infinite') {
-      return metaFmt;
-    }
-    // 2. Prioridad: JSON serializado en note.content de esta nota
-    if (note.content && note.content.startsWith('{')) {
-      try {
-        const parsed = JSON.parse(note.content);
-        if (parsed.pageFormat === 'a4' || parsed.pageFormat === 'infinite') {
-          return parsed.pageFormat;
-        }
-      } catch { }
-    }
-    // 3. Prioridad: Caché local individual por ID de nota, o preferencia por defecto del usuario
+    // Preferencia local independiente por dispositivo/nota (no sincronizada con otros dispositivos o colaboradores)
     if (typeof window !== 'undefined') {
       try {
         const perNote =
@@ -832,16 +818,12 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const next: 'infinite' | 'a4' = pageFormatRef.current === 'a4' ? 'infinite' : 'a4';
     setPageFormat(next);
     pageFormatRef.current = next;
-    try {
-      ydoc.getMap('meta').set('pageFormat', next);
-    } catch { }
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem(`kuraly_note_page_format_${note.id}`, next);
       } catch { }
     }
-    triggerAutoSaveRef.current?.();
-  }, [ydoc, note.id]);
+  }, [note.id]);
 
   const pageHtmlCacheRef = useRef<Map<string, string>>(new Map());
   const activePageIdRef = useRef<string>(activePageId);
@@ -1712,19 +1694,6 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         titleRef.current = remoteTitle;
         if (remoteTitle.trim() && (noteRef.current.title || '').trim() !== remoteTitle.trim()) {
           onSaveNoteRef.current(noteRef.current.id, { title: remoteTitle });
-        }
-      }
-      const remoteFormat = metaMap.get('pageFormat') as 'infinite' | 'a4' | undefined;
-      if (
-        (remoteFormat === 'a4' || remoteFormat === 'infinite') &&
-        remoteFormat !== pageFormatRef.current
-      ) {
-        setPageFormat(remoteFormat);
-        pageFormatRef.current = remoteFormat;
-        if (typeof window !== 'undefined') {
-          try {
-            localStorage.setItem(`kuraly_note_page_format_${note.id}`, remoteFormat);
-          } catch { }
         }
       }
       const remoteHf = metaMap.get('a4HeaderFooterConfig') as A4HeaderFooterConfig | undefined;

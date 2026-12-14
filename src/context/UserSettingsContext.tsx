@@ -385,7 +385,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   (payload?.targetEndpoint && myEndpoint && payload.targetEndpoint === myEndpoint);
                 if (isTarget) {
                   await clearAllWebLocalData();
-                  await supabase.auth.signOut();
+                  await supabase.auth.signOut({ scope: 'local' });
                   if (typeof window !== 'undefined') {
                     window.location.href = '/';
                   }
