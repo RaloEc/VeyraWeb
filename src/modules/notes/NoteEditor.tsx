@@ -44,6 +44,7 @@ import { EditorListNumberTooltip } from './components/EditorListNumberTooltip';
 import { BookmarkNode } from './extensions/BookmarkNode';
 import { BookmarkPrompt } from './extensions/BookmarkPromptNode';
 import { CustomLink } from './extensions/CustomLink';
+import { DocParagraphStyle } from './extensions/DocParagraphStyle';
 import { EditorWordCount } from './components/EditorWordCount';
 import {
   CustomTable,
@@ -421,6 +422,44 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     },
     [note.id, ydoc]
   );
+
+  const [headingNumbering, setHeadingNumbering] = useState<boolean>(() => {
+    try {
+      const metaVal = ydoc.getMap('meta').get('headingNumbering');
+      if (typeof metaVal === 'boolean') return metaVal;
+      const saved = localStorage.getItem(`veyra_note_heading_numbering_${note.id}`);
+      return saved === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const metaMap = ydoc.getMap('meta');
+    const syncFromMeta = () => {
+      const metaVal = metaMap.get('headingNumbering');
+      if (typeof metaVal === 'boolean') {
+        setHeadingNumbering(metaVal);
+      }
+    };
+    syncFromMeta();
+    metaMap.observe(syncFromMeta);
+    return () => {
+      metaMap.unobserve(syncFromMeta);
+    };
+  }, [ydoc]);
+
+  const handleToggleHeadingNumbering = useCallback(() => {
+    setHeadingNumbering((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(`veyra_note_heading_numbering_${note.id}`, String(next));
+        ydoc.getMap('meta').set('headingNumbering', next);
+      } catch { }
+      triggerAutoSaveRef.current?.();
+      return next;
+    });
+  }, [note.id, ydoc]);
 
   const scrollToHeaderFooterZone = useCallback(
     (zone: 'header' | 'footer', sheetIdx: number) => {
@@ -1766,6 +1805,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         Color,
         FontFamily,
         FontSize,
+        DocParagraphStyle,
         MathBlock,
         MathInline,
         KeyboardClipboard,
@@ -2409,8 +2449,10 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             }
 
             const text = (child.textContent || '').trim();
+            const isDocTitle = tag === 'p' && child.dataset.docStyle === 'title';
             const isHeading =
               /^h[1-6]$/.test(tag) ||
+              isDocTitle ||
               (tag === 'p' &&
                 text.endsWith(':') &&
                 text.length < 95 &&
@@ -2567,17 +2609,18 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                 }
               }
 
-              // Retroceder si el bloque anterior es un título o encabezado que quedaría huérfano al final de la hoja
+              // Keep with next: si un encabezado (o cadena de encabezados consecutivos) precede al bloque que desborda,
+              // arrastrarlo junto al siguiente bloque para evitar encabezados huérfanos al final de la hoja.
               let pushIdx = k;
+              const blockHeight = Math.max(0, itemBottom - itemTop);
+              const printablePageHeight = Math.max(100, A4_HEIGHT_PX - marginTopPx - marginBottomPx);
               while (pushIdx > 0 && items[pushIdx - 1].isHeadingOrLead) {
                 const prevTop =
-                  items[pushIdx - 1].topEl.getBoundingClientRect().top -
-                  sheetRect.top +
+                  (items[pushIdx - 1].topEl.getBoundingClientRect().top - sheetRect.top) / vScale +
                   totalVirtualSpacersHeight;
-                const orphanThreshold = enableVirtualPaginationRef.current
-                  ? maxPrintableY - 96
-                  : minPrintableY + 28;
-                if (prevTop > orphanThreshold) {
+                const isPrevOnCurrentSheet = prevTop >= minPrintableY - 2;
+                const canKeepTogether = item.isHeadingOrLead || blockHeight <= printablePageHeight * 0.92;
+                if (isPrevOnCurrentSheet && canKeepTogether) {
                   pushIdx -= 1;
                 } else {
                   break;
@@ -2586,8 +2629,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
 
               const target = items[pushIdx];
               const targetTop =
-                target.topEl.getBoundingClientRect().top -
-                sheetRect.top +
+                (target.topEl.getBoundingClientRect().top - sheetRect.top) / vScale +
                 totalVirtualSpacersHeight;
 
               if (targetTop > minPrintableY + 14) {
@@ -2599,7 +2641,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                 applyPushToTarget(target, desiredTop - totalVirtualSpacersHeight);
 
                 sheetRect = sheet.getBoundingClientRect();
-                itemBottom = item.bottomEl.getBoundingClientRect().bottom - sheetRect.top;
+                itemBottom =
+                  (item.bottomEl.getBoundingClientRect().bottom - sheetRect.top) / vScale;
                 minPrintableY = currentPage * STRIDE + marginTopPx;
                 maxPrintableY = currentPage * STRIDE + A4_HEIGHT_PX - marginBottomPx;
               }
@@ -3690,6 +3733,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               onExportPdf={handleOpenExportPdf}
               isInsideTable={isInsideTable}
               onSaveTableAsTemplate={handleOpenSaveTemplate}
+              headingNumbering={headingNumbering}
+              onToggleHeadingNumbering={handleToggleHeadingNumbering}
               onFocusFormulaBar={() => {
                 requestAnimationFrame(() => {
                   const inputEl = formulaBarInputRef.current;
@@ -4117,7 +4162,12 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                                   : isDark
                           }
                         >
-                          <EditorContent editor={editor} className="flex-1" />
+                          <div
+                            className="flex-1 flex flex-col"
+                            data-heading-numbering={headingNumbering ? 'true' : undefined}
+                          >
+                            <EditorContent editor={editor} className="flex-1" />
+                          </div>
                         </NoteSheetThemeProvider>
                         <EditorBubbleMenu editor={editor} />
                         <EditorImageBubbleMenu
@@ -4227,6 +4277,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               editor={editor}
               a4HeaderFooterConfig={a4HeaderFooterConfig}
               authorName={displayName}
+              headingNumbering={headingNumbering}
             />
           </div>
         </div>
@@ -4240,6 +4291,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         pages={exportPdfPages}
         headerFooterConfig={a4HeaderFooterConfig}
         userName={userName}
+        headingNumbering={headingNumbering}
       />
 
       {/* Modal de Catálogo de Plantillas */}

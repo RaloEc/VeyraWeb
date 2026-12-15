@@ -77,6 +77,17 @@ export const WORD_LAYOUT: DocumentLayout = Object.freeze({
 
 export const DEFAULT_DOCUMENT_LAYOUT: DocumentLayout = WORD_LAYOUT;
 
+export interface HeadingStyleSpec {
+  fontStack: string;
+  fontSizePt: number;
+  fontWeight: number;
+  color: string;
+  lineHeight: number;
+  marginTopPt: number;
+  marginBottomPt: number;
+  letterSpacing: string;
+}
+
 export interface DocumentTypography {
   fontStack: string;
   /** Texto normal en pt. */
@@ -87,12 +98,20 @@ export interface DocumentTypography {
   textAlign: 'left' | 'justify';
   color: string;
   titlePt: number;
+  subtitlePt: number;
   h1Pt: number;
   h2Pt: number;
   h3Pt: number;
   secondaryPt: number;
   footerPt: number;
   codePt: number;
+  headingStyles: {
+    title: HeadingStyleSpec;
+    subtitle: HeadingStyleSpec;
+    h1: HeadingStyleSpec;
+    h2: HeadingStyleSpec;
+    h3: HeadingStyleSpec;
+  };
 }
 
 /**
@@ -116,12 +135,65 @@ export const LEGACY_TYPOGRAPHY: DocumentTypography = Object.freeze({
   textAlign: 'left',
   color: 'inherit',
   titlePt: 22.5,
+  subtitlePt: 13.5,
   h1Pt: 22.5,
   h2Pt: 17.4,
   h3Pt: 15,
   secondaryPt: 9.75,
   footerPt: 9,
   codePt: 9.75,
+  headingStyles: Object.freeze({
+    title: Object.freeze({
+      fontStack: "Inter, system-ui, -apple-system, sans-serif",
+      fontSizePt: 22.5,
+      fontWeight: 700,
+      color: 'inherit',
+      lineHeight: 1.15,
+      marginTopPt: 0,
+      marginBottomPt: 4,
+      letterSpacing: '-0.025em',
+    }),
+    subtitle: Object.freeze({
+      fontStack: "Inter, system-ui, -apple-system, sans-serif",
+      fontSizePt: 13.5,
+      fontWeight: 400,
+      color: '#64748B',
+      lineHeight: 1.3,
+      marginTopPt: 2,
+      marginBottomPt: 10,
+      letterSpacing: '-0.005em',
+    }),
+    h1: Object.freeze({
+      fontStack: "Inter, system-ui, -apple-system, sans-serif",
+      fontSizePt: 22.5,
+      fontWeight: 700,
+      color: 'inherit',
+      lineHeight: 1.15,
+      marginTopPt: 12,
+      marginBottomPt: 4,
+      letterSpacing: '-0.025em',
+    }),
+    h2: Object.freeze({
+      fontStack: "Inter, system-ui, -apple-system, sans-serif",
+      fontSizePt: 17.4,
+      fontWeight: 600,
+      color: 'inherit',
+      lineHeight: 1.15,
+      marginTopPt: 10,
+      marginBottomPt: 4,
+      letterSpacing: '-0.02em',
+    }),
+    h3: Object.freeze({
+      fontStack: "Inter, system-ui, -apple-system, sans-serif",
+      fontSizePt: 15,
+      fontWeight: 600,
+      color: 'inherit',
+      lineHeight: 1.15,
+      marginTopPt: 8,
+      marginBottomPt: 2,
+      letterSpacing: '-0.015em',
+    }),
+  }),
 }) as DocumentTypography;
 
 /** Perfil tipográfico de referencia estilo Word (opt-in). */
@@ -134,12 +206,65 @@ export const WORD_TYPOGRAPHY: DocumentTypography = Object.freeze({
   textAlign: 'left',
   color: '#000000',
   titlePt: 24,
+  subtitlePt: 13,
   h1Pt: 16,
   h2Pt: 14,
   h3Pt: 12,
   secondaryPt: 10,
   footerPt: 9,
   codePt: 10,
+  headingStyles: Object.freeze({
+    title: Object.freeze({
+      fontStack: APTOS_FONT_STACK,
+      fontSizePt: 24,
+      fontWeight: 700,
+      color: '#000000',
+      lineHeight: 1.15,
+      marginTopPt: 0,
+      marginBottomPt: 4,
+      letterSpacing: '-0.02em',
+    }),
+    subtitle: Object.freeze({
+      fontStack: APTOS_FONT_STACK,
+      fontSizePt: 13,
+      fontWeight: 400,
+      color: '#595959',
+      lineHeight: 1.2,
+      marginTopPt: 2,
+      marginBottomPt: 10,
+      letterSpacing: '0em',
+    }),
+    h1: Object.freeze({
+      fontStack: APTOS_FONT_STACK,
+      fontSizePt: 16,
+      fontWeight: 700,
+      color: '#000000',
+      lineHeight: 1.15,
+      marginTopPt: 12,
+      marginBottomPt: 4,
+      letterSpacing: '-0.015em',
+    }),
+    h2: Object.freeze({
+      fontStack: APTOS_FONT_STACK,
+      fontSizePt: 14,
+      fontWeight: 600,
+      color: '#000000',
+      lineHeight: 1.15,
+      marginTopPt: 10,
+      marginBottomPt: 4,
+      letterSpacing: '-0.01em',
+    }),
+    h3: Object.freeze({
+      fontStack: APTOS_FONT_STACK,
+      fontSizePt: 12,
+      fontWeight: 600,
+      color: '#000000',
+      lineHeight: 1.15,
+      marginTopPt: 8,
+      marginBottomPt: 2,
+      letterSpacing: '-0.005em',
+    }),
+  }),
 }) as DocumentTypography;
 
 export const DEFAULT_DOCUMENT_TYPOGRAPHY: DocumentTypography = WORD_TYPOGRAPHY;
@@ -206,6 +331,19 @@ export function layoutToCssVars(layout: DocumentLayout): Record<string, string> 
   };
 }
 
+function headingStyleVars(prefix: string, spec: HeadingStyleSpec): Record<string, string> {
+  return {
+    [`--a4-${prefix}-font-family`]: spec.fontStack,
+    [`--a4-${prefix}-size`]: `${spec.fontSizePt}pt`,
+    [`--a4-${prefix}-weight`]: String(spec.fontWeight),
+    [`--a4-${prefix}-color`]: spec.color,
+    [`--a4-${prefix}-line-height`]: String(spec.lineHeight),
+    [`--a4-${prefix}-margin-top`]: `${spec.marginTopPt}pt`,
+    [`--a4-${prefix}-margin-bottom`]: `${spec.marginBottomPt}pt`,
+    [`--a4-${prefix}-letter-spacing`]: spec.letterSpacing,
+  };
+}
+
 export function typographyToCssVars(t: DocumentTypography): Record<string, string> {
   return {
     '--a4-font-family': t.fontStack,
@@ -214,11 +352,17 @@ export function typographyToCssVars(t: DocumentTypography): Record<string, strin
     '--a4-para-before': `${t.paragraphBeforePt}pt`,
     '--a4-para-after': `${t.paragraphAfterPt}pt`,
     '--a4-title-size': `${t.titlePt}pt`,
+    '--a4-subtitle-size': `${t.subtitlePt}pt`,
     '--a4-h1-size': `${t.h1Pt}pt`,
     '--a4-h2-size': `${t.h2Pt}pt`,
     '--a4-h3-size': `${t.h3Pt}pt`,
     '--a4-secondary-size': `${t.secondaryPt}pt`,
     '--a4-footer-size': `${t.footerPt}pt`,
     '--a4-code-size': `${t.codePt}pt`,
+    ...headingStyleVars('title', t.headingStyles.title),
+    ...headingStyleVars('subtitle', t.headingStyles.subtitle),
+    ...headingStyleVars('h1', t.headingStyles.h1),
+    ...headingStyleVars('h2', t.headingStyles.h2),
+    ...headingStyleVars('h3', t.headingStyles.h3),
   };
 }

@@ -42,6 +42,7 @@ import {
   MoreHorizontal,
   Search,
   FileDown,
+  ListTree,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { NOTE_FONTS, areColorsEqual } from './constants/noteFonts';
@@ -100,6 +101,8 @@ export interface EditorToolbarProps {
   isInsideTable?: boolean;
   onSaveTableAsTemplate?: () => void;
   onFocusFormulaBar?: () => void;
+  headingNumbering?: boolean;
+  onToggleHeadingNumbering?: () => void;
 }
 
 const NOOP_EDITOR = {
@@ -122,6 +125,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   isInsideTable = false,
   onSaveTableAsTemplate,
   onFocusFormulaBar,
+  headingNumbering = false,
+  onToggleHeadingNumbering,
 }) => {
   const isEditorReady = Boolean(editorProp);
   const editor = editorProp ?? NOOP_EDITOR;
@@ -394,9 +399,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       { id: 'align-right', group: 'paragraph', fallbackWidth: 28 },
       { id: 'align-justify', group: 'paragraph', fallbackWidth: 28 },
       // 4. Estilos
+      { id: 'doc-title', group: 'styles', fallbackWidth: 28 },
+      { id: 'doc-subtitle', group: 'styles', fallbackWidth: 28 },
       { id: 'h1', group: 'styles', fallbackWidth: 28 },
       { id: 'h2', group: 'styles', fallbackWidth: 28 },
       { id: 'h3', group: 'styles', fallbackWidth: 28 },
+      ...(onToggleHeadingNumbering
+        ? [{ id: 'heading-numbering', group: 'styles' as const, fallbackWidth: 28 }]
+        : []),
       // 5. Insertar
       { id: 'table', group: 'insert', fallbackWidth: 28 },
       { id: 'math', group: 'insert', fallbackWidth: 28 },
@@ -784,6 +794,12 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     }
     if (!editor) return { value: '14px', size: 14 };
 
+    if (editor.isActive('paragraph', { docStyle: 'title' })) {
+      return { value: '32px', size: 32 };
+    }
+    if (editor.isActive('paragraph', { docStyle: 'subtitle' })) {
+      return { value: '18px', size: 18 };
+    }
     if (editor.isActive('heading', { level: 1 })) {
       return { value: '30px', size: 30 };
     }
@@ -1625,6 +1641,30 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
     // 4. Estilos
     {
+      id: 'doc-title',
+      group: 'styles',
+      isActive: editor.isActive('paragraph', { docStyle: 'title' }),
+      render: () =>
+        toolBtn(
+          editor.isActive('paragraph', { docStyle: 'title' }),
+          () => editor.chain().focus().toggleDocStyle('title').run(),
+          <span className="text-[11px] font-bold leading-none tracking-tight">T</span>,
+          'Título del documento (sin jerarquía H1-H3)'
+        ),
+    },
+    {
+      id: 'doc-subtitle',
+      group: 'styles',
+      isActive: editor.isActive('paragraph', { docStyle: 'subtitle' }),
+      render: () =>
+        toolBtn(
+          editor.isActive('paragraph', { docStyle: 'subtitle' }),
+          () => editor.chain().focus().toggleDocStyle('subtitle').run(),
+          <span className="text-[11px] font-medium leading-none opacity-85">Sub</span>,
+          'Subtítulo del documento'
+        ),
+    },
+    {
       id: 'h1',
       group: 'styles',
       isActive: editor.isActive('heading', { level: 1 }),
@@ -1660,6 +1700,24 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           'Título 3'
         ),
     },
+    ...(onToggleHeadingNumbering
+      ? [
+          {
+            id: 'heading-numbering',
+            group: 'styles' as const,
+            isActive: headingNumbering,
+            render: () =>
+              toolBtn(
+                headingNumbering,
+                onToggleHeadingNumbering,
+                <ListTree className="w-3.5 h-3.5" />,
+                headingNumbering
+                  ? 'Desactivar numeración multinivel (1., 1.1., 1.1.1.)'
+                  : 'Activar numeración multinivel en encabezados'
+              ),
+          },
+        ]
+      : []),
 
     // 5. Insertar
     {

@@ -106,4 +106,23 @@ assert.deepEqual(sanitizeMargins({ top: 10, right: 12, bottom: 14, left: 16 }), 
 assert.deepEqual(sanitizeMargins({ top: -5, right: NaN, bottom: 'x', left: 999 }), LEGACY_LAYOUT.margins);
 assert.deepEqual(sanitizeMargins(null), LEGACY_LAYOUT.margins);
 
+// 10. Propiedades independientes explícitas por cada nivel (Title, Subtitle, H1, H2, H3)
+for (const key of ['title', 'subtitle', 'h1', 'h2', 'h3']) {
+  const spec = DEFAULT_DOCUMENT_TYPOGRAPHY.headingStyles[key];
+  assert.ok(spec, `headingStyles.${key} debe existir`);
+  assert.equal(typeof spec.fontStack, 'string');
+  assert.ok(spec.fontSizePt > 0);
+  assert.ok(spec.fontWeight >= 400);
+  assert.equal(typeof spec.color, 'string');
+  assert.ok(spec.lineHeight > 1);
+  assert.ok(spec.marginTopPt >= 0);
+  assert.ok(spec.marginBottomPt >= 0);
+  assert.equal(typeof spec.letterSpacing, 'string');
+  assert.equal(typo[`--a4-${key}-size`], `${spec.fontSizePt}pt`);
+  assert.equal(typo[`--a4-${key}-weight`], String(spec.fontWeight));
+  assert.equal(typo[`--a4-${key}-line-height`], String(spec.lineHeight));
+  assert.equal(typo[`--a4-${key}-margin-top`], `${spec.marginTopPt}pt`);
+  assert.equal(typo[`--a4-${key}-margin-bottom`], `${spec.marginBottomPt}pt`);
+}
+
 console.log('documentLayout: todas las comprobaciones pasaron');

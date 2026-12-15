@@ -53,6 +53,7 @@ export interface PagesSidebarProps {
   editor?: Editor | null;
   a4HeaderFooterConfig?: A4HeaderFooterConfig | null;
   authorName?: string;
+  headingNumbering?: boolean;
 }
 
 export interface PageBlock {
@@ -83,6 +84,7 @@ interface OutlineItem {
   id: string;
   text: string;
   level: number;
+  numberLabel?: string;
   pos?: number;
   sheetIndex?: number;
 }
@@ -303,6 +305,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
   editor,
   a4HeaderFooterConfig,
   authorName,
+  headingNumbering = false,
 }) => {
   const isA4Mode = pageFormat === 'a4';
 
@@ -479,6 +482,26 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
   // Extracción del Esquema (Outline / Tabla de contenidos)
   const outlineItems: OutlineItem[] = useMemo(() => {
     const items: OutlineItem[] = [];
+    const counters = [0, 0, 0];
+    const nextNumberLabel = (level: number): string | undefined => {
+      if (!headingNumbering) return undefined;
+      if (level === 1) {
+        counters[0] += 1;
+        counters[1] = 0;
+        counters[2] = 0;
+        return `${counters[0]}.`;
+      }
+      if (level === 2) {
+        counters[1] += 1;
+        counters[2] = 0;
+        return `${counters[0]}.${counters[1]}.`;
+      }
+      if (level === 3) {
+        counters[2] += 1;
+        return `${counters[0]}.${counters[1]}.${counters[2]}.`;
+      }
+      return undefined;
+    };
 
     // 1. Si tenemos el editor TipTap disponible, extraemos los headings con posición exacta
     if (editor && !editor.isDestroyed) {
@@ -492,6 +515,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                 id: `heading-pos-${pos}`,
                 text,
                 level,
+                numberLabel: nextNumberLabel(level),
                 pos,
               });
             }
@@ -507,10 +531,12 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
     pagesMeta.forEach((sheet) => {
       sheet.blocks.forEach((block) => {
         if (block.type === 'heading' && block.text.trim()) {
+          const level = block.level || 1;
           items.push({
             id: `heading-block-${sheet.id}-${block.id}`,
             text: block.text.trim(),
-            level: block.level || 1,
+            level,
+            numberLabel: nextNumberLabel(level),
             sheetIndex: sheet.index,
           });
         }
@@ -518,7 +544,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
     });
 
     return items;
-  }, [editor, pagesMeta, updateTick]);
+  }, [editor, pagesMeta, updateTick, headingNumbering]);
 
   // Filtro del esquema
   const filteredOutline = useMemo(() => {
@@ -1690,6 +1716,11 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                       )}
                     />
                     <span className="truncate flex-1 group-hover:text-accent transition-colors">
+                      {item.numberLabel && (
+                        <span className="mr-1.5 font-mono text-[10px] text-veyra-subtle tabular-nums">
+                          {item.numberLabel}
+                        </span>
+                      )}
                       {item.text}
                     </span>
                     <span className="text-[9px] font-mono text-zinc-400 dark:text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity uppercase">

@@ -5,6 +5,8 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Type,
+  AlignLeft,
   List,
   ListOrdered,
   CheckSquare,
@@ -57,6 +59,36 @@ const SLASH_ITEMS: SlashItem[] = [
         .focus()
         .deleteRange(range)
         .insertContent({ type: 'aiPrompt' })
+        .run();
+    },
+  },
+  {
+    id: 'doc-title',
+    title: 'Título del documento',
+    description: 'Título principal sin alterar la jerarquía H1-H3',
+    aliases: ['title', 'titulo', 'portada', 'principal'],
+    icon: <Type className="w-4 h-4" />,
+    action: (editor, range) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setDocStyle('title')
+        .run();
+    },
+  },
+  {
+    id: 'doc-subtitle',
+    title: 'Subtítulo',
+    description: 'Descripción o subtítulo bajo el título del documento',
+    aliases: ['subtitle', 'subtitulo', 'bajada', 'descripcion'],
+    icon: <AlignLeft className="w-4 h-4" />,
+    action: (editor, range) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setDocStyle('subtitle')
         .run();
     },
   },

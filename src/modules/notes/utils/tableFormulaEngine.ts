@@ -42,6 +42,7 @@ export const FORMULA_FUNCTION_CATALOG: FormulaFunctionInfo[] = [
   { name: 'ABS', aliases: [], syntax: 'ABS(A1)', description: 'Valor absoluto' },
   { name: 'REDONDEAR', aliases: ['ROUND'], syntax: 'REDONDEAR(A1; 2)', description: 'Redondea a N decimales' },
   { name: 'SI', aliases: ['IF'], syntax: 'SI(A1>0; "OK"; "No")', description: 'Condición lógica' },
+  { name: 'HOY', aliases: ['TODAY'], syntax: 'HOY("DD/MM/YYYY")', description: 'Fecha actual con formato opcional' },
 ];
 
 export type FormulaErrorCode = '#DIV/0!' | '#REF!' | '#CIRCULAR!' | '#NAME?' | '#ERROR!';
@@ -710,9 +711,96 @@ function callFunction(name: string, argEvaluators: Array<() => EvalValue>): Eval
       return { kind: 'number', value: roundExcel(num, digits) };
     }
 
+    case 'HOY':
+    case 'TODAY': {
+      if (args.length > 1) throw new FormulaEvalError('#ERROR!');
+      let rawFormat = 'DD/MM/YYYY';
+      if (args.length === 1) {
+        const arg = args[0];
+        if (arg.kind === 'range') throw new FormulaEvalError('#ERROR!');
+        if (arg.kind === 'string' && arg.value.trim()) {
+          rawFormat = arg.value.trim();
+        } else if (arg.kind !== 'empty' && arg.kind !== 'string') {
+          throw new FormulaEvalError('#ERROR!');
+        }
+      }
+      return { kind: 'string', value: formatTodayDate(new Date(), rawFormat) };
+    }
+
     default:
       throw new FormulaEvalError('#NAME?');
   }
+}
+
+const MONTHS_ES_FULL = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+const MONTHS_ES_SHORT = [
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+];
+const WEEKDAYS_ES_FULL = [
+  'domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado',
+];
+const WEEKDAYS_ES_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+/**
+ * Formatea una fecha para `=HOY([formato])` / `=TODAY([formato])`.
+ * Soporta tokens tipo Excel (YYYY/AAAA, YY/AA, MMMM, MMM, MM, M, DDDD, DDD, DD, D)
+ * y alias rápidos (`iso`, `corto`/`short`, `largo`/`long`).
+ */
+export function formatTodayDate(date: Date, rawPattern = 'DD/MM/YYYY'): string {
+  const trimmed = rawPattern.trim();
+  const lower = trimmed.toLowerCase();
+  const pattern =
+    lower === 'iso'
+      ? 'YYYY-MM-DD'
+      : lower === 'corto' || lower === 'short'
+        ? 'DD/MM/YYYY'
+        : lower === 'largo' || lower === 'long'
+          ? 'D de MMMM de YYYY'
+          : trimmed || 'DD/MM/YYYY';
+
+  const year = date.getFullYear();
+  const monthIdx = date.getMonth();
+  const month = monthIdx + 1;
+  const day = date.getDate();
+  const weekday = date.getDay();
+
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+
+  return pattern.replace(
+    /(?<![A-Za-zÀ-ÿ])(YYYY|AAAA|YY|AA|MMMM|MMM|MM|M|DDDD|DDD|DD|D)(?![A-Za-zÀ-ÿ])/gi,
+    (token) => {
+      switch (token.toUpperCase()) {
+        case 'YYYY':
+        case 'AAAA':
+          return String(year);
+        case 'YY':
+        case 'AA':
+          return String(year).slice(-2);
+        case 'MMMM':
+          return MONTHS_ES_FULL[monthIdx];
+        case 'MMM':
+          return MONTHS_ES_SHORT[monthIdx];
+        case 'MM':
+          return pad2(month);
+        case 'M':
+          return String(month);
+        case 'DDDD':
+          return WEEKDAYS_ES_FULL[weekday];
+        case 'DDD':
+          return WEEKDAYS_ES_SHORT[weekday];
+        case 'DD':
+          return pad2(day);
+        case 'D':
+          return String(day);
+        default:
+          return token;
+      }
+    }
+  );
 }
 
 export interface GridEvalResult {

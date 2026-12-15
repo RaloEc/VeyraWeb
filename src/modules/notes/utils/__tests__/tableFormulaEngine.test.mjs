@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   evaluateTableGrid,
   parseCellNumericValue,
+  formatTodayDate,
   FORMULA_FUNCTION_CATALOG,
 } from '../tableFormulaEngine.ts';
 
@@ -200,7 +201,26 @@ test('Alias en inglés/español y catálogo de UI (10 funciones)', () => {
     'ABS',
     'REDONDEAR',
     'SI',
+    'HOY',
   ]);
+});
+
+test('Función =HOY([formato]) / =TODAY([formato]) y tokens de fecha', () => {
+  const sampleDate = new Date(2026, 11, 5); // Sábado 5 de diciembre de 2026
+  assert.equal(formatTodayDate(sampleDate), '05/12/2026');
+  assert.equal(formatTodayDate(sampleDate, 'YYYY-MM-DD'), '2026-12-05');
+  assert.equal(formatTodayDate(sampleDate, 'AAAA-MM-DD'), '2026-12-05');
+  assert.equal(formatTodayDate(sampleDate, 'D de MMMM de YYYY'), '5 de diciembre de 2026');
+  assert.equal(formatTodayDate(sampleDate, 'DDDD, DD MMM YY'), 'sábado, 05 dic 26');
+  assert.equal(formatTodayDate(sampleDate, 'iso'), '2026-12-05');
+  assert.equal(formatTodayDate(sampleDate, 'largo'), '5 de diciembre de 2026');
+
+  const today = new Date();
+  assert.equal(evalSingle('=HOY()'), formatTodayDate(today));
+  assert.equal(evalSingle('=TODAY()'), formatTodayDate(today));
+  assert.equal(evalSingle('=HOY("YYYY-MM-DD")'), formatTodayDate(today, 'YYYY-MM-DD'));
+  assert.equal(evalSingle('=HOY("D de MMMM de YYYY")'), formatTodayDate(today, 'D de MMMM de YYYY'));
+  assert.equal(evalSingle('=HOY("DD/MM/YYYY"; "extra")'), '#ERROR!');
 });
 
 test('Formatos numéricos internacionales en parseCellNumericValue', () => {

@@ -48,6 +48,7 @@ export interface ExportPdfModalProps {
   pages: NotePage[];
   headerFooterConfig?: A4HeaderFooterConfig | null;
   userName?: string;
+  headingNumbering?: boolean;
 }
 
 export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
@@ -57,6 +58,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
   pages,
   headerFooterConfig,
   userName,
+  headingNumbering = false,
 }) => {
   const { isDark } = useTheme();
   const { isPremium, openUpgradeModal } = useSubscription();
@@ -115,8 +117,9 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
       headerFooterConfig,
       authorName: userName,
       showVeyraBranding: !isPremium,
+      headingNumbering,
     });
-  }, [isOpen, title, pages, config, isDark, previewZoom, headerFooterConfig, userName, isPremium]);
+  }, [isOpen, title, pages, config, isDark, previewZoom, headerFooterConfig, userName, isPremium, headingNumbering]);
 
   const [iframeSrcDoc, setIframeSrcDoc] = useState<string>('');
   const isIframeLoadedRef = useRef(false);
@@ -142,6 +145,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
         zoom: previewZoom,
         headerFooterConfig,
         authorName: userName,
+        headingNumbering,
       });
       iframe.contentWindow.postMessage(
         { type: 'VEYRA_PDF_UPDATE_PREVIEW', css: dynamicCss, config },
@@ -239,6 +243,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
         headerFooterConfig,
         authorName: userName,
         showVeyraBranding: !isPremium,
+        headingNumbering,
       });
       await printHtmlDocument(printHtml, title);
       trackUsage('export_pdf', 'export');

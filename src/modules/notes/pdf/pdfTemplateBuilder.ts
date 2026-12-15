@@ -89,6 +89,7 @@ export interface BuildPdfHtmlOptions {
   headerFooterConfig?: A4HeaderFooterConfig | null;
   authorName?: string;
   showVeyraBranding?: boolean;
+  headingNumbering?: boolean;
 }
 
 /**
@@ -612,14 +613,16 @@ export function buildPdfDocumentHtml(
       color: #000000;
       margin: 12pt 0 4pt 0;
       line-height: 1.15;
+      letter-spacing: -0.015em;
     }
 
     h2 {
       font-size: 1.1667em;
-      font-weight: 700;
+      font-weight: 600;
       color: #000000;
       margin: 10pt 0 4pt 0;
       line-height: 1.15;
+      letter-spacing: -0.01em;
     }
 
     h3 {
@@ -628,7 +631,58 @@ export function buildPdfDocumentHtml(
       color: #000000;
       margin: 8pt 0 2pt 0;
       line-height: 1.15;
+      letter-spacing: -0.005em;
     }
+
+    p[data-doc-style="title"] {
+      font-size: 2em;
+      font-weight: 700;
+      color: #000000;
+      margin: 0 0 4pt 0;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    p[data-doc-style="subtitle"] {
+      font-size: 1.0833em;
+      font-weight: 400;
+      color: #595959;
+      margin: 2pt 0 10pt 0;
+      line-height: 1.2;
+      letter-spacing: 0em;
+    }
+
+    ${options.headingNumbering ? `
+    #pdf-pages {
+      counter-reset: veyra-h1;
+    }
+    #pdf-pages h1 {
+      counter-increment: veyra-h1;
+      counter-reset: veyra-h2 veyra-h3;
+    }
+    #pdf-pages h2 {
+      counter-increment: veyra-h2;
+      counter-reset: veyra-h3;
+    }
+    #pdf-pages h3 {
+      counter-increment: veyra-h3;
+    }
+    #pdf-pages h1::before {
+      content: counter(veyra-h1) ". ";
+      font-variant-numeric: tabular-nums;
+      opacity: 0.78;
+    }
+    #pdf-pages h2::before {
+      content: counter(veyra-h1) "." counter(veyra-h2) ". ";
+      font-variant-numeric: tabular-nums;
+      opacity: 0.78;
+    }
+    #pdf-pages h3::before {
+      content: counter(veyra-h1) "." counter(veyra-h2) "." counter(veyra-h3) ". ";
+      font-variant-numeric: tabular-nums;
+      opacity: 0.78;
+    }
+    ` : ''}
 
     blockquote {
       border-left: 3px solid #6366F1;
@@ -1410,17 +1464,37 @@ export function buildPdfDocumentHtml(
           }
         }
 
+        function isHeadingOrLeadElement(el) {
+          if (!el) return false;
+          if (/^H[1-6]$/.test(el.tagName)) return true;
+          if (el.tagName === 'P' && el.getAttribute('data-doc-style') === 'title') return true;
+          return false;
+        }
+
         function moveToNewSheet(node) {
-          // Mueve el nodo a una hoja nueva; si lo precede un encabezado (H1-H6) lo arrastra para
-          // que no quede huérfano al final de la hoja anterior.
+          // Mueve el nodo a una hoja nueva; si lo precede una cadena de encabezados (H1-H6 / Title),
+          // los arrastra juntos (Keep with next) evitando crear hojas en blanco.
           var kids = Array.from(currentBody.children);
           var idx = kids.indexOf(node);
-          var prev = idx > 0 ? kids[idx - 1] : null;
-          var carryHeading = !!prev && /^H[1-6]$/.test(prev.tagName) && kids.length > 2;
+          var carryNodes = [];
+          var cursor = idx - 1;
+          while (cursor >= 0 && isHeadingOrLeadElement(kids[cursor])) {
+            carryNodes.unshift(kids[cursor]);
+            cursor--;
+          }
+          var canCarry = carryNodes.length > 0 && kids.length > carryNodes.length + 1;
           currentBody.removeChild(node);
-          if (carryHeading) currentBody.removeChild(prev);
+          if (canCarry) {
+            for (var c = 0; c < carryNodes.length; c++) {
+              currentBody.removeChild(carryNodes[c]);
+            }
+          }
           createNewSheet();
-          if (carryHeading) currentBody.appendChild(prev);
+          if (canCarry) {
+            for (var c = 0; c < carryNodes.length; c++) {
+              currentBody.appendChild(carryNodes[c]);
+            }
+          }
           currentBody.appendChild(node);
         }
 
