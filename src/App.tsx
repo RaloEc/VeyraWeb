@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { AuthPage } from './modules/auth/AuthPage';
 import { AuthCallbackPage } from './modules/auth/AuthCallbackPage';
@@ -19,6 +19,9 @@ import { PomodoroProvider } from './context/PomodoroContext';
 import { toast } from './lib/toast';
 import { VeyraToaster } from './components/common/VeyraToaster';
 import { PushService } from './lib/pushService';
+import { startWebTelemetrySession } from './services/telemetryService';
+
+const AdminApp = lazy(() => import('./modules/admin/AdminApp'));
 
 function AppContent() {
   const [currentPath, setCurrentPath] = useState<string>(() => {
@@ -68,8 +71,20 @@ function AuthenticatedAppContent({
   handleCallbackComplete: () => void;
 }) {
   const { user, profile, loading, signOut } = useAuth();
+  const [suspendedOverride, setSuspendedOverride] = useState(false);
 
   const userId = user?.id;
+
+  useEffect(() => {
+    if (loading || !userId) return;
+    return startWebTelemetrySession(userId);
+  }, [loading, userId]);
+
+  useEffect(() => {
+    const onSuspended = () => setSuspendedOverride(true);
+    window.addEventListener('veyra:account-suspended', onSuspended);
+    return () => window.removeEventListener('veyra:account-suspended', onSuspended);
+  }, []);
 
   useEffect(() => {
     if (loading || !userId || typeof window === 'undefined') return;
@@ -206,12 +221,58 @@ function AuthenticatedAppContent({
     );
   }
 
-  // Not authenticated -> public landing at "/" (unless ?auth=1), otherwise Auth Page
+  // Not authenticated -> public landing at "/" (unless ?auth=1 or /admin), otherwise Auth Page
   if (!user) {
     const showAuth =
       currentPath !== '/' ||
       (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('auth'));
     return showAuth ? <AuthPage /> : <LandingPage />;
+  }
+
+  // /admin route (lazy-loaded; regular users never download AdminApp bundle)
+  if (currentPath === '/admin' || currentPath.startsWith('/admin/')) {
+    return (
+      <ErrorBoundary>
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-veyra-canvas flex items-center justify-center text-xs text-veyra-muted">
+              Cargando...
+            </div>
+          }
+        >
+          <AdminApp user={user} onSignOut={signOut} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  // Suspended account gate
+  if (profile?.status === 'suspended' || suspendedOverride) {
+    return (
+      <div className="min-h-screen bg-veyra-canvas text-veyra-text flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-veyra-card border border-rose-500/30 rounded-xl p-6 text-center space-y-4">
+          <h1 className="text-lg font-bold text-rose-400">Cuenta suspendida</h1>
+          <p className="text-sm text-veyra-muted">
+            Tu cuenta ha sido suspendida temporalmente por un administrador.
+            {profile?.suspended_reason ? ` Motivo: ${profile.suspended_reason}` : ''}
+          </p>
+          <p className="text-xs text-veyra-subtle">
+            Si consideras que es un error, contacta a{' '}
+            <a href="mailto:soporte@kuraly.app" className="text-accent hover:underline">
+              soporte@kuraly.app
+            </a>
+            .
+          </p>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="px-4 py-2 rounded-lg bg-veyra-elevated border border-veyra-border text-xs font-semibold hover:bg-veyra-hover"
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    );
   }
 
   // Authenticated -> Show Main App Layout with ErrorBoundary

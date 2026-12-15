@@ -1,6 +1,7 @@
 import * as tus from 'tus-js-client';
 import { supabase } from '../supabase';
 import { buildAttachmentUri, primeSignedUrlCache } from './attachmentUriResolver';
+import { trackUsage } from '../../services/telemetryService';
 
 export type AttachmentTargetType = 'note' | 'reminder' | 'event';
 
@@ -323,6 +324,7 @@ export async function uploadFile(
   }
 
   const finalized = finalizeBody as UploadFinalizeResponse;
+  trackUsage('storage', 'upload');
 
   // Precargar la URL firmada en caché para render inmediato sin petición extra
   if (finalized.signed_url) {

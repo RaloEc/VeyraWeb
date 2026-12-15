@@ -3,6 +3,7 @@ import { toast } from '../lib/toast';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { useSubscription } from './SubscriptionContext';
+import { trackUsage } from '../services/telemetryService';
 
 export type PomodoroMode = 'work' | 'shortBreak' | 'longBreak';
 
@@ -342,6 +343,7 @@ export const PomodoroProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       };
       setState(nextState);
       broadcastState(nextState);
+      trackUsage('pomodoro', 'complete');
     } else {
       toast.info('¡Descanso terminado! Listo para enfocarte.');
       const nextState: StoredPomodoroState = {
@@ -354,6 +356,7 @@ export const PomodoroProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       };
       setState(nextState);
       broadcastState(nextState);
+      trackUsage('pomodoro', 'complete');
     }
   }, [state.isRunning, state.mode, state.completedSessions, timeLeft, durations, broadcastState]);
 

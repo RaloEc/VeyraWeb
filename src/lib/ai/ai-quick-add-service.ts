@@ -1,5 +1,6 @@
 import { supabase, supabaseUrl, supabaseAnonKey } from '../supabase';
 import { toast } from '../toast';
+import { trackUsage } from '../../services/telemetryService';
 
 export interface QuickAddReminderData {
   title: string;
@@ -321,6 +322,7 @@ export async function parseQuickAddWithAI(params: {
       }
 
       const json = await response.json();
+      trackUsage(hasAttachments ? 'ai_multimodal' : 'ai_quick_add', 'ai_request');
       if (json?.usage?.warning_80pct && json?.usage?.tier !== 'pro') {
         toast.info(
           `Has usado ${json.usage.daily_used} de ${json.usage.daily_limit} créditos de IA hoy.`,

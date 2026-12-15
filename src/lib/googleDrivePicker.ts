@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { trackUsage } from '../services/telemetryService';
 
 const SUPABASE_URL = (
   import.meta.env.VITE_SUPABASE_URL || 'https://rrwoompvuggcczggfgiq.supabase.co'
@@ -365,6 +366,10 @@ export async function attachDriveFilesToTarget(
 
   if (res.status !== 200 && res.status !== 422) {
     throw new Error(json?.error || `Error al adjuntar archivos desde Drive (${res.status}).`);
+  }
+
+  if (json?.ok) {
+    trackUsage('google_drive', 'upload');
   }
 
   return {

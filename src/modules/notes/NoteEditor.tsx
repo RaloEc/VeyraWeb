@@ -1014,6 +1014,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   // Si llega una actualización por Realtime (postgres_changes) del título de la nota desde móvil, reflejarla en el documento abierto
   const prevNoteTitlePropRef = useRef<string | undefined>(note.title);
   useEffect(() => {
+    if (isSwitchingNote) return;
     if (prevNoteTitlePropRef.current === note.title) return;
     prevNoteTitlePropRef.current = note.title;
     const incomingTitle = (note.title || '').trim();
@@ -1025,7 +1026,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       setTitle(incomingTitle);
       titleRef.current = incomingTitle;
     }
-  }, [note.title]);
+  }, [note.title, isSwitchingNote]);
 
   // Keep refs up to date
   useEffect(() => {
@@ -4333,6 +4334,11 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
   useEffect(() => {
     latestNoteRef.current = note;
+    if (!note) return;
+    setDisplayedState((prev) => {
+      if (!prev || prev.data.noteId !== note.id || prev.note === note) return prev;
+      return { ...prev, note };
+    });
   }, [note]);
 
   // Destroy each YjsLoadedNote only AFTER its YjsActiveEditor child unmounts and flushes unmount save

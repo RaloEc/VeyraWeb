@@ -9,6 +9,7 @@ import {
 import { localDB } from '../lib/db/local-db';
 import { syncEngine } from '../lib/sync/syncEngine';
 import { extractHashtags, syncItemTags } from '../lib/tagUtils';
+import { trackUsage } from '../services/telemetryService';
 
 export type CalendarEvent = Database['public']['Tables']['events']['Row'];
 
@@ -271,6 +272,7 @@ export function useEvents(userId?: string) {
 
       // 3. Outbox
       await syncEngine.enqueue('events', 'upsert', newId, insertData, nowMs);
+      trackUsage('events', 'create');
 
       const allEventTags = Array.from(
         new Set([

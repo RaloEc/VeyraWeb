@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { trackUsage } from '../services/telemetryService';
 import type { Database } from '../types/database';
 
 export type CollabTargetType = 'note' | 'folder' | 'reminder' | 'event';
@@ -212,6 +213,7 @@ export const CollaborationService = {
       `${actor.actorName} compartió este elemento`
     ).catch(() => {});
 
+    trackUsage('collaboration', 'share');
     return { invitation: data, inviteUrl };
   },
 

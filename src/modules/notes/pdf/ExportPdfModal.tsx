@@ -38,6 +38,7 @@ import { useSubscription } from '../../../context/SubscriptionContext';
 import { ProBadge } from '../../../components/common/ProBadge';
 import { cn } from '../../../lib/utils';
 import { toast } from '../../../lib/toast';
+import { trackUsage } from '../../../services/telemetryService';
 import type { A4HeaderFooterConfig } from '../components/A4HeaderFooterTypes';
 
 export interface ExportPdfModalProps {
@@ -240,6 +241,7 @@ export const ExportPdfModal: React.FC<ExportPdfModalProps> = ({
         showVeyraBranding: !isPremium,
       });
       await printHtmlDocument(printHtml, title);
+      trackUsage('export_pdf', 'export');
       const toastId = toast.success('Documento preparado en alta definición vectorial', {
         duration: 3500,
       });

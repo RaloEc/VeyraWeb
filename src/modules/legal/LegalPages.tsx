@@ -147,6 +147,12 @@ export const PrivacyPolicyPage: React.FC = () => {
             <strong className="text-veyra-text">Metadatos técnicos y notificaciones:</strong> suscripciones Web Push o
             tokens de notificación del dispositivo (Expo/FCM) para entregar alertas programadas.
           </li>
+          <li>
+            <strong className="text-veyra-text">Métricas operativas sin contenido privado:</strong> contadores agregados
+            de uso de funcionalidades (por ejemplo, creación de notas, recordatorios, eventos, solicitudes de IA,
+            almacenamiento consumido, plataforma y país aproximado) estrictamente separados del contenido privado. Nunca
+            registramos títulos, cuerpos de notas, descripciones, archivos ni prompts o respuestas de IA en analítica.
+          </li>
         </ul>
       </section>
 

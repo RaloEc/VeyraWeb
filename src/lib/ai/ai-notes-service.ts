@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { trackUsage } from '../../services/telemetryService';
 import { isVeyraAttachmentUri, resolveAttachmentUri } from '../storage';
 import {
   extractPlainTextLength,
@@ -417,6 +418,7 @@ export async function generateNoteContentWithAI(
     }
 
     const normalized = normalizeAIResponse(data, context);
+    trackUsage('ai_notes', 'ai_request');
     return { success: true as const, data: normalized, usage: data.usage };
   } catch (err: any) {
     clearTimeout(timeoutId);

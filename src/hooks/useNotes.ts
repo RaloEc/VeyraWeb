@@ -5,6 +5,7 @@ import type { Database } from '../types/database';
 import { localDB } from '../lib/db/local-db';
 import { syncEngine } from '../lib/sync/syncEngine';
 import { extractHashtags, syncItemTags } from '../lib/tagUtils';
+import { trackUsage } from '../services/telemetryService';
 
 export function useNotes(userId?: string, initialNoteId?: string | null) {
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -463,6 +464,7 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
 
     await localDB.notes.put(newNote);
     await syncEngine.enqueue('notes', 'upsert', id, newNote, nowMs);
+    trackUsage('notes', 'create');
 
     // Si hay conexión, sincronizar de inmediato con Supabase para evitar condiciones de carrera con Yjs
     if (syncEngine.isOnline()) {

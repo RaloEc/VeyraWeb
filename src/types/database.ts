@@ -63,6 +63,15 @@ export interface Database {
           is_premium: boolean | null;
           onboarding_completed: boolean | null;
           updated_at: string | null;
+          created_at?: string | null;
+          last_seen_at?: string | null;
+          country?: string | null;
+          region?: string | null;
+          status?: string | null;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
+          app_platform?: string | null;
+          app_version?: string | null;
         };
         Insert: {
           id: string;
@@ -72,6 +81,15 @@ export interface Database {
           is_premium?: boolean | null;
           onboarding_completed?: boolean | null;
           updated_at?: string | null;
+          created_at?: string | null;
+          last_seen_at?: string | null;
+          country?: string | null;
+          region?: string | null;
+          status?: string | null;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
+          app_platform?: string | null;
+          app_version?: string | null;
         };
         Update: {
           id?: string;
@@ -81,6 +99,15 @@ export interface Database {
           is_premium?: boolean | null;
           onboarding_completed?: boolean | null;
           updated_at?: string | null;
+          created_at?: string | null;
+          last_seen_at?: string | null;
+          country?: string | null;
+          region?: string | null;
+          status?: string | null;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
+          app_platform?: string | null;
+          app_version?: string | null;
         };
         Relationships: [];
       };
@@ -826,6 +853,92 @@ export interface Database {
           p_user_agent?: string | null;
         };
         Returns: undefined;
+      };
+      log_usage_event: {
+        Args: {
+          p_feature: string;
+          p_action: string;
+          p_platform?: string;
+          p_app_version?: string | null;
+          p_tokens?: number | null;
+          p_country?: string | null;
+          p_region?: string | null;
+        };
+        Returns: Json;
+      };
+      my_staff_identity: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      admin_get_overview: {
+        Args: { p_days?: number };
+        Returns: Json;
+      };
+      admin_list_users: {
+        Args: {
+          p_search?: string | null;
+          p_tier?: string | null;
+          p_status?: string | null;
+          p_sub_status?: string | null;
+          p_country?: string | null;
+          p_active_within_days?: number | null;
+          p_sort_by?: string;
+          p_sort_dir?: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
+      admin_get_user_detail: {
+        Args: { p_user_id: string };
+        Returns: Json;
+      };
+      admin_get_analytics: {
+        Args: { p_days?: number };
+        Returns: Json;
+      };
+      admin_get_geography: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      admin_get_infrastructure: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      admin_list_audit_logs: {
+        Args: {
+          p_action?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
+      admin_list_staff: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      admin_upsert_staff_member: {
+        Args: {
+          p_email: string;
+          p_role: string;
+          p_active?: boolean;
+          p_notes?: string | null;
+        };
+        Returns: Json;
+      };
+      admin_set_role_permissions: {
+        Args: {
+          p_role: string;
+          p_permissions: string[];
+        };
+        Returns: Json;
+      };
+      admin_update_settings: {
+        Args: {
+          p_key: string;
+          p_value: Json;
+        };
+        Returns: Json;
       };
     };
     Enums: {

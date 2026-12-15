@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { localDB, type UserTemplateRecord } from '../../../lib/db/local-db';
 import { syncEngine } from '../../../lib/sync/syncEngine';
+import { trackUsage } from '../../../services/telemetryService';
 import { NOTE_TEMPLATES, type NoteTemplate, type TemplateType, type TemplateCategory } from './templatesData';
 
 export const CATEGORY_LABELS: Record<TemplateCategory, string> = {
@@ -126,6 +127,7 @@ export function useTemplates(currentUserId?: string) {
       await syncEngine.enqueue('note_templates', 'upsert', id, newRecord, now);
 
       await loadTemplates();
+      trackUsage('templates', 'create');
       return newRecord;
     },
     [currentUserId, loadTemplates]

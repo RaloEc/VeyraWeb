@@ -8,6 +8,7 @@ import { syncEngine } from '../lib/sync/syncEngine';
 import { extractHashtags, syncItemTags } from '../lib/tagUtils';
 import { CollaborationService } from '../lib/collaborationService';
 import { triggerReminderCompletionCelebration } from '../lib/celebrationEffects';
+import { trackUsage } from '../services/telemetryService';
 
 function formatSharedOwnerName(rawName?: string | null, email?: string | null): string | undefined {
   let display = rawName?.trim() || undefined;
@@ -450,6 +451,7 @@ export function useReminders(userId?: string) {
       if (extractedTags.length > 0) {
         syncItemTags(userId, 'reminder', newId, extractedTags).catch(() => {});
       }
+      trackUsage('reminders', 'create');
 
       return newId;
     },
@@ -468,6 +470,7 @@ export function useReminders(userId?: string) {
 
       // Microinteraction celebratory confetti, emoji & sound when completing
       if (nextStatus === 'completed') {
+        trackUsage('reminders', 'complete');
         const todayEnd = new Date();
         todayEnd.setHours(23, 59, 59, 999);
         const todayEndMs = todayEnd.getTime();
