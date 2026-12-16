@@ -43,7 +43,7 @@ export const AdminGate: React.FC<AdminGateProps> = ({ userEmail, onSignOut, chil
           }
           const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
             factorType: 'totp',
-            friendlyName: 'Veyra Admin',
+            friendlyName: 'index Admin',
           });
           if (enrollErr) {
             setError(enrollErr.message);
@@ -155,7 +155,7 @@ export const AdminGate: React.FC<AdminGateProps> = ({ userEmail, onSignOut, chil
                 1Password, Authy, etc.) antes de acceder al panel operativo.
               </p>
               <div className="bg-white p-3 rounded-lg w-fit mx-auto border border-veyra-border">
-                <img src={enrollQr} alt="QR MFA Veyra Admin" className="w-44 h-44" />
+                <img src={enrollQr} alt="QR MFA index Admin" className="w-44 h-44" />
               </div>
               {enrollSecret && (
                 <div className="flex items-center justify-between gap-2 bg-veyra-elevated border border-veyra-border rounded-lg px-3 py-2">

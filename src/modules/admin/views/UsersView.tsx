@@ -187,7 +187,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ permissions, initialCountr
             disabled={items.length === 0}
             onClick={() =>
               downloadCsv(
-                `veyra_usuarios_${new Date().toISOString().slice(0, 10)}.csv`,
+                `index_usuarios_${new Date().toISOString().slice(0, 10)}.csv`,
                 [
                   'ID',
                   'Nombre',

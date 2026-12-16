@@ -4,7 +4,7 @@ import type { Folder, Note, NoteContentPaginated } from '../types/notes';
 import type { Database } from '../types/database';
 import { localDB } from '../lib/db/local-db';
 import { syncEngine } from '../lib/sync/syncEngine';
-import { extractHashtags, syncItemTags } from '../lib/tagUtils';
+import { extractHashtagsFromNote, syncItemTags } from '../lib/tagUtils';
 import { trackUsage } from '../services/telemetryService';
 
 export function useNotes(userId?: string, initialNoteId?: string | null) {
@@ -18,6 +18,7 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
   const initialNoteIdRef = useRef<string | null | undefined>(initialNoteId);
   const deletedNoteIdsRef = useRef<Set<string>>(new Set());
   const selectedNoteIdRef = useRef<string | null>(selectedNoteId);
+  const lastSyncedNoteTagsRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     selectedNoteIdRef.current = selectedNoteId;
@@ -466,6 +467,13 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
     await syncEngine.enqueue('notes', 'upsert', id, newNote, nowMs);
     trackUsage('notes', 'create');
 
+    const initialTags = extractHashtagsFromNote(newNote.title, newNote.content);
+    const initialTagSig = [...initialTags].sort().join(',');
+    lastSyncedNoteTagsRef.current.set(id, initialTagSig);
+    if (initialTags.length > 0) {
+      syncItemTags(userId, 'note', id, initialTags).catch(() => {});
+    }
+
     // Si hay conexión, sincronizar de inmediato con Supabase para evitar condiciones de carrera con Yjs
     if (syncEngine.isOnline()) {
       (async () => {
@@ -584,9 +592,15 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
     await localDB.notes.update(id, optimisticUpdates);
     await syncEngine.enqueue('notes', 'upsert', id, updatePayload, nowMs);
 
-    if (updates.title !== undefined) {
-      const noteTags = extractHashtags(updates.title);
-      syncItemTags(userId, 'note', id, noteTags).catch(() => { });
+    if (updates.title !== undefined || hasContentUpdate) {
+      const effectiveTitle = updates.title !== undefined ? updates.title : currentNote.title;
+      const effectiveContent = hasContentUpdate ? serializedContent : currentNote.content;
+      const noteTags = extractHashtagsFromNote(effectiveTitle, effectiveContent);
+      const tagSignature = [...noteTags].sort().join(',');
+      if (lastSyncedNoteTagsRef.current.get(id) !== tagSignature) {
+        lastSyncedNoteTagsRef.current.set(id, tagSignature);
+        syncItemTags(userId, 'note', id, noteTags).catch(() => { });
+      }
     }
   };
 

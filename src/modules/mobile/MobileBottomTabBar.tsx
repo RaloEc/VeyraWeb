@@ -12,12 +12,28 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { CreateWithVeyraAssistant } from '../../components/common/CreateWithVeyraAssistant';
+import { AssistantChat } from '../../components/assistant/AssistantChat';
+import { isAssistantChatEnabled, useUserSettings } from '../../context/UserSettingsContext';
+import type {
+  AssistantEventInput,
+  AssistantFolderInput,
+  AssistantNoteInput,
+  AssistantReminderInput,
+} from '../../core/assistant/types';
 import { cn } from '../../lib/utils';
 
 export type MobileTab = 'agenda' | 'notes';
 export type MobileBottomMorph = 'none' | 'create' | 'profile';
 
 export interface MobileBottomTabBarProps {
+  userId?: string;
+  events?: AssistantEventInput[];
+  reminders?: AssistantReminderInput[];
+  notes?: AssistantNoteInput[];
+  folders?: AssistantFolderInput[];
+  onSelectEvent?: (eventId: string) => void;
+  onSelectReminder?: (reminderId: string) => void;
+  onSelectNote?: (noteId: string) => void;
   activeTab: MobileTab;
   userInitial: string;
   userName?: string;
@@ -54,6 +70,14 @@ export interface MobileBottomTabBarProps {
 }
 
 export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
+  userId,
+  events = [],
+  reminders = [],
+  notes = [],
+  folders = [],
+  onSelectEvent,
+  onSelectReminder,
+  onSelectNote,
   activeTab,
   userInitial,
   userName,
@@ -73,6 +97,8 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
   onSaveEvent,
   onSaveNote,
 }) => {
+  const { settings } = useUserSettings();
+  const useAssistantChatUI = isAssistantChatEnabled(settings);
   const isMorphed = activeMorph !== 'none';
   const displayName = userName || userEmail?.split('@')[0] || 'Usuario';
 
@@ -100,16 +126,47 @@ export const MobileBottomTabBar: React.FC<MobileBottomTabBarProps> = ({
         >
           {activeMorph === 'create' ? (
             <div className="animate-in fade-in zoom-in-95 duration-200">
-              <CreateWithVeyraAssistant
-                onClose={() => onChangeMorph('none')}
-                onManualReminder={onCreateReminder}
-                onManualEvent={onCreateEvent}
-                onManualNote={onCreateNote}
-                onSaveReminder={onSaveReminder}
-                onSaveEvent={onSaveEvent}
-                onSaveNote={onSaveNote}
-                autoFocus={false}
-              />
+              {useAssistantChatUI ? (
+                <AssistantChat
+                  variant="modal"
+                  userId={userId}
+                  events={events}
+                  reminders={reminders}
+                  notes={notes}
+                  folders={folders}
+                  onClose={() => onChangeMorph('none')}
+                  onManualReminder={onCreateReminder}
+                  onManualEvent={onCreateEvent}
+                  onManualNote={onCreateNote}
+                  onSaveReminder={onSaveReminder}
+                  onSaveEvent={onSaveEvent}
+                  onSaveNote={onSaveNote}
+                  onSelectEvent={(id) => {
+                    onChangeMorph('none');
+                    onSelectEvent?.(id);
+                  }}
+                  onSelectReminder={(id) => {
+                    onChangeMorph('none');
+                    onSelectReminder?.(id);
+                  }}
+                  onSelectNote={(id) => {
+                    onChangeMorph('none');
+                    onSelectNote?.(id);
+                  }}
+                  autoFocus={false}
+                />
+              ) : (
+                <CreateWithVeyraAssistant
+                  onClose={() => onChangeMorph('none')}
+                  onManualReminder={onCreateReminder}
+                  onManualEvent={onCreateEvent}
+                  onManualNote={onCreateNote}
+                  onSaveReminder={onSaveReminder}
+                  onSaveEvent={onSaveEvent}
+                  onSaveNote={onSaveNote}
+                  autoFocus={false}
+                />
+              )}
             </div>
           ) : activeMorph === 'profile' ? (
             <div className="space-y-3.5 animate-in fade-in zoom-in-95 duration-200">

@@ -5,6 +5,10 @@ import { localDB } from './db/local-db';
  */
 export async function clearAllWebLocalData(): Promise<void> {
   try {
+    await Promise.all([
+      localDB.assistant_messages.clear().catch(() => {}),
+      localDB.assistant_threads.clear().catch(() => {}),
+    ]);
     await localDB.delete();
   } catch {
     // ignore localDB delete error

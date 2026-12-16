@@ -249,7 +249,7 @@ export const SettingsStaffView: React.FC<{
                 required
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="correo@usuario.com (debe tener cuenta en Veyra)"
+                placeholder="correo@usuario.com (debe tener cuenta en index)"
                 className="flex-1 min-w-[220px] px-3 py-2 rounded-lg bg-veyra-elevated border border-veyra-border text-xs"
               />
               <select

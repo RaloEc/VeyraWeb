@@ -47,6 +47,33 @@ export interface ItemTagRecord {
   tag_id: string;
 }
 
+export interface AssistantThreadRecord {
+  id: string;
+  user_id: string;
+  title: string;
+  created_at_ms: number;
+  updated_at_ms: number;
+  last_modified_ms: number;
+  deleted: number;
+}
+
+export interface AssistantMessageRecord {
+  id: string;
+  thread_id: string;
+  user_id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  references_json: Array<{ type: 'event' | 'reminder' | 'note'; id: string; title?: string }>;
+  proposal_json: unknown | null;
+  proposal_status: 'pending' | 'confirmed' | 'discarded' | null;
+  attachment_meta: { kind: 'image' | 'audio' | 'file'; name: string } | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  created_at_ms: number;
+  last_modified_ms: number;
+  deleted: number;
+}
+
 export interface OutboxEntry {
   id?: number;
   table:
@@ -58,7 +85,9 @@ export interface OutboxEntry {
     | 'note_templates'
     | 'compliance_events'
     | 'tags'
-    | 'item_tags';
+    | 'item_tags'
+    | 'assistant_threads'
+    | 'assistant_messages';
   op: 'upsert' | 'delete';
   record_id: string;
   payload: any;
@@ -84,6 +113,8 @@ export class VeyraLocalDB extends Dexie {
   compliance_events!: Table<ComplianceEventRecord, string>;
   tags!: Table<TagRecord, string>;
   item_tags!: Table<ItemTagRecord, [string, string, string]>;
+  assistant_threads!: Table<AssistantThreadRecord, string>;
+  assistant_messages!: Table<AssistantMessageRecord, string>;
   outbox!: Table<OutboxEntry, number>;
   sync_metadata!: Table<SyncMetadata, string>;
 
@@ -108,6 +139,11 @@ export class VeyraLocalDB extends Dexie {
       compliance_events: 'id, user_id, reminder_id, event_type, timestamp_ms, synced',
       tags: 'id, user_id, slug, name, updated_at',
       item_tags: '[item_type+item_id+tag_id], user_id, item_type, item_id, tag_id',
+    });
+
+    this.version(4).stores({
+      assistant_threads: 'id, user_id, updated_at_ms, last_modified_ms, deleted',
+      assistant_messages: 'id, thread_id, user_id, created_at_ms, last_modified_ms, deleted',
     });
   }
 }

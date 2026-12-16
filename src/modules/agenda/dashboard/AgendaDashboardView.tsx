@@ -13,7 +13,9 @@ import { useSharedNotes } from './useSharedNotes';
 import { EventModal } from '../EventModal';
 import { ReminderModal } from '../../reminders/ReminderModal';
 import { CreateWithVeyraAssistant } from '../../../components/common/CreateWithVeyraAssistant';
+import { AssistantChat } from '../../../components/assistant/AssistantChat';
 import { FloatingKuralyPanel } from '../../../components/common/FloatingKuralyPanel';
+import { isAssistantChatEnabled, useUserSettings } from '../../../context/UserSettingsContext';
 
 export interface AgendaDashboardViewProps {
   eventsHook?: ReturnType<typeof useEvents>;
@@ -66,6 +68,8 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
   const [isQuickAIMinimized, setIsQuickAIMinimized] = useState(false);
   const [isQuickAIExpanded, setIsQuickAIExpanded] = useState(false);
   const [isQuickModalWide, setIsQuickModalWide] = useState(false);
+  const { settings } = useUserSettings();
+  const useAssistantChatUI = isAssistantChatEnabled(settings);
 
   const { sharedNotes } = useSharedNotes(currentUserId, allNotes);
 
@@ -298,6 +302,52 @@ export const AgendaDashboardView: React.FC<AgendaDashboardViewProps> = ({
             onSave={handleSaveReminder}
             placement="embedded"
             onAdvancedChange={setIsQuickModalWide}
+          />
+        ) : useAssistantChatUI ? (
+          <AssistantChat
+            userId={currentUserId}
+            events={events}
+            reminders={remindersHook?.reminders || []}
+            notes={allNotes}
+            folders={folders}
+            variant="sidebar"
+            onMinimize={() => setIsQuickAIMinimized(true)}
+            onClose={() => {
+              setIsQuickAIModalOpen(false);
+              setIsQuickAIMinimized(false);
+              setIsQuickAIExpanded(false);
+            }}
+            onHasProposalChange={setIsQuickAIExpanded}
+            onManualReminder={() => {
+              setIsQuickAIMinimized(false);
+              setIsReminderModalOpen(true);
+            }}
+            onManualEvent={() => {
+              setIsQuickAIMinimized(false);
+              setIsEventModalOpen(true);
+            }}
+            onManualNote={handleOpenNewNote}
+            onSaveReminder={async (payload) => await remindersHook?.createReminder(payload)}
+            onSaveEvent={async (payload) => await eventsHook?.createEvent(payload)}
+            onSaveNote={async (title, contentHtml) => {
+              const created = await onCreateNote(null, null, title, contentHtml);
+              if (created && typeof created === 'object' && 'id' in created && created.id) {
+                onSelectNote(created.id);
+              }
+            }}
+            onSelectEvent={(id) => {
+              setIsQuickAIMinimized(true);
+              onSelectEvent(id);
+            }}
+            onSelectReminder={(id) => {
+              setIsQuickAIMinimized(true);
+              onSelectReminder(id);
+            }}
+            onSelectNote={(id) => {
+              setIsQuickAIMinimized(true);
+              onSelectNote(id);
+            }}
+            autoFocus={true}
           />
         ) : (
           <CreateWithVeyraAssistant

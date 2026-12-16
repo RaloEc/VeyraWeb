@@ -20,6 +20,7 @@ import { AnalyticsView } from './views/AnalyticsView';
 import { InfrastructureView } from './views/InfrastructureView';
 import { GeographyView } from './views/GeographyView';
 import { SettingsStaffView } from './views/SettingsStaffView';
+import { IndexWordmark } from '../../components/common/IndexWordmark';
 
 interface AdminShellProps {
   identity: StaffIdentity;
@@ -112,8 +113,10 @@ export const AdminShell: React.FC<AdminShellProps> = ({ identity, userEmail, onS
         <div className="p-4 border-b border-veyra-border flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-accent" />
-              <span className="font-display font-bold text-sm tracking-wide">VEYRA ADMIN</span>
+              <IndexWordmark className="text-[18px] text-veyra-text" />
+              <span className="text-[11px] font-display font-bold tracking-wider uppercase px-1.5 py-0.5 rounded bg-accent/15 text-accent border border-accent/25">
+                ADMIN
+              </span>
             </div>
             <p className="text-[11px] text-veyra-muted mt-0.5 truncate max-w-[180px]">
               {userEmail}

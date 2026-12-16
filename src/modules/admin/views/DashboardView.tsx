@@ -104,7 +104,7 @@ export const DashboardView: React.FC<{ permissions: Set<AdminPermission> }> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-veyra-text">Resumen general de Veyra</h2>
+          <h2 className="text-sm font-semibold text-veyra-text">Resumen general de index</h2>
           <p className="text-xs text-veyra-muted">
             Métricas globales en tiempo real (conteos y metadatos, sin contenido privado)
           </p>
@@ -142,7 +142,7 @@ export const DashboardView: React.FC<{ permissions: Set<AdminPermission> }> = ({
           info={{
             title: 'Usuarios registrados',
             whatItMeans:
-              'Total histórico de cuentas creadas en Veyra, junto con cuántas están suspendidas actualmente.',
+              'Total histórico de cuentas creadas en index, junto con cuántas están suspendidas actualmente.',
             status: data.users.suspended > 0 ? 'attention' : 'good',
             statusLabel: data.users.suspended > 0 ? 'Revisar' : 'Saludable',
             insight:
@@ -160,7 +160,7 @@ export const DashboardView: React.FC<{ permissions: Set<AdminPermission> }> = ({
           info={{
             title: 'Usuarios activos (DAU / WAU / MAU)',
             whatItMeans:
-              'Mide cuántas personas únicas abrieron o usaron Veyra en las últimas 24 horas (DAU), 7 días (WAU) y 30 días (MAU).',
+              'Mide cuántas personas únicas abrieron o usaron index en las últimas 24 horas (DAU), 7 días (WAU) y 30 días (MAU).',
             status: data.users.mau === 0 ? 'neutral' : stickiness >= 25 && mauPct >= 40 ? 'good' : 'attention',
             statusLabel:
               data.users.mau === 0
@@ -244,7 +244,7 @@ export const DashboardView: React.FC<{ permissions: Set<AdminPermission> }> = ({
           icon={<Calendar className="w-4 h-4" />}
           info={{
             title: 'Eventos de calendario',
-            whatItMeans: 'Total de eventos activos creados en la agenda de Veyra.',
+            whatItMeans: 'Total de eventos activos creados en la agenda de index.',
             status: data.content_counts.events > 0 ? 'good' : 'neutral',
             statusLabel: data.content_counts.events > 0 ? 'En uso' : 'Vacío',
             insight: `Hay ${data.content_counts.events} eventos activos registrados en la plataforma.`,

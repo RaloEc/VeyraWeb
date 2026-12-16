@@ -1683,6 +1683,22 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                 />
               </div>
 
+              {/* Asistente Index (Chat IA beta) */}
+              <div className="py-4 flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-veyra-text">Asistente Index (Chat IA)</p>
+                  <p className="text-[10.5px] text-veyra-muted mt-0.5">
+                    Reemplaza «Crear con Index» por el chat unificado con contexto de tu agenda, recordatorios y notas.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.assistantChatEnabled}
+                  onChange={(e) => updateSetting('assistantChatEnabled', e.target.checked)}
+                  className="w-4 h-4 rounded border-veyra-border text-accent focus:ring-accent accent-accent cursor-pointer"
+                />
+              </div>
+
               {/* Escalación de alertas en recordatorios compartidos */}
               <div className="py-5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">

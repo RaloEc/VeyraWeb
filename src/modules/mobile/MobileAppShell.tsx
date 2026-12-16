@@ -511,6 +511,14 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
       )}
 
       <MobileBottomTabBar
+        userId={userId}
+        events={eventsHook.events}
+        reminders={remindersHook.reminders}
+        notes={allNotes}
+        folders={folders}
+        onSelectEvent={(id) => handleSelectEvent(id)}
+        onSelectReminder={(id) => handleSelectReminder(id)}
+        onSelectNote={(id) => handleSelectNote(id)}
         activeTab={activeTab}
         userInitial={userInitial}
         userName={userName}

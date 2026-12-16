@@ -216,7 +216,7 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
         }}
         className={cn(
           'fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-4 flex flex-col transition-[max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-          maxWidthClass || (isExpanded ? 'sm:max-w-[560px]' : 'sm:max-w-[440px]'),
+          maxWidthClass || (isExpanded ? 'sm:max-w-[600px]' : 'sm:max-w-[500px]'),
           isExitingPanel ? 'animate-kuraly-float-out' : 'animate-kuraly-float-in',
           isPanelHidden && 'hidden'
         )}

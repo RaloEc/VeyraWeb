@@ -758,6 +758,87 @@ export interface Database {
         };
         Relationships: [];
       };
+      assistant_threads: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          created_at_ms: number;
+          updated_at_ms: number;
+          last_modified_ms: number;
+          deleted: number;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title?: string;
+          created_at_ms: number;
+          updated_at_ms: number;
+          last_modified_ms: number;
+          deleted?: number;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          created_at_ms?: number;
+          updated_at_ms?: number;
+          last_modified_ms?: number;
+          deleted?: number;
+        };
+        Relationships: [];
+      };
+      assistant_messages: {
+        Row: {
+          id: string;
+          thread_id: string;
+          user_id: string;
+          role: 'user' | 'assistant';
+          content: string;
+          references_json: Json;
+          proposal_json: Json | null;
+          proposal_status: 'pending' | 'confirmed' | 'discarded' | null;
+          attachment_meta: Json | null;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          created_at_ms: number;
+          last_modified_ms: number;
+          deleted: number;
+        };
+        Insert: {
+          id?: string;
+          thread_id: string;
+          user_id: string;
+          role: 'user' | 'assistant';
+          content: string;
+          references_json?: Json;
+          proposal_json?: Json | null;
+          proposal_status?: 'pending' | 'confirmed' | 'discarded' | null;
+          attachment_meta?: Json | null;
+          input_tokens?: number | null;
+          output_tokens?: number | null;
+          created_at_ms: number;
+          last_modified_ms: number;
+          deleted?: number;
+        };
+        Update: {
+          id?: string;
+          thread_id?: string;
+          user_id?: string;
+          role?: 'user' | 'assistant';
+          content?: string;
+          references_json?: Json;
+          proposal_json?: Json | null;
+          proposal_status?: 'pending' | 'confirmed' | 'discarded' | null;
+          attachment_meta?: Json | null;
+          input_tokens?: number | null;
+          output_tokens?: number | null;
+          created_at_ms?: number;
+          last_modified_ms?: number;
+          deleted?: number;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -801,6 +882,10 @@ export interface Database {
         Returns: Json;
       };
       delete_user_account: {
+        Args: Record<string, never>;
+        Returns: undefined;
+      };
+      delete_assistant_history: {
         Args: Record<string, never>;
         Returns: undefined;
       };

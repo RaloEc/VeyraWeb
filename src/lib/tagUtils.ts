@@ -12,6 +12,19 @@ import {
 } from 'lucide-react';
 import { localDB } from './db/local-db';
 import { syncEngine } from './sync/syncEngine';
+import {
+  computeTagSyncDiff,
+  extractHashtags,
+  extractHashtagsFromNote,
+  extractPlainTextFromNoteContent,
+} from './hashtagParser';
+
+export {
+  computeTagSyncDiff,
+  extractHashtags,
+  extractHashtagsFromNote,
+  extractPlainTextFromNoteContent,
+};
 
 export const DEFAULT_TAG_SUGGESTIONS = [
   'clase',
@@ -28,19 +41,6 @@ export const DEFAULT_TAG_SUGGESTIONS = [
   'ideas',
   'resumen',
 ];
-
-export function extractHashtags(text: string): string[] {
-  if (!text) return [];
-  const hashtagRegex = /(?:^|\s)#([\p{L}0-9_-]+)/gu;
-  const tags = new Set<string>();
-  let match: RegExpExecArray | null;
-  while ((match = hashtagRegex.exec(text)) !== null) {
-    if (match[1]?.trim()) {
-      tags.add(match[1].trim().toLowerCase());
-    }
-  }
-  return Array.from(tags);
-}
 
 export function normalizeTagSlug(raw: string): string {
   return raw
@@ -103,40 +103,38 @@ export async function syncItemTags(
 
     const currentTagIds = new Set(currentItemTags.map((it) => it.tag_id));
 
-    for (const tagId of desiredTagIds) {
-      if (!currentTagIds.has(tagId)) {
-        const row = {
-          user_id: userId,
+    const { toAdd, toRemove } = computeTagSyncDiff(currentTagIds, desiredTagIds);
+
+    for (const tagId of toAdd) {
+      const row = {
+        user_id: userId,
+        item_type: itemType,
+        item_id: itemId,
+        tag_id: tagId,
+      };
+      await localDB.item_tags.put(row);
+      await syncEngine.enqueue(
+        'item_tags',
+        'upsert',
+        `${itemType}:${itemId}:${tagId}`,
+        row,
+        nowMs
+      );
+    }
+
+    for (const tagId of toRemove) {
+      await localDB.item_tags.delete([itemType, itemId, tagId]);
+      await syncEngine.enqueue(
+        'item_tags',
+        'delete',
+        `${itemType}:${itemId}:${tagId}`,
+        {
           item_type: itemType,
           item_id: itemId,
           tag_id: tagId,
-        };
-        await localDB.item_tags.put(row);
-        await syncEngine.enqueue(
-          'item_tags',
-          'upsert',
-          `${itemType}:${itemId}:${tagId}`,
-          row,
-          nowMs
-        );
-      }
-    }
-
-    for (const existing of currentItemTags) {
-      if (!desiredTagIds.has(existing.tag_id)) {
-        await localDB.item_tags.delete([existing.item_type, existing.item_id, existing.tag_id]);
-        await syncEngine.enqueue(
-          'item_tags',
-          'delete',
-          `${existing.item_type}:${existing.item_id}:${existing.tag_id}`,
-          {
-            item_type: existing.item_type,
-            item_id: existing.item_id,
-            tag_id: existing.tag_id,
-          },
-          nowMs
-        );
-      }
+        },
+        nowMs
+      );
     }
   } catch (err) {
     console.warn('[tagUtils] Error syncing item tags:', err);

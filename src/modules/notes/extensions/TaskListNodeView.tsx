@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import { Check, ChevronRight, Image as ImageIcon, ListChecks, Plus, X } from 'lucide-react';
+import { Check, ChevronRight, Image as ImageIcon, ListChecks, Lock, Plus, X } from 'lucide-react';
 import { useResolvedAttachmentSrc } from '../../../lib/storage';
 
 interface CompletedTaskImage {
@@ -46,11 +46,26 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   const isCompletedCollapsed = node.attrs.completedCollapsed !== false;
   const [localTitle, setLocalTitle] = useState(savedTitle);
   const [_isEditingTitle, setIsEditingTitle] = useState(false);
+  const [isHoveringCompleted, setIsHoveringCompleted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const hoverCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearHoverCloseTimeout = () => {
+    if (hoverCloseTimeoutRef.current !== null) {
+      clearTimeout(hoverCloseTimeoutRef.current);
+      hoverCloseTimeoutRef.current = null;
+    }
+  };
 
   useEffect(() => {
     setLocalTitle(savedTitle);
   }, [savedTitle]);
+
+  useEffect(() => {
+    return () => {
+      clearHoverCloseTimeout();
+    };
+  }, []);
 
   // Detectar si es una sublista anidada dentro de otro taskItem
   let isNested = false;
@@ -154,7 +169,31 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   const handleToggleCompleted = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    updateAttributes({ completedCollapsed: !isCompletedCollapsed });
+    clearHoverCloseTimeout();
+    const nextCollapsed = !isCompletedCollapsed;
+    if (nextCollapsed) {
+      setIsHoveringCompleted(false);
+    }
+    updateAttributes({ completedCollapsed: nextCollapsed });
+  };
+
+  const handleCompletedMouseEnter = () => {
+    clearHoverCloseTimeout();
+    setIsHoveringCompleted(true);
+  };
+
+  const handleCompletedSectionMouseEnter = () => {
+    if (isHoveringCompleted) {
+      clearHoverCloseTimeout();
+    }
+  };
+
+  const handleCompletedSectionMouseLeave = () => {
+    clearHoverCloseTimeout();
+    hoverCloseTimeoutRef.current = setTimeout(() => {
+      setIsHoveringCompleted(false);
+      hoverCloseTimeoutRef.current = null;
+    }, 160);
   };
 
   const handleUncheckTask = (e: React.MouseEvent, item: CompletedTaskEntry) => {
@@ -215,6 +254,14 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
   const showCompletedSection = !isNested && checkedTasks > 0;
   const allCompleted = !isNested && pendingTasks === 0 && checkedTasks > 0;
   const isListCollapsed = !isNested && Boolean(node.attrs.collapsed);
+  const isCompletedOpen = !isCompletedCollapsed || isHoveringCompleted;
+
+  useEffect(() => {
+    if (!showCompletedSection) {
+      clearHoverCloseTimeout();
+      setIsHoveringCompleted(false);
+    }
+  }, [showCompletedSection]);
 
   return (
     <NodeViewWrapper
@@ -325,29 +372,40 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
       {showCompletedSection && (
         <div
           contentEditable={false}
-          className={`veyra-task-list-completed-section${isCompletedCollapsed ? ' is-collapsed' : ''}`}
+          className={`veyra-task-list-completed-section${!isCompletedOpen ? ' is-collapsed' : ''}`}
           onMouseDown={(e) => e.stopPropagation()}
+          onMouseEnter={handleCompletedSectionMouseEnter}
+          onMouseLeave={handleCompletedSectionMouseLeave}
         >
           <button
             type="button"
-            className="veyra-task-list-completed-toggle"
+            className={`veyra-task-list-completed-toggle${!isCompletedCollapsed ? ' is-locked' : ''}`}
             onMouseDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
             }}
+            onMouseEnter={handleCompletedMouseEnter}
             onClick={handleToggleCompleted}
-            aria-expanded={!isCompletedCollapsed}
+            aria-expanded={isCompletedOpen}
+            title={!isCompletedCollapsed ? 'Desbloquear despliegue' : 'Bloquear despliegue abierto'}
           >
             <ChevronRight
               size={14}
-              className={`veyra-task-list-completed-chevron${!isCompletedCollapsed ? ' is-open' : ''}`}
+              className={`veyra-task-list-completed-chevron${isCompletedOpen ? ' is-open' : ''}`}
             />
             <span>Completadas</span>
             <span className="veyra-task-list-completed-count">{checkedTasks}</span>
+            {!isCompletedCollapsed && (
+              <Lock
+                size={11}
+                className="veyra-task-list-completed-lock"
+                aria-label="Despliegue bloqueado"
+              />
+            )}
           </button>
           <div
-            className={`veyra-task-list-completed-collapse${!isCompletedCollapsed ? ' is-open' : ''}`}
-            aria-hidden={isCompletedCollapsed}
+            className={`veyra-task-list-completed-collapse${isCompletedOpen ? ' is-open' : ''}`}
+            aria-hidden={!isCompletedOpen}
           >
             <div className="veyra-task-list-completed-collapse-inner">
               <div className="veyra-task-list-completed-list">
@@ -360,7 +418,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
                       title="Marcar como pendiente"
                       aria-label={`Marcar como pendiente: ${item.text || 'Tarea'}`}
                       disabled={!editor.isEditable}
-                      tabIndex={isCompletedCollapsed ? -1 : undefined}
+                      tabIndex={!isCompletedOpen ? -1 : undefined}
                     >
                       <Check size={11} strokeWidth={3} />
                     </button>
@@ -387,7 +445,7 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
                         onMouseDown={(e) => handleDeleteCompletedTask(e, item)}
                         title="Eliminar tarea"
                         aria-label={`Eliminar tarea: ${item.text || 'Tarea'}`}
-                        tabIndex={isCompletedCollapsed ? -1 : undefined}
+                        tabIndex={!isCompletedOpen ? -1 : undefined}
                       >
                         <X size={13} />
                       </button>

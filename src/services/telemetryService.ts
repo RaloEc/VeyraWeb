@@ -8,6 +8,7 @@ export type TelemetryFeature =
   | 'folders'
   | 'ai_notes'
   | 'ai_quick_add'
+  | 'ai_assistant'
   | 'ai_multimodal'
   | 'storage'
   | 'google_drive'

@@ -56,6 +56,9 @@ export interface GlobalUserSettings {
   quietHoursEnd: string; // "07:00"
   timeFormat24h: boolean;
   firstDayMonday: boolean;
+
+  // Asistente IA
+  assistantChatEnabled: boolean;
 }
 
 export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
@@ -92,7 +95,16 @@ export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
   quietHoursEnd: '07:00',
   timeFormat24h: true,
   firstDayMonday: true,
+
+  assistantChatEnabled: false,
 };
+
+export function isAssistantChatEnabled(settings: Pick<GlobalUserSettings, 'assistantChatEnabled'>): boolean {
+  const envFlag = import.meta.env.VITE_ENABLE_ASSISTANT_CHAT;
+  if (envFlag === 'false') return false;
+  if (envFlag === 'true') return true;
+  return Boolean(settings.assistantChatEnabled);
+}
 
 interface UserSettingsContextType {
   settings: GlobalUserSettings;

@@ -1802,6 +1802,12 @@ html:not(.dark) .veyra-task-drag-ghost {
   color: var(--text-muted, #A6B0BD);
 }
 
+.veyra-task-list-completed-lock {
+  flex-shrink: 0;
+  color: var(--accent-primary, #14B8A6);
+  opacity: 0.85;
+}
+
 .veyra-task-list-completed-collapse {
   display: grid;
   grid-template-rows: 0fr;

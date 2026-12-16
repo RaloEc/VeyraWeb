@@ -130,7 +130,7 @@ export const AnalyticsView: React.FC = () => {
               <p className="text-xs text-veyra-muted">Funcionalidades activas ({days}d)</p>
               <InfoTooltip
                 title="Funcionalidades activas"
-                whatItMeans="Cuántas herramientas distintas de Veyra (notas, recordatorios, IA, storage, etc.) tuvieron actividad en los últimos días."
+                whatItMeans="Cuántas herramientas distintas de index (notas, recordatorios, IA, storage, etc.) tuvieron actividad en los últimos días."
                 status={activeTelemetryCount > 0 ? 'good' : 'neutral'}
                 statusLabel={activeTelemetryCount > 0 ? 'Con telemetría' : 'Sin eventos aún'}
                 insight={
@@ -182,7 +182,7 @@ export const AnalyticsView: React.FC = () => {
           info={
             <InfoTooltip
               title="Adopción histórica real"
-              whatItMeans="Porcentaje de todos tus usuarios que han probado al menos una vez cada módulo principal de Veyra."
+              whatItMeans="Porcentaje de todos tus usuarios que han probado al menos una vez cada módulo principal de index."
               status={topBaseline && topBaseline.users > 0 ? 'good' : 'neutral'}
               statusLabel={topBaseline ? `Líder: ${FEATURE_LABELS[topBaseline.feature] || topBaseline.feature}` : 'Sin datos'}
               insight={

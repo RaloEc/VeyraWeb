@@ -401,6 +401,22 @@ class SyncEngine {
                 .upsert(item.payload, { onConflict: 'item_type,item_id,tag_id' });
               error = res.error;
             }
+          } else if (item.table === 'assistant_threads') {
+            if (item.op === 'delete') {
+              const res = await supabase.from('assistant_threads').delete().eq('id', item.record_id);
+              error = res.error;
+            } else if (item.payload) {
+              const res = await supabase.from('assistant_threads').upsert(item.payload, { onConflict: 'id' });
+              error = res.error;
+            }
+          } else if (item.table === 'assistant_messages') {
+            if (item.op === 'delete') {
+              const res = await supabase.from('assistant_messages').delete().eq('id', item.record_id);
+              error = res.error;
+            } else if (item.payload) {
+              const res = await supabase.from('assistant_messages').upsert(item.payload, { onConflict: 'id' });
+              error = res.error;
+            }
           }
 
           if (error) {
@@ -614,6 +630,62 @@ class SyncEngine {
             item_type: it.item_type,
             item_id: it.item_id,
             tag_id: it.tag_id,
+          }))
+        );
+      }
+
+      // 8. Assistant Threads & Messages (retención 90 días)
+      const assistantCutoffMs = Date.now() - 90 * 24 * 60 * 60 * 1000;
+      const [{ data: remoteThreads }, { data: remoteMessages }] = await Promise.all([
+        supabase
+          .from('assistant_threads')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('deleted', 0)
+          .gte('updated_at_ms', assistantCutoffMs)
+          .order('updated_at_ms', { ascending: false })
+          .limit(50),
+        supabase
+          .from('assistant_messages')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('deleted', 0)
+          .gte('created_at_ms', assistantCutoffMs)
+          .order('created_at_ms', { ascending: false })
+          .limit(500),
+      ]);
+
+      if (remoteThreads && remoteThreads.length > 0) {
+        await localDB.assistant_threads.bulkPut(
+          remoteThreads.map((th) => ({
+            id: th.id,
+            user_id: th.user_id,
+            title: th.title,
+            created_at_ms: Number(th.created_at_ms),
+            updated_at_ms: Number(th.updated_at_ms),
+            last_modified_ms: Number(th.last_modified_ms),
+            deleted: Number(th.deleted || 0),
+          }))
+        );
+      }
+
+      if (remoteMessages && remoteMessages.length > 0) {
+        await localDB.assistant_messages.bulkPut(
+          remoteMessages.map((msg) => ({
+            id: msg.id,
+            thread_id: msg.thread_id,
+            user_id: msg.user_id,
+            role: msg.role === 'assistant' ? 'assistant' : 'user',
+            content: msg.content,
+            references_json: Array.isArray(msg.references_json) ? (msg.references_json as any) : [],
+            proposal_json: msg.proposal_json ?? null,
+            proposal_status: (msg.proposal_status as any) ?? null,
+            attachment_meta: (msg.attachment_meta as any) ?? null,
+            input_tokens: msg.input_tokens ?? null,
+            output_tokens: msg.output_tokens ?? null,
+            created_at_ms: Number(msg.created_at_ms),
+            last_modified_ms: Number(msg.last_modified_ms),
+            deleted: Number(msg.deleted || 0),
           }))
         );
       }

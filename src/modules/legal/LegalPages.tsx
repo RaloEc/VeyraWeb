@@ -182,9 +182,12 @@ export const PrivacyPolicyPage: React.FC = () => {
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <strong className="text-veyra-text">Inteligencia Artificial (Google Gemini API):</strong> cuando invocas el
-            asistente de IA dentro de Index, el texto o contexto de la nota/consulta que envíes se transmite a la API de
-            Google Gemini a través de nuestras Edge Functions autenticadas para generar resúmenes, borradores o respuestas.
-            No se envía contenido a Gemini de forma pasiva si no utilizas las herramientas de IA.
+            asistente de IA o el chat de Index, el texto, adjuntos y un resumen contextual de tus eventos próximos,
+            recordatorios pendientes, etiquetas (#) y títulos o extractos de notas relevantes se transmiten a la API de
+            Google Gemini a través de nuestras Edge Functions autenticadas para responder consultas, generar resúmenes o
+            proponer elementos. El historial de conversaciones del asistente se almacena en la nube vinculado a tu cuenta
+            (con opción de borrado inmediato desde el chat y eliminación en cascada al eliminar tu cuenta). No se envía
+            contenido a Gemini de forma pasiva si no utilizas las herramientas de IA.
           </li>
           <li>
             <strong className="text-veyra-text">Google Drive (opcional):</strong> si vinculas tu cuenta de Google Drive,
