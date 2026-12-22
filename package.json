@@ -42,6 +42,7 @@
     "lucide": "^1.66.0",
     "lucide-react": "^1.65.0",
     "morphicons": "^2.0.2",
+    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",

@@ -93,8 +93,6 @@ export interface EditorToolbarProps {
   onOpenTemplates?: () => void;
   showFormattingMarks?: boolean;
   onToggleFormattingMarks?: () => void;
-  isFocusMode?: boolean;
-  onToggleFocusMode?: () => void;
   onOpenInNoteSearch?: () => void;
   isInNoteSearchOpen?: boolean;
   onExportPdf?: () => void;
@@ -353,6 +351,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           from: editor.state.selection.from,
           to: editor.state.selection.to,
         };
+      } else if (editor.isFocused) {
+        lastSelectionRef.current = null;
       }
     };
     editor.on('update', handleUpdate);
@@ -376,6 +376,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       // 2. Fuente
       { id: 'font-family', group: 'font', fallbackWidth: 115 },
       { id: 'font-size', group: 'font', fallbackWidth: 104 },
+      { id: 'text-case', group: 'font', fallbackWidth: 44 },
       { id: 'clear-format', group: 'font', fallbackWidth: 28 },
       { id: 'bold', group: 'font', fallbackWidth: 28 },
       { id: 'italic', group: 'font', fallbackWidth: 28 },
@@ -510,20 +511,41 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
   useEffect(() => {
     if (toolbarMode !== 'compact') return;
-    const el = toolbarTrackRef.current;
-    if (!el) return;
+    const container = toolbarContainerRef.current;
+    const track = toolbarTrackRef.current;
+    if (!container) return;
     const measure = () => {
-      const next = Math.ceil(el.getBoundingClientRect().height);
+      // Usar scrollHeight del track para obtener la altura natural del contenido
+      // (no la altura recortada por el height fijo del contenedor), y sumar padding vertical.
+      // Esto evita que la barra se corte cuando cambia el tamaño de fuente UI (accesibilidad).
+      const style = window.getComputedStyle(container);
+      const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const contentH = track ? track.scrollHeight : container.scrollHeight - padY;
+      const next = Math.ceil(contentH + padY);
       if (next > 0) {
         setCompactHeight((prev) => (prev === next ? prev : next));
       }
+      // Los cambios de tamaño de fuente UI también afectan anchos de ítems: recalcular overflow.
+      recalculateVisibleCount();
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [toolbarMode, editor, visibleCount]);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) {
+      ro.observe(container);
+      if (track) ro.observe(track);
+    }
+    // Re-medir cuando cambia el font-size raíz (ajuste de tamaño de interfaz en accesibilidad)
+    const mo = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(measure)
+      : null;
+    mo?.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-ui-density'] });
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [toolbarMode, editor, visibleCount, recalculateVisibleCount]);
 
   useEffect(() => {
     if (toolbarMode !== 'extended') return;
@@ -536,10 +558,19 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       }
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    // Re-medir cuando cambia el font-size raíz (ajuste de tamaño de interfaz en accesibilidad)
+    const mo = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(measure)
+      : null;
+    mo?.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-ui-density'] });
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, [toolbarMode, editor, hasTemplates, hasUploadImage, hasAttachFromDrive, hasFormattingMarks, isInsideTable]);
 
   useEffect(() => {
@@ -568,23 +599,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       scroller.scrollTo({ left: 0, behavior: 'smooth' });
     }
   }, [isInsideTable, toolbarMode]);
-
-  useEffect(() => {
-    if (toolbarMode !== 'compact') return;
-    const el = toolbarTrackRef.current;
-    if (!el) return;
-    const measure = () => {
-      const next = Math.ceil(el.getBoundingClientRect().height);
-      if (next > 0) {
-        setCompactHeight((prev) => (prev === next ? prev : next));
-      }
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [toolbarMode, editor, visibleCount]);
 
   useEffect(() => {
     if (toolbarMode !== 'extended') return;
@@ -884,11 +898,16 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     }
   };
 
-  const applyFontSize = (size: string | null) => {
+  const applyFontSize = (size: string | null, restoreSelection = false) => {
     if (!editor) return;
+    const maxPos = editor.state.doc.content.size;
     let chain = editor.chain().focus();
-    if (editor.state.selection.empty && lastSelectionRef.current) {
-      chain = chain.setTextSelection(lastSelectionRef.current);
+    if (restoreSelection && editor.state.selection.empty && lastSelectionRef.current) {
+      const from = Math.max(0, Math.min(lastSelectionRef.current.from, maxPos));
+      const to = Math.max(from, Math.min(lastSelectionRef.current.to, maxPos));
+      if (to > from) {
+        chain = chain.setTextSelection({ from, to });
+      }
     }
     if (!size || size === 'default') {
       chain.unsetFontSize().run();
@@ -901,6 +920,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         to: editor.state.selection.to,
       };
     }
+    setTick((t) => t + 1);
   };
 
   const handleIncreaseFontSize = () => {
@@ -1197,7 +1217,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             onClick={handleToggleFontMenu}
             title="Tipografía de nota"
             className={cn(
-              'h-7 px-2 rounded-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer max-w-[130px]',
+              'h-7 px-2 rounded-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer max-w-[9.5rem]',
               isFontMenuOpen || activeFontOption
                 ? 'bg-accent/15 text-accent font-semibold'
                 : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
@@ -1952,7 +1972,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           <div
             ref={toolbarContainerRef}
             className={cn(
-              'h-9 px-2.5 sm:px-3 flex items-center gap-1 overflow-hidden',
+              'min-h-9 py-1 px-2.5 sm:px-3 flex items-center gap-1 overflow-hidden',
               hasToggledModeRef.current && 'animate-veyra-toolbar-compact'
             )}
           >
@@ -2599,9 +2619,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                applyFontSize(null);
+                applyFontSize(null, true);
                 setIsFontSizeMenuOpen(false);
-    setIsTextCaseMenuOpen(false);
+                setIsTextCaseMenuOpen(false);
               }}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer mb-1',
@@ -2637,9 +2657,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    applyFontSize(size.value);
+                    applyFontSize(size.value, true);
                     setIsFontSizeMenuOpen(false);
-    setIsTextCaseMenuOpen(false);
+                    setIsTextCaseMenuOpen(false);
                   }}
                   className={cn(
                     'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer my-0.5',

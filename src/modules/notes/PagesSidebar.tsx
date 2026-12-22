@@ -798,7 +798,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
         title={noteTitle ? `Panel lateral de: ${noteTitle}` : 'Panel lateral'}
       >
         {/* Segmented Control / Tabs: Solo Hojas y Esquema con ancho óptimo */}
-        <div className="flex items-center min-w-0 bg-veyra-elevated/70 p-0.5 rounded-lg border border-veyra-border/60">
+        <div className="flex items-center min-w-0 flex-1 overflow-hidden bg-veyra-elevated/70 p-0.5 rounded-lg border border-veyra-border/60">
           {/* Tab 1: Hojas */}
           <button
             type="button"
@@ -807,18 +807,18 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
               setShowStatsDrawer(false);
             }}
             className={cn(
-              'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer shrink-0',
+              'flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer min-w-0 flex-1 overflow-hidden',
               activeTab === 'pages'
                 ? 'bg-veyra-card text-accent font-semibold shadow-2xs border border-veyra-border/40'
                 : 'text-veyra-subtle hover:text-veyra-text hover:bg-white/5'
             )}
             title={isA4Mode ? 'Hojas del documento A4' : 'Hojas / Secciones de la nota'}
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Hojas</span>
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Hojas</span>
             <span
               className={cn(
-                'ml-0.5 px-1.5 py-0.2 rounded-full font-mono text-[9.5px]',
+                'ml-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] leading-none shrink-0',
                 activeTab === 'pages'
                   ? 'bg-accent/15 text-accent font-bold'
                   : 'bg-veyra-canvas text-veyra-muted'
@@ -836,19 +836,19 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
               setShowStatsDrawer(false);
             }}
             className={cn(
-              'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer shrink-0',
+              'flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer min-w-0 flex-1 overflow-hidden',
               activeTab === 'outline'
                 ? 'bg-veyra-card text-accent font-semibold shadow-2xs border border-veyra-border/40'
                 : 'text-veyra-subtle hover:text-veyra-text hover:bg-white/5'
             )}
             title="Índice de títulos y secciones (Outline)"
           >
-            <ListTree className="w-3.5 h-3.5" />
-            <span>Esquema</span>
+            <ListTree className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Esquema</span>
             {outlineItems.length > 0 && (
               <span
                 className={cn(
-                  'ml-0.5 px-1.5 py-0.2 rounded-full font-mono text-[9.5px]',
+                  'ml-0.5 px-1.5 py-0.5 rounded-full font-mono text-[9.5px] leading-none shrink-0',
                   activeTab === 'outline'
                     ? 'bg-accent/15 text-accent font-bold'
                     : 'bg-veyra-canvas text-veyra-muted'
@@ -888,7 +888,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                 placeholder={isA4Mode ? 'Buscar hoja...' : 'Buscar hoja o sección...'}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-7 bg-veyra-elevated text-veyra-text placeholder:text-veyra-subtle rounded-md pl-7 pr-6 text-[11px] border border-veyra-border focus:border-accent/80 focus:ring-1 focus:ring-accent/20 outline-none transition-all shadow-2xs"
+                className="w-full min-h-7 py-1 bg-veyra-elevated text-veyra-text placeholder:text-veyra-subtle rounded-md pl-7 pr-6 text-[11px] border border-veyra-border focus:border-accent/80 focus:ring-1 focus:ring-accent/20 outline-none transition-all shadow-2xs"
               />
               {search.trim().length > 0 && (
                 <button
@@ -1047,7 +1047,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                             {/* Badge "Activa" en la esquina superior derecha */}
                             {isCurrent && (
                               <div className="absolute top-2 right-2 z-10">
-                                <span className="px-1.5 py-0.2 rounded-full bg-accent/20 border border-accent/40 text-accent font-semibold text-[8.5px] shadow-2xs backdrop-blur-xs">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent font-semibold text-[10px] leading-none shadow-2xs backdrop-blur-xs whitespace-nowrap">
                                   Activa
                                 </span>
                               </div>
@@ -1609,10 +1609,10 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
           </div>
 
           {/* Pie del tab Hojas: Contador, botón rápido + y reordenamiento con flechas */}
-          <div className="p-2 border-t border-veyra-border shrink-0 bg-veyra-card flex items-center justify-between gap-2 text-[11px] text-veyra-muted">
+          <div className="px-2.5 py-2 border-t border-veyra-border shrink-0 bg-veyra-card flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-veyra-muted">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[10px] text-veyra-subtle font-mono truncate">
-                {pagesMeta.length} {pagesMeta.length === 1 ? 'hoja total' : 'hojas en total'}
+              <span className="text-[11px] text-veyra-subtle font-mono whitespace-nowrap shrink-0">
+                {pagesMeta.length} {pagesMeta.length === 1 ? 'hoja' : 'hojas'}
               </span>
               {!isA4Mode && (
                 <button
@@ -1620,9 +1620,9 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                   onClick={() => onAddPage()}
                   title="Añadir nueva hoja al final"
                   aria-label="Añadir nueva hoja"
-                  className="w-5 h-5 rounded-md text-veyra-muted hover:text-accent hover:bg-accent/10 transition-colors flex items-center justify-center cursor-pointer"
+                  className="w-6 h-6 rounded-md text-veyra-muted hover:text-accent hover:bg-accent/10 transition-colors flex items-center justify-center cursor-pointer shrink-0"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -1631,13 +1631,14 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsReordering(!isReordering)}
+                title="Reordenar hojas con flechas"
                 className={cn(
-                  'flex items-center gap-1.5 transition-colors cursor-pointer py-1 px-1.5 rounded hover:bg-veyra-hover text-[10.5px]',
+                  'flex items-center gap-1 transition-colors cursor-pointer py-1 px-1.5 rounded hover:bg-veyra-hover text-[11px] whitespace-nowrap shrink-0',
                   isReordering ? 'text-accent font-semibold' : 'hover:text-veyra-text'
                 )}
               >
-                <ArrowUpDown className="w-3 h-3" />
-                <span>{isReordering ? 'Listo' : 'Reordenar con flechas'}</span>
+                <ArrowUpDown className="w-3 h-3 shrink-0" />
+                <span>{isReordering ? 'Listo' : 'Reordenar'}</span>
               </button>
             )}
           </div>
@@ -1658,7 +1659,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
                 placeholder="Filtrar títulos y secciones..."
                 value={outlineSearch}
                 onChange={(e) => setOutlineSearch(e.target.value)}
-                className="w-full h-7 bg-veyra-elevated text-veyra-text placeholder:text-veyra-subtle rounded-md pl-7 pr-6 text-[11px] border border-veyra-border focus:border-accent/80 focus:ring-1 focus:ring-accent/20 outline-none transition-all shadow-2xs"
+                className="w-full min-h-7 py-1 bg-veyra-elevated text-veyra-text placeholder:text-veyra-subtle rounded-md pl-7 pr-6 text-[11px] border border-veyra-border focus:border-accent/80 focus:ring-1 focus:ring-accent/20 outline-none transition-all shadow-2xs"
               />
               {outlineSearch.trim().length > 0 && (
                 <button
@@ -1911,7 +1912,7 @@ export const PagesSidebar: React.FC<PagesSidebarProps> = ({
         {/* La Barra de Estado Fija compacta (Word-Style) */}
         <div
           onClick={() => setShowStatsDrawer((prev) => !prev)}
-          className="h-8 px-3 bg-veyra-card hover:bg-veyra-elevated/80 transition-colors flex items-center justify-between gap-2 text-[11px] text-veyra-subtle cursor-pointer select-none"
+          className="min-h-8 py-1.5 px-3 bg-veyra-card hover:bg-veyra-elevated/80 transition-colors flex items-center justify-between gap-2 text-[11px] text-veyra-subtle cursor-pointer select-none"
           title="Clic para ver estadísticas del documento"
         >
           {/* Lado Izquierdo: Hoja X de Y · X palabras */}

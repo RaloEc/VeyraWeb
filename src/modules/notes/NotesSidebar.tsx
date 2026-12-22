@@ -68,10 +68,11 @@ export interface NotesSidebarProps {
   selectedNoteId: string | null;
   onSelectNote: (noteId: string) => void;
   onCreateNote: () => void;
-  onCreateFolder: (name: string, color?: string, parentId?: string | null) => Promise<void>;
+  onCreateFolder: (name: string, color?: string, parentId?: string | null, eventId?: string | null) => Promise<void>;
   onCreateNoteForEvent?: (eventId: string, folderId?: string | null) => void;
   onMoveNote?: (noteId: string, targetFolderId: string | null) => Promise<void> | void;
   onMoveFolder?: (folderId: string, targetParentId: string | null) => Promise<void> | void;
+  onMoveFolderToEvent?: (folderId: string, targetEventId: string | null) => Promise<void> | void;
   onMoveNoteToEvent?: (noteId: string, targetEventId: string | null) => Promise<void> | void;
   onDeleteFolder?: (folderId: string) => Promise<void> | void;
   onUpdateFolder?: (folderId: string, updates: Partial<Pick<Folder, 'name' | 'color'>>) => Promise<void> | void;
@@ -171,6 +172,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   onCreateNoteForEvent,
   onMoveNote,
   onMoveFolder,
+  onMoveFolderToEvent,
   onMoveNoteToEvent,
   onDeleteFolder,
   onUpdateFolder,
@@ -878,9 +880,11 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   // Hierarchical Folders (sorted in real-time by sortMode)
   const topLevelFolders = useMemo(() => {
     return sortFolders(
-      folders.filter((f) => !f.parent_id || !existingFolderIds.has(f.parent_id))
+      folders.filter(
+        (f) => (!f.parent_id || !existingFolderIds.has(f.parent_id)) && !f.event_id
+      )
     );
-  }, [folders, sortMode, customFolderOrder]);
+  }, [folders, existingFolderIds, sortMode, customFolderOrder]);
 
   const subfoldersByParentId = useMemo(() => {
     const map = new Map<string, Folder[]>();
@@ -2477,7 +2481,12 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                                       const canDropSingleNote =
                                         draggedItem.type === 'note' &&
                                         !groupEventIds.has(draggedItem.eventId || '');
-                                      if (canDropBatchNotes || canDropSingleNote) {
+                                      const canDropSingleFolder =
+                                        draggedItem.type === 'folder' &&
+                                        !groupEventIds.has(
+                                          folders.find((f) => f.id === draggedItem.id)?.event_id || ''
+                                        );
+                                      if (canDropBatchNotes || canDropSingleNote || canDropSingleFolder) {
                                         e.preventDefault();
                                         e.stopPropagation();
                                         e.dataTransfer.dropEffect = 'move';
@@ -2518,6 +2527,15 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                                         !groupEventIds.has(draggedItem.eventId || '')
                                       ) {
                                         onMoveNoteToEvent?.(draggedItem.id, event.id);
+                                        setExpandedEvents((prev) => ({ ...prev, [event.id]: true }));
+                                      }
+                                      if (
+                                        draggedItem?.type === 'folder' &&
+                                        !groupEventIds.has(
+                                          folders.find((f) => f.id === draggedItem.id)?.event_id || ''
+                                        )
+                                      ) {
+                                        onMoveFolderToEvent?.(draggedItem.id, event.id);
                                         setExpandedEvents((prev) => ({ ...prev, [event.id]: true }));
                                       }
                                       setDraggedItem(null);
@@ -2577,6 +2595,22 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                                         </button>
                                       )}
 
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const folderName = window.prompt(`Nueva carpeta en "${event.title}":`);
+                                          if (folderName && folderName.trim()) {
+                                            onCreateFolder(folderName.trim(), eventColor, null, event.id);
+                                            setExpandedEvents((prev) => ({ ...prev, [event.id]: true }));
+                                          }
+                                        }}
+                                        title="Nueva carpeta en este cuaderno"
+                                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-veyra-subtle hover:text-accent hover:bg-white/10 transition-all cursor-pointer"
+                                      >
+                                        <FolderPlus className="w-3 h-3" />
+                                      </button>
+
                                       {onCreateNoteForEvent && (
                                         <button
                                           type="button"
@@ -2598,30 +2632,45 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
                                     </div>
                                   </div>
 
-                                  {/* Event child notes */}
-                                  {isEventExpanded && (
-                                    <div className="ml-4 pl-2 border-l border-veyra-border/40 space-y-0.5 py-0.5">
-                                      {notes.length === 0 ? (
-                                        <div className="px-2 py-1 text-[11px] text-veyra-subtle flex items-center justify-between">
-                                          <span className="italic">Sin notas aún</span>
-                                          {onCreateNoteForEvent && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                onCreateNoteForEvent(event.id, event.folder_id || null)
-                                              }
-                                              className="text-accent text-[10px] font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
-                                            >
-                                              <Plus className="w-2.5 h-2.5" />
-                                              <span>Crear apunte</span>
-                                            </button>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        notes.map((n) => renderNoteItem(n))
-                                      )}
-                                    </div>
-                                  )}
+                                  {/* Event child folders and notes */}
+                                  {isEventExpanded && (() => {
+                                    const eventFolders = folders.filter(
+                                      (f) => f.deleted !== 1 && f.event_id && groupEventIds.has(f.event_id) && (!f.parent_id || !existingFolderIds.has(f.parent_id))
+                                    );
+                                    const allEventFolderIds = new Set(
+                                      folders
+                                        .filter((f) => f.deleted !== 1 && f.event_id && groupEventIds.has(f.event_id))
+                                        .map((f) => f.id)
+                                    );
+                                    const looseNotes = notes.filter(
+                                      (n) => !n.folder_id || !allEventFolderIds.has(n.folder_id)
+                                    );
+
+                                    return (
+                                      <div className="ml-4 pl-2 border-l border-veyra-border/40 space-y-0.5 py-0.5">
+                                        {eventFolders.map((f) => renderFolderNode(f, 0))}
+                                        {eventFolders.length === 0 && looseNotes.length === 0 ? (
+                                          <div className="px-2 py-1 text-[11px] text-veyra-subtle flex items-center justify-between">
+                                            <span className="italic">Sin notas aún</span>
+                                            {onCreateNoteForEvent && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  onCreateNoteForEvent(event.id, event.folder_id || null)
+                                                }
+                                                className="text-accent text-[10px] font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
+                                              >
+                                                <Plus className="w-2.5 h-2.5" />
+                                                <span>Crear apunte</span>
+                                              </button>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          looseNotes.map((n) => renderNoteItem(n))
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
                               );
                             })}

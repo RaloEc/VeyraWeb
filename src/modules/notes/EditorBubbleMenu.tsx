@@ -120,16 +120,27 @@ export const EditorBubbleMenu: React.FC<EditorBubbleMenuProps> = ({ editor }) =>
     }
   };
 
+  const getEffectiveFontSize = (): string => {
+    if (currentFontSize) return currentFontSize;
+    if (!editor) return '14px';
+    if (editor.isActive('paragraph', { docStyle: 'title' })) return '32px';
+    if (editor.isActive('paragraph', { docStyle: 'subtitle' })) return '18px';
+    if (editor.isActive('heading', { level: 1 })) return '30px';
+    if (editor.isActive('heading', { level: 2 })) return '24px';
+    if (editor.isActive('heading', { level: 3 })) return '19px';
+    return '14px';
+  };
+
   const handleIncreaseFontSize = () => {
     if (!editor) return;
-    const nextSize = getNextLargerFontSize(currentFontSize);
+    const nextSize = getNextLargerFontSize(getEffectiveFontSize());
     applyFontSize(nextSize);
   };
 
   const handleDecreaseFontSize = () => {
     if (!editor) return;
-    const prevSize = getNextSmallerFontSize(currentFontSize);
-    applyFontSize(prevSize === '14px' ? null : prevSize);
+    const prevSize = getNextSmallerFontSize(getEffectiveFontSize());
+    applyFontSize(prevSize);
   };
 
   const updateTextColorPosition = useCallback(() => {

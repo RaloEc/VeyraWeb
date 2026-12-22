@@ -2,6 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+html.liquid-cursor-active,
+html.liquid-cursor-active * {
+  cursor: none !important;
+}
+
+/* Improve contrast when the liquid cursor morphs over a target */
+[data-liquid-active] {
+  filter: brightness(1.12) saturate(1.05);
+  transition: filter 120ms ease, color 120ms ease, text-shadow 120ms ease;
+}
+[data-liquid-active],
+[data-liquid-active] * {
+  text-shadow: 0 0 0.01px currentColor, 0 1px 10px rgba(0, 0, 0, 0.35);
+}
+[data-liquid-active] svg,
+[data-liquid-active] img {
+  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
+}
+
+html.liquid-cursor-active input,
+html.liquid-cursor-active textarea,
+html.liquid-cursor-active select,
+html.liquid-cursor-active [contenteditable="true"],
+html.liquid-cursor-active [contenteditable="true"] *,
+html.liquid-cursor-active [contenteditable=""],
+html.liquid-cursor-active [contenteditable=""] *,
+html.liquid-cursor-active [contenteditable="plaintext-only"],
+html.liquid-cursor-active [contenteditable="plaintext-only"] *,
+html.liquid-cursor-active .ProseMirror,
+html.liquid-cursor-active .ProseMirror * {
+  cursor: text !important;
+}
+/* Keep liquid cursor visible over tables (including tables inside editors) */
+html.liquid-cursor-active table,
+html.liquid-cursor-active table *,
+html.liquid-cursor-active .ProseMirror table,
+html.liquid-cursor-active .ProseMirror table * {
+  cursor: none !important;
+}
+/* But keep pointer on interactive controls inside editable areas */
+html.liquid-cursor-active [contenteditable="true"] a[href],
+html.liquid-cursor-active [contenteditable="true"] button,
+html.liquid-cursor-active [contenteditable="true"] [role="button"],
+html.liquid-cursor-active [contenteditable=""] a[href],
+html.liquid-cursor-active [contenteditable=""] button,
+html.liquid-cursor-active [contenteditable=""] [role="button"],
+html.liquid-cursor-active .ProseMirror a[href],
+html.liquid-cursor-active .ProseMirror button,
+html.liquid-cursor-active .ProseMirror [role="button"] {
+  cursor: pointer !important;
+}
+
 @layer base {
   :root {
     color-scheme: dark;
@@ -4930,4 +4982,29 @@ html:not(.dark) .ProseMirror hr,
   box-shadow: 0 0 6px color-mix(in srgb, var(--accent-primary, #2DD4BF) 70%, transparent);
   pointer-events: none;
   z-index: 9998;
+}
+
+/* Tarjetas limpias para adjuntos (Google Drive / Storage) dentro de notas */
+.ProseMirror a[href^="veyra-attachment://"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 9px 14px;
+  margin: 4px 0;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+  color: inherit !important;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  word-break: break-word;
+}
+
+.ProseMirror a[href^="veyra-attachment://"]:hover {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.45);
 }

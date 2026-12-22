@@ -342,7 +342,8 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
   const createFolder = async (
     name: string,
     color = '#3ab0b0',
-    parentId: string | null = null
+    parentId: string | null = null,
+    eventId: string | null = null
   ) => {
     if (!userId) return;
     const nowMs = Date.now();
@@ -352,6 +353,7 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
       id,
       user_id: userId,
       parent_id: parentId || null,
+      event_id: eventId || null,
       name: name.trim(),
       icon: 'folder',
       color,
@@ -416,7 +418,11 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
     folderId: string | null = null,
     eventId: string | null = null,
     initialTitle?: string,
-    initialHtmlContent?: string
+    initialHtmlContent?: string,
+    options?: {
+      a4HeaderFooterConfig?: any;
+      pageFormat?: 'infinite' | 'a4';
+    }
   ) => {
     if (!userId) return;
     const nowMs = Date.now();
@@ -435,6 +441,8 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
       isPaginated: true,
       version: 2,
       layout: 'vertical',
+      ...(options?.pageFormat ? { pageFormat: options.pageFormat } : {}),
+      ...(options?.a4HeaderFooterConfig ? { a4HeaderFooterConfig: options.a4HeaderFooterConfig } : {}),
       pages: [
         {
           id: pageId,
@@ -442,6 +450,21 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
         },
       ],
     };
+
+    if (typeof window !== 'undefined' && options?.a4HeaderFooterConfig) {
+      try {
+        localStorage.setItem(
+          `veyra_a4_header_footer_config_${id}`,
+          JSON.stringify(options.a4HeaderFooterConfig)
+        );
+        localStorage.setItem(
+          `kuraly_note_page_format_${id}`,
+          options.pageFormat ?? 'a4'
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
 
     const newNote: Note = {
       id,
@@ -723,16 +746,37 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
   // Move folder inside another folder
   const moveFolder = async (folderId: string, targetParentId: string | null) => {
     const nowMs = Date.now();
+    const targetParent = targetParentId ? folders.find((f) => f.id === targetParentId) : null;
+    const nextEventId = targetParent ? targetParent.event_id ?? null : null;
+    const updatePayload = {
+      parent_id: targetParentId,
+      event_id: nextEventId,
+      updated_at_ms: nowMs,
+      last_modified_ms: nowMs,
+    };
     setFolders((prev) =>
-      prev.map((f) =>
-        f.id === folderId
-          ? { ...f, parent_id: targetParentId, updated_at_ms: nowMs, last_modified_ms: nowMs }
-          : f
-      )
+      prev.map((f) => (f.id === folderId ? { ...f, ...updatePayload } : f))
     );
 
-    await localDB.folders.update(folderId, { parent_id: targetParentId, updated_at_ms: nowMs, last_modified_ms: nowMs });
-    await syncEngine.enqueue('folders', 'upsert', folderId, { parent_id: targetParentId, updated_at_ms: nowMs, last_modified_ms: nowMs }, nowMs);
+    await localDB.folders.update(folderId, updatePayload);
+    await syncEngine.enqueue('folders', 'upsert', folderId, updatePayload, nowMs);
+  };
+
+  // Move folder into a smart notebook (event)
+  const moveFolderToEvent = async (folderId: string, targetEventId: string | null) => {
+    const nowMs = Date.now();
+    const updatePayload = {
+      event_id: targetEventId,
+      parent_id: null,
+      updated_at_ms: nowMs,
+      last_modified_ms: nowMs,
+    };
+    setFolders((prev) =>
+      prev.map((f) => (f.id === folderId ? { ...f, ...updatePayload } : f))
+    );
+
+    await localDB.folders.update(folderId, updatePayload);
+    await syncEngine.enqueue('folders', 'upsert', folderId, updatePayload, nowMs);
   };
 
   // Move note to event
@@ -772,6 +816,7 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
     updateFolder,
     deleteFolder,
     moveFolder,
+    moveFolderToEvent,
     createNote,
     duplicateNote,
     saveNote,

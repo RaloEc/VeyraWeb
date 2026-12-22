@@ -91,6 +91,8 @@ import {
   humanizeDriveAttachError,
   DriveAttachPlanError,
 } from '../../lib/googleDrivePicker';
+import { createRoot } from 'react-dom/client';
+import { AttachmentPreviewModal } from '../../components/drive/AttachmentPreviewModal';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { formatBytesMiB } from '../../lib/subscriptionGuards';
 import { compressImage, isGif, ImageUploadError, humanizeUploadError } from '../../lib/image-pipeline';
@@ -121,6 +123,7 @@ import { CollaborationService, type ResourceUserRole } from '../../lib/collabora
 import {
   type A4HeaderFooterConfig,
   getEffectiveZoneHeightPx,
+  hasMeaningfulA4HeaderFooter,
   loadA4HeaderFooterConfigForNote,
   normalizeA4HeaderFooterConfig,
   saveA4HeaderFooterConfigForNote,
@@ -159,6 +162,7 @@ export interface NoteEditorProps {
   pendingSearchHighlight?: { noteId: string; query: string; ts: number } | null;
   onConsumeSearchHighlight?: () => void;
   onLiveTitleChange?: (noteId: string, title: string) => void;
+  onPagesSidebarOpenChange?: (isOpen: boolean) => void;
 }
 
 interface YjsActiveEditorProps {
@@ -197,6 +201,7 @@ interface YjsActiveEditorProps {
   pendingSearchHighlight?: { noteId: string; query: string; ts: number } | null;
   onConsumeSearchHighlight?: () => void;
   onLiveTitleChange?: (noteId: string, title: string) => void;
+  onPagesSidebarOpenChange?: (isOpen: boolean) => void;
 }
 
 const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
@@ -226,6 +231,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   pendingSearchHighlight,
   onConsumeSearchHighlight,
   onLiveTitleChange,
+  onPagesSidebarOpenChange,
 }) => {
   const {
     isPremium: isSubscriptionPro,
@@ -258,6 +264,13 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [, setLastSavedAt] = useState<Date | null>(new Date());
   const [isPagesSidebarOpen, setIsPagesSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    onPagesSidebarOpenChange?.(isPagesSidebarOpen);
+    return () => {
+      onPagesSidebarOpenChange?.(false);
+    };
+  }, [isPagesSidebarOpen, onPagesSidebarOpenChange]);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isFindReplaceOpen, setIsFindReplaceOpen] = useState(false);
 
@@ -280,6 +293,20 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
           localStorage.getItem(`veyra_note_page_format_${note.id}`);
         if (perNote === 'a4' || perNote === 'infinite') {
           return perNote;
+        }
+        const metaHf = ydoc.getMap('meta').get('a4HeaderFooterConfig') as A4HeaderFooterConfig | string | undefined;
+        if (hasMeaningfulA4HeaderFooter(metaHf)) {
+          localStorage.setItem(`kuraly_note_page_format_${note.id}`, 'a4');
+          return 'a4';
+        }
+        if (note.content && note.content.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(note.content);
+            if (parsed.pageFormat === 'a4' || hasMeaningfulA4HeaderFooter(parsed.a4HeaderFooterConfig)) {
+              localStorage.setItem(`kuraly_note_page_format_${note.id}`, 'a4');
+              return 'a4';
+            }
+          } catch { }
         }
         return (
           ((localStorage.getItem('kuraly_note_page_format') ??
@@ -364,8 +391,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const [activeA4SheetIndex, setActiveA4SheetIndex] = useState<number>(0);
   const [a4HeaderFooterConfig, setA4HeaderFooterConfig] = useState<A4HeaderFooterConfig>(() => {
     const metaHf = ydoc.getMap('meta').get('a4HeaderFooterConfig');
-    if (metaHf && typeof metaHf === 'object') {
-      return loadA4HeaderFooterConfigForNote(note.id, metaHf);
+    if ((metaHf && typeof metaHf === 'object') || (typeof metaHf === 'string' && metaHf.trim().startsWith('{'))) {
+      return loadA4HeaderFooterConfigForNote(note.id, normalizeA4HeaderFooterConfig(metaHf));
     }
     if (note.content && note.content.startsWith('{')) {
       try {
@@ -1173,9 +1200,18 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
 
+        const formatDriveSize = (bytes?: number | null) => {
+          const n = Number(bytes);
+          if (!Number.isFinite(n) || n <= 0) return '';
+          if (n < 1024) return `${n} B`;
+          if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+          return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+        };
+
         for (const att of result.attachments) {
           const uri = buildAttachmentUri(att.id);
-          if (att.mime_type?.toLowerCase().startsWith('image/')) {
+          const mime = (att.mime_type || '').toLowerCase();
+          if (mime.startsWith('image/')) {
             currentEditor
               .chain()
               .focus()
@@ -1184,11 +1220,19 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               .run();
           } else {
             const safeName = escapeHtml(att.name || 'Archivo de Google Drive');
+            const sizeLabel = formatDriveSize(att.size_bytes);
+            const isVideo = mime.startsWith('video/');
+            const isPdf = mime === 'application/pdf';
+            const badgeIcon = isVideo ? '🎬' : isPdf ? '📄' : '📎';
+            const typeLabel = isVideo ? 'Video' : isPdf ? 'PDF' : 'Archivo';
+            const metaText = escapeHtml(
+              [typeLabel, sizeLabel, 'Google Drive'].filter(Boolean).join(' · '),
+            );
             currentEditor
               .chain()
               .focus()
               .insertContent(
-                `<p><a href="${uri}" title="${safeName}">📎 ${safeName} (Google Drive)</a></p>`,
+                `<p><a href="${uri}" title="${safeName}">${badgeIcon} ${safeName} — ${metaText}</a></p>`,
               )
               .run();
           }
@@ -1323,6 +1367,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
   const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState(false);
   const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = useState(false);
   const [templateContentToSave, setTemplateContentToSave] = useState('');
+  const [fullPageContentToSave, setFullPageContentToSave] = useState('');
   const [templateTypeToSave, setTemplateTypeToSave] = useState<TemplateType>('block');
 
   const [showFormattingMarks, setShowFormattingMarks] = useState<boolean>(() => {
@@ -1377,6 +1422,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     const { state } = currentEditor;
     const { selection } = state;
     const tableParent = findParentNode((node) => node.type.name === 'table')(selection);
+    const fullHtml = currentEditor.getHTML();
+    setFullPageContentToSave(fullHtml);
 
     if (tableParent) {
       const serializer = DOMSerializer.fromSchema(state.schema);
@@ -1394,7 +1441,7 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       setTemplateContentToSave(div.innerHTML);
       setTemplateTypeToSave('block');
     } else {
-      setTemplateContentToSave(currentEditor.getHTML());
+      setTemplateContentToSave(fullHtml);
       setTemplateTypeToSave('page');
     }
 
@@ -1451,9 +1498,29 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
         toast.success(`Plantilla "${template.title}" insertada`);
       }
 
+      const shouldApplyHeaderFooter =
+        template.type === 'page' &&
+        hasMeaningfulA4HeaderFooter(template.a4HeaderFooterConfig) &&
+        (mode === 'replace' ||
+          (mode === 'append' && !hasMeaningfulA4HeaderFooter(a4HeaderFooterConfigRef.current)));
+
+      if (shouldApplyHeaderFooter && template.a4HeaderFooterConfig) {
+        const nextHf = normalizeA4HeaderFooterConfig(template.a4HeaderFooterConfig);
+        handleUpdateHeaderFooterConfig(nextHf);
+        if (pageFormatRef.current !== 'a4') {
+          setPageFormat('a4');
+          pageFormatRef.current = 'a4';
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`kuraly_note_page_format_${note.id}`, 'a4');
+            } catch { }
+          }
+        }
+      }
+
       setIsTemplatesModalOpen(false);
     },
-    [userName]
+    [userName, handleUpdateHeaderFooterConfig, note.id]
   );
 
   const handleOpenExportPdf = useCallback(() => {
@@ -1736,8 +1803,8 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
           onSaveNoteRef.current(noteRef.current.id, { title: remoteTitle });
         }
       }
-      const remoteHf = metaMap.get('a4HeaderFooterConfig') as A4HeaderFooterConfig | undefined;
-      if (remoteHf && typeof remoteHf === 'object') {
+      const remoteHf = metaMap.get('a4HeaderFooterConfig') as A4HeaderFooterConfig | string | undefined;
+      if ((remoteHf && typeof remoteHf === 'object') || (typeof remoteHf === 'string' && remoteHf.trim().startsWith('{'))) {
         const normalized = normalizeA4HeaderFooterConfig(remoteHf);
         if (JSON.stringify(normalized) !== JSON.stringify(a4HeaderFooterConfigRef.current)) {
           setA4HeaderFooterConfig(normalized);
@@ -2482,11 +2549,10 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               return `${target.selector} { ${target.prop}: ${neededVal}px !important; }`;
             }
             const pushDelta = Math.max(0, neededVal - baseVal);
-            const cellRule = `${target.selector} { padding-top: ${neededVal}px !important; vertical-align: top !important;${
-              pushDelta > 12
-                ? ` background-image: linear-gradient(to bottom, var(--table-custom-border, #cbd5e1) 1px, transparent 1px) !important; background-position: 0 ${pushDelta}px !important; background-repeat: no-repeat !important; background-size: 100% 1px !important;`
-                : ''
-            } }`;
+            const cellRule = `${target.selector} { padding-top: ${neededVal}px !important; vertical-align: top !important;${pushDelta > 12
+              ? ` background-image: linear-gradient(to bottom, var(--table-custom-border, #cbd5e1) 1px, transparent 1px) !important; background-position: 0 ${pushDelta}px !important; background-repeat: no-repeat !important; background-size: 100% 1px !important;`
+              : ''
+              } }`;
             if (pushDelta > 12) {
               const rowSelector = target.selector
                 .split(',')
@@ -3233,325 +3299,62 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
       )}
     >
       <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
-      {note.deleted === 1 && (
-        <div className="bg-red-500/10 border-b border-red-500/20 px-4 py-1.5 flex items-center justify-between text-xs text-red-300 select-none shrink-0">
-          <span>Esta nota está en la papelera.</span>
-          {onRestoreNote && (
-            <button
-              type="button"
-              onClick={() => onRestoreNote(note.id)}
-              className="px-2.5 py-0.5 rounded bg-red-500/20 hover:bg-red-500/30 text-red-200 transition-colors font-medium text-[11px] cursor-pointer"
-            >
-              Restaurar nota
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Unified Contextual Editor Header (~48px) */}
-      <div
-        ref={editorHeaderRef}
-        className={cn(
-          'h-12 border-b border-veyra-border flex items-center justify-between gap-2 text-xs shrink-0 select-none bg-veyra-canvas/90 backdrop-blur-md z-20',
-          isTightHeader ? 'px-2.5' : 'px-3 sm:px-4',
-          animPhase === 'closing'
-            ? 'veyra-note-chrome-closing'
-            : entryMode === 'open'
-              ? animPhase === 'entered'
-                ? 'veyra-note-chrome-entered'
-                : 'veyra-note-chrome-entering'
-              : undefined
-        )}
-      >
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          {!isSidebarOpen && onToggleSidebar && (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              title="Mostrar barra lateral (Ctrl+\)"
-              className="md:hidden p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
-            >
-              <PanelLeft className="w-4 h-4 text-accent" />
-            </button>
-          )}
-
-          {onOpenGlobalSearch && (
-            <button
-              type="button"
-              onClick={onOpenGlobalSearch}
-              title="Buscar en Index (Ctrl+K)"
-              aria-label="Buscar en Index (Ctrl+K)"
-              className="h-7 px-2 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
-            >
-              <Search className="w-3.5 h-3.5 text-accent shrink-0" />
-              {!isTightHeader && (
-                <kbd className="hidden lg:inline-flex items-center px-1 py-0.2 rounded bg-veyra-elevated/80 border border-veyra-border/70 text-[9.5px] font-mono text-veyra-subtle">
-                  Ctrl K
-                </kbd>
-              )}
-            </button>
-          )}
-
-          {onCloseNote && (
-            <button
-              type="button"
-              onClick={handleClose}
-              title="Volver al Dashboard"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0 text-[11.5px] font-medium"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              {!isTightHeader && <span className="hidden sm:inline">Dashboard</span>}
-            </button>
-          )}
-
-          {/* Breadcrumb de Ubicación Unificado */}
-          {breadcrumb && (
-            showCompactBreadcrumbIconOnly ? (
+        {note.deleted === 1 && (
+          <div className="bg-red-500/10 border-b border-red-500/20 px-4 py-1.5 flex items-center justify-between text-xs text-red-300 select-none shrink-0">
+            <span>Esta nota está en la papelera.</span>
+            {onRestoreNote && (
               <button
                 type="button"
-                onClick={() => {
-                  if (breadcrumb.type === 'event') {
-                    onSelectEvent?.(breadcrumb.eventId);
-                  } else {
-                    onSelectFolder?.(breadcrumb.folderId);
-                  }
-                }}
-                title={
-                  breadcrumb.type === 'event'
-                    ? `${breadcrumb.parentLabel ? `${breadcrumb.parentLabel} / ` : ''}${breadcrumb.eventTitle}`
-                    : `${breadcrumb.parentLabel ? `${breadcrumb.parentLabel} / ` : ''}${breadcrumb.folderName}`
-                }
-                className="h-6 w-6 rounded-md hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                onClick={() => onRestoreNote(note.id)}
+                className="px-2.5 py-0.5 rounded bg-red-500/20 hover:bg-red-500/30 text-red-200 transition-colors font-medium text-[11px] cursor-pointer"
               >
-                {breadcrumb.type === 'event' ? (
-                  <Calendar className="w-3 h-3 shrink-0" style={{ color: breadcrumb.eventColor }} />
-                ) : (
-                  <FolderIcon
-                    className="w-3 h-3 shrink-0"
-                    style={{ color: breadcrumb.folderColor || 'var(--accent-primary)' }}
-                  />
-                )}
-              </button>
-            ) : (
-              <div
-                className={cn(
-                  'flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11.5px] text-veyra-muted min-w-0 shrink overflow-hidden',
-                  pageFormat === 'a4' && !showParentBreadcrumb
-                    ? 'max-w-[160px]'
-                    : 'max-w-[240px] sm:max-w-[320px]'
-                )}
-              >
-                <span className="text-veyra-subtle select-none text-[10px] shrink-0">/</span>
-                {showParentBreadcrumb && breadcrumb.parentLabel && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (breadcrumb.parentFolderId && onSelectFolder) {
-                          onSelectFolder(breadcrumb.parentFolderId);
-                        }
-                      }}
-                      className={cn(
-                        'flex items-center gap-1 text-veyra-muted hover:text-veyra-text transition-colors min-w-0 truncate',
-                        breadcrumb.parentFolderId && 'cursor-pointer hover:underline'
-                      )}
-                      title={
-                        breadcrumb.parentFolderId
-                          ? `Ver carpeta ${breadcrumb.parentLabel}`
-                          : breadcrumb.parentLabel
-                      }
-                    >
-                      {breadcrumb.parentIconType === 'graduation' ? (
-                        <GraduationCap className="w-3 h-3 text-accent shrink-0" />
-                      ) : (
-                        <FolderIcon
-                          className="w-3 h-3 shrink-0"
-                          style={{ color: breadcrumb.parentColor || 'var(--accent-primary)' }}
-                        />
-                      )}
-                      <span className="truncate max-w-[80px] font-medium">{breadcrumb.parentLabel}</span>
-                    </button>
-
-                    <span className="text-veyra-subtle select-none text-[10px] shrink-0">/</span>
-                  </>
-                )}
-
-                {breadcrumb.type === 'event' ? (
-                  <button
-                    type="button"
-                    onClick={() => onSelectEvent?.(breadcrumb.eventId)}
-                    className="flex items-center gap-1 text-veyra-text hover:text-accent transition-colors cursor-pointer group min-w-0 truncate"
-                    title="Abrir detalles de la materia/evento en agenda"
-                  >
-                    <Calendar
-                      className="w-3 h-3 shrink-0 transition-transform group-hover:scale-110"
-                      style={{ color: breadcrumb.eventColor }}
-                    />
-                    <span
-                      className="font-semibold truncate max-w-[120px]"
-                      style={{ color: breadcrumb.eventColor }}
-                    >
-                      {breadcrumb.eventTitle}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onSelectFolder?.(breadcrumb.folderId)}
-                    className="flex items-center gap-1 text-veyra-text hover:text-accent transition-colors cursor-pointer min-w-0 truncate"
-                    title="Ver carpeta"
-                  >
-                    <FolderIcon
-                      className="w-3 h-3 shrink-0"
-                      style={{ color: breadcrumb.folderColor || 'var(--accent-primary)' }}
-                    />
-                    <span className="font-semibold truncate max-w-[120px]">
-                      {breadcrumb.folderName}
-                    </span>
-                  </button>
-                )}
-              </div>
-            )
-          )}
-
-          {/* Título editable en la barra superior cuando está activo el formato Hoja A4 */}
-          {pageFormat === 'a4' && (
-            <>
-              <span className="text-veyra-subtle select-none text-xs shrink-0">/</span>
-              <HashtagInput
-                value={title}
-                onChange={(newTitle) => {
-                  if (userRole === 'viewer') return;
-                  handleTitleChange(newTitle);
-                }}
-                readOnly={userRole === 'viewer'}
-                availableTags={['clase', 'apuntes', 'deberes', 'taller', 'examen', 'universidad', 'trabajo', 'proyecto']}
-                placeholder="Sin título"
-                multiline={false}
-                onEnterPress={() => {
-                  if (editor) {
-                    editor.commands.focus('start');
-                  }
-                }}
-                containerClassName="flex-1 min-w-0 max-w-xs sm:max-w-sm"
-                inputClassName="w-full bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-veyra-surface border border-transparent focus:border-accent/40 rounded-md px-2 py-1 text-xs sm:text-[13px] font-semibold text-veyra-text placeholder:text-veyra-muted/60 focus:outline-none transition-colors truncate"
-              />
-            </>
-          )}
-        </div>
-
-        {/* Right: 3 Clean Grouped Blocks */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {userRole === 'viewer' && !isTightHeader && (
-            <span
-              title="Modo solo lectura"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 text-[10.5px] font-medium shrink-0 whitespace-nowrap"
-            >
-              <Eye className="w-3 h-3 shrink-0" />
-              {showActionLabels && <span>Solo lectura</span>}
-            </span>
-          )}
-
-          {!isTightHeader && <CollabPresence users={collabUsers} currentUserId={currentUserId} />}
-
-          {/* Bloque 1: Utilidades globales compactas (Pomodoro + Restaurar Enfoque) */}
-          <div className="flex items-center gap-1 shrink-0">
-            <PomodoroHeaderPill />
-
-            {isFocusMode && !(pageFormat === 'a4' && activeHeaderFooterZone !== null) && (
-              <button
-                type="button"
-                onClick={() => setIsFocusMode(false)}
-                title="Mostrar barra de herramientas (Salir de Modo Enfoque)"
-                aria-label="Mostrar barra de herramientas"
-                className="h-7 px-2 rounded-md text-accent bg-accent/10 hover:bg-accent/15 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-medium shrink-0"
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
-                {!isTightHeader && <span className="hidden md:inline">Herramientas</span>}
+                Restaurar nota
               </button>
             )}
           </div>
+        )}
 
-          {!isTightHeader && (
-            <>
-              <div className="w-[1px] h-4 bg-veyra-border/70 mx-0.5 shrink-0" />
-
-              {/* Bloque 2: Controles de vista del documento */}
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleTogglePageFormat}
-                  title={
-                    pageFormat === 'a4'
-                      ? 'Esta nota usa formato Hoja A4. Clic para cambiar a vista Infinita'
-                      : 'Esta nota usa vista Infinita. Clic para cambiar a formato Hoja A4'
-                  }
-                  className={cn(
-                    'flex items-center gap-1.5 h-7 rounded-md text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap',
-                    showActionLabels ? 'px-2' : 'px-1.5',
-                    pageFormat === 'a4'
-                      ? 'bg-accent/12 text-accent font-medium hover:bg-accent/20'
-                      : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
-                  )}
-                >
-                  {pageFormat === 'a4' ? (
-                    <>
-                      <FileText className="w-3.5 h-3.5 shrink-0" />
-                      {showActionLabels && <span>A4</span>}
-                    </>
-                  ) : (
-                    <>
-                      <ScrollText className="w-3.5 h-3.5 shrink-0" />
-                      {showActionLabels && <span>Infinita</span>}
-                    </>
-                  )}
-                </button>
-              </div>
-            </>
+        {/* Unified Contextual Editor Header (~48px) */}
+        <div
+          ref={editorHeaderRef}
+          className={cn(
+            'h-12 border-b border-veyra-border flex items-center justify-between gap-2 text-xs shrink-0 select-none bg-veyra-canvas/90 backdrop-blur-md z-20',
+            isTightHeader ? 'px-2.5' : 'px-3 sm:px-4',
+            animPhase === 'closing'
+              ? 'veyra-note-chrome-closing'
+              : entryMode === 'open'
+                ? animPhase === 'entered'
+                  ? 'veyra-note-chrome-entered'
+                  : 'veyra-note-chrome-entering'
+                : undefined
           )}
-
-          <div className="w-[1px] h-4 bg-veyra-border/70 mx-0.5 shrink-0" />
-
-          {/* Bloque 3: Acciones de la nota (Compartir + ••• + Cerrar discreto) */}
-          <div className="flex items-center gap-1 shrink-0">
-            {!isTightHeader && (
+        >
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {!isSidebarOpen && onToggleSidebar && (
               <button
                 type="button"
-                onClick={() => setIsShareModalOpen(true)}
-                title="Compartir y colaborar en esta nota"
-                className={cn(
-                  'flex items-center gap-1.5 h-7 rounded-md text-xs transition-colors cursor-pointer text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 shrink-0 whitespace-nowrap',
-                  showActionLabels ? 'px-2' : 'px-1.5'
-                )}
+                onClick={onToggleSidebar}
+                title="Mostrar barra lateral (Ctrl+\)"
+                className="md:hidden p-1.5 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center shrink-0"
               >
-                <Share2 className="w-3.5 h-3.5 text-accent shrink-0" />
-                {showActionLabels && <span className="font-medium">Compartir</span>}
+                <PanelLeft className="w-4 h-4 text-accent" />
               </button>
             )}
 
-            {isTightHeader && (
+            {onOpenGlobalSearch && (
               <button
-                ref={headerMenuBtnRef}
                 type="button"
-                onClick={() => {
-                  if (!showHeaderMenu) {
-                    updateHeaderMenuPosition();
-                    setIsHeaderMenuOpen(true);
-                  } else {
-                    setIsHeaderMenuOpen(false);
-                  }
-                }}
-                title="Más opciones de la nota"
-                aria-label="Más opciones"
-                aria-expanded={showHeaderMenu}
-                className={cn(
-                  'h-7 w-7 rounded-md transition-colors cursor-pointer flex items-center justify-center shrink-0',
-                  showHeaderMenu
-                    ? 'bg-accent/15 text-accent'
-                    : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
-                )}
+                onClick={onOpenGlobalSearch}
+                title="Buscar en Index (Ctrl+K)"
+                aria-label="Buscar en Index (Ctrl+K)"
+                className="h-7 px-2 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
               >
-                <MoreHorizontal className="w-3.5 h-3.5" />
+                <Search className="w-3.5 h-3.5 text-accent shrink-0" />
+                {!isTightHeader && (
+                  <kbd className="hidden lg:inline-flex items-center px-1 py-0.2 rounded bg-veyra-elevated/80 border border-veyra-border/70 text-[9.5px] font-mono text-veyra-subtle">
+                    Ctrl K
+                  </kbd>
+                )}
               </button>
             )}
 
@@ -3559,772 +3362,1057 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
               <button
                 type="button"
                 onClick={handleClose}
-                title="Cerrar nota"
-                aria-label="Cerrar nota"
-                className="h-7 w-7 rounded-md text-red-500/80 dark:text-red-400/80 bg-red-500/8 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-500/18 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                title="Volver al Dashboard"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0 text-[11.5px] font-medium"
               >
-                <X className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                {!isTightHeader && <span className="hidden sm:inline">Dashboard</span>}
               </button>
             )}
-          </div>
-        </div>
-      </div>
 
-      {/* Header Overflow Portal Menu for Tight Widths */}
-      {showHeaderMenu &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            ref={headerMenuRef}
-            style={{
-              position: 'fixed',
-              top: headerMenuCoords.top,
-              right: headerMenuCoords.right,
-              zIndex: 9999,
-            }}
-            className="w-56 max-w-[calc(100vw-16px)] p-1.5 rounded-xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-xl select-none text-xs animate-in fade-in zoom-in-95 duration-100"
-          >
-            {userRole === 'viewer' && (
-              <div className="flex items-center gap-2 px-2.5 py-1.5 mb-1 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-500 dark:text-blue-400 text-[11px] font-medium">
-                <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>Solo lectura</span>
-              </div>
-            )}
-
-            {(collabUsers.some((u) => u.userId !== currentUserId) || collabUsers.length > 1) && (
-              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 mb-1 border-b border-slate-200 dark:border-zinc-800">
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  Colaboradores ({collabUsers.length})
-                </span>
-                <CollabPresence users={collabUsers} currentUserId={currentUserId} />
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                handleTogglePageFormat();
-                setIsHeaderMenuOpen(false);
-              }}
-              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
-            >
-              <span className="flex items-center gap-2">
-                {pageFormat === 'a4' ? (
-                  <FileText className="w-3.5 h-3.5 text-accent shrink-0" />
-                ) : (
-                  <ScrollText className="w-3.5 h-3.5 text-accent shrink-0" />
-                )}
-                <span>{pageFormat === 'a4' ? 'Vista: Hoja A4' : 'Vista: Infinita'}</span>
-              </span>
-              <span className="text-[10px] text-slate-400 dark:text-zinc-500">Cambiar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsPagesSidebarOpen(!isPagesSidebarOpen);
-                setIsHeaderMenuOpen(false);
-              }}
-              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
-            >
-              <span className="flex items-center gap-2">
-                <Layers className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Panel de hojas</span>
-              </span>
-              {isPagesSidebarOpen && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsShareModalOpen(true);
-                setIsHeaderMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
-            >
-              <Share2 className="w-3.5 h-3.5 text-accent shrink-0" />
-              <span>Compartir y colaborar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsHeaderMenuOpen(false);
-                handleOpenExportPdf();
-              }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
-            >
-              <FileDown className="w-3.5 h-3.5 text-accent shrink-0" />
-              <span>Exportar a PDF</span>
-            </button>
-          </div>,
-          document.body
-        )}
-
-      {/* Sleek Minimal Formatting Toolbar OR Word Header/Footer Design Ribbon */}
-      <div
-        className={cn(
-          'shrink-0 overflow-hidden transition-[max-height,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-          isFocusMode && !(pageFormat === 'a4' && activeHeaderFooterZone !== null)
-            ? 'max-h-0 opacity-0 pointer-events-none'
-            : 'max-h-56 opacity-100',
-          animPhase === 'closing'
-            ? 'veyra-note-chrome-closing'
-            : entryMode === 'open'
-              ? animPhase === 'entered'
-                ? 'veyra-note-chrome-entered'
-                : 'veyra-note-chrome-entering'
-              : undefined
-        )}
-      >
-        {pageFormat === 'a4' && activeHeaderFooterZone !== null ? (
-          <A4HeaderFooterRibbon
-            config={a4HeaderFooterConfig}
-            onChange={handleUpdateHeaderFooterConfig}
-            activeZone={activeHeaderFooterZone}
-            activeSheetIndex={activeHeaderFooterSheetIdx}
-            totalSheets={a4PageBreaks.length + 1}
-            activeSlot={activeHeaderFooterSlot}
-            onSelectZone={(zone) => {
-              setActiveHeaderFooterZone(zone);
-              scrollToHeaderFooterZone(zone, activeHeaderFooterSheetIdx);
-            }}
-            onNavigateSheet={(nextIdx) => {
-              setActiveHeaderFooterSheetIdx(nextIdx);
-              scrollToHeaderFooterZone(activeHeaderFooterZone, nextIdx);
-            }}
-            onInsertImageFile={async (file) => {
-              const sheetNum = activeHeaderFooterSheetIdx + 1;
-              const key = resolveSlotsKey(
-                a4HeaderFooterConfig,
-                activeHeaderFooterZone,
-                sheetNum
-              );
-              const currentImages = a4HeaderFooterConfig[key].images || [];
-              const newImg = await createHeaderFooterImageFromFile(
-                file,
-                currentImages,
-                noteRef.current.id
-              );
-              handleUpdateHeaderFooterConfig({
-                ...a4HeaderFooterConfig,
-                [key]: {
-                  ...a4HeaderFooterConfig[key],
-                  images: [...currentImages, newImg],
-                },
-              });
-            }}
-            onClose={() => setActiveHeaderFooterZone(null)}
-          />
-        ) : (
-          <>
-            <EditorToolbar
-              editor={editor}
-              onUploadImage={handleUploadImage}
-              onAttachFromDrive={userRole !== 'viewer' ? handleAttachFromDrive : undefined}
-              isAttachingDrive={isAttachingDrive}
-              onOpenTemplates={() => setIsTemplatesModalOpen(true)}
-              showFormattingMarks={showFormattingMarks}
-              onToggleFormattingMarks={handleToggleFormattingMarks}
-              isFocusMode={isFocusMode}
-              onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
-              onOpenInNoteSearch={() => setIsFindReplaceOpen((prev) => !prev)}
-              isInNoteSearchOpen={isFindReplaceOpen}
-              onExportPdf={handleOpenExportPdf}
-              isInsideTable={isInsideTable}
-              onSaveTableAsTemplate={handleOpenSaveTemplate}
-              headingNumbering={headingNumbering}
-              onToggleHeadingNumbering={handleToggleHeadingNumbering}
-              onFocusFormulaBar={() => {
-                requestAnimationFrame(() => {
-                  const inputEl = formulaBarInputRef.current;
-                  if (inputEl) {
-                    inputEl.focus();
-                    const len = inputEl.value.length;
-                    inputEl.setSelectionRange(len, len);
+            {/* Breadcrumb de Ubicación Unificado */}
+            {breadcrumb && (
+              showCompactBreadcrumbIconOnly ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (breadcrumb.type === 'event') {
+                      onSelectEvent?.(breadcrumb.eventId);
+                    } else {
+                      onSelectFolder?.(breadcrumb.folderId);
+                    }
+                  }}
+                  title={
+                    breadcrumb.type === 'event'
+                      ? `${breadcrumb.parentLabel ? `${breadcrumb.parentLabel} / ` : ''}${breadcrumb.eventTitle}`
+                      : `${breadcrumb.parentLabel ? `${breadcrumb.parentLabel} / ` : ''}${breadcrumb.folderName}`
                   }
-                });
-              }}
-            />
-
-            <div
-              className={cn(
-                'overflow-hidden transition-[max-height,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                isInsideTable ? 'max-h-10 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
-              )}
-            >
-              <TableFormulaBar
-                editor={editor}
-                formulaState={tableFormulaState}
-                inputRef={formulaBarInputRef}
-              />
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Workspace Area: Main Note Canvas + Docked Right Pages Sidebar */}
-      <div
-        className={cn(
-          'flex-1 flex overflow-hidden relative',
-          isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
-        )}
-      >
-        <div className="flex-1 min-w-0 relative flex flex-col overflow-hidden">
-          <InNoteFindReplaceBar
-            editor={editor}
-            isOpen={isFindReplaceOpen}
-            onClose={() => setIsFindReplaceOpen(false)}
-          />
-
-          {/* Botón flotante lateral derecho para abrir el Organizador de Hojas */}
-          <button
-            type="button"
-            onClick={() => setIsPagesSidebarOpen(true)}
-            title="Abrir organizador de hojas"
-            aria-label="Abrir organizador de hojas"
-            className={cn(
-              'absolute top-3 right-0 z-20 flex items-center gap-1.5 pl-2.5 pr-2 py-2 rounded-l-xl border border-r-0 border-black/10 dark:border-white/10 bg-veyra-card/95 backdrop-blur-sm text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated transition-all duration-200 ease-out cursor-pointer select-none',
-              isPagesSidebarOpen
-                ? 'translate-x-full opacity-0 pointer-events-none'
-                : 'translate-x-0 opacity-100'
-            )}
-          >
-            <Layers className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span className="text-[11px] font-mono font-semibold text-veyra-text">
-              {pageFormat === 'a4' ? a4PageBreaks.length + 1 : pages.length}
-            </span>
-          </button>
-
-          {/* Indicador LED discreto de conexión y autoguardado en esquina inferior izquierda */}
-          <div
-            title={
-              saveStatus === 'error'
-                ? 'Error al guardar'
-                : saveStatus === 'saving'
-                  ? 'Guardando cambios...'
-                  : syncStatus === 'connected'
-                    ? 'Guardado · Colaboración en vivo activa'
-                    : syncStatus === 'connecting'
-                      ? 'Conectando con Supabase Realtime...'
-                      : 'Guardado'
-            }
-            className={cn(
-              'group/sync absolute bottom-3 left-3 z-20 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-veyra-card/85 backdrop-blur-sm text-[10.5px] text-veyra-muted select-none transition-all duration-200',
-              saveStatus === 'error' || saveStatus === 'saving' || syncStatus === 'connecting'
-                ? 'px-2.5 py-1.5'
-                : 'p-2 hover:px-2.5 hover:py-1.5'
-            )}
-          >
-            <span
-              className={cn(
-                'w-2 h-2 rounded-full shrink-0 transition-colors',
-                saveStatus === 'error'
-                  ? 'bg-red-500'
-                  : saveStatus === 'saving' || syncStatus === 'connecting'
-                    ? 'bg-amber-500 animate-pulse'
-                    : syncStatus === 'connected'
-                      ? 'bg-emerald-500'
-                      : 'bg-emerald-500/80'
-              )}
-            />
-            <span
-              className={cn(
-                'overflow-hidden whitespace-nowrap transition-all duration-200 font-medium',
-                saveStatus === 'error' || saveStatus === 'saving' || syncStatus === 'connecting'
-                  ? 'max-w-[110px] opacity-100 ml-1.5'
-                  : 'max-w-0 opacity-0 ml-0 group-hover/sync:max-w-[90px] group-hover/sync:opacity-100 group-hover/sync:ml-1.5'
-              )}
-            >
-              {saveStatus === 'error'
-                ? 'Error al guardar'
-                : saveStatus === 'saving'
-                  ? 'Guardando...'
-                  : syncStatus === 'connecting'
-                    ? 'Conectando...'
-                    : 'Guardado'}
-            </span>
-          </div>
-          {/* Visual Resting Canvas Margins (Lienzo exterior: más oscuro que el documento) */}
-          <div
-            ref={scrollContainerRef}
-            className={cn(
-              'flex-1 overflow-y-auto overflow-x-auto [overflow-anchor:none] transition-[background-color,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              pageFormat === 'a4' ? 'px-2 sm:px-8 py-3 sm:py-8' : 'px-4 sm:px-8 py-6 sm:py-8',
-              isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
-            )}
-            onClick={(e) => {
-              if (e.target === e.currentTarget && activeHeaderFooterZone !== null) {
-                setActiveHeaderFooterZone(null);
-              }
-            }}
-          >
-            {/* Vista Mosaico A4 estilo Word (2+ columnas de hojas al alejar el zoom) */}
-            {isMosaicMode && (
-              <div
-                className="w-full flex flex-wrap justify-center items-start gap-5 pb-12"
-                style={{
-                  maxWidth: `${mosaicCols * (A4_WIDTH_PX * a4Scale) + (mosaicCols - 1) * 20}px`,
-                  margin: '0 auto',
-                }}
-              >
-                {Array.from({ length: totalA4Sheets }).map((_, sheetIdx) => {
-                  const cardW = A4_WIDTH_PX * a4Scale;
-                  const cardH = A4_HEIGHT_PX * a4Scale;
-                  const isActive = activeA4SheetIndex === sheetIdx;
-                  return (
-                    <button
-                      key={sheetIdx}
-                      type="button"
-                      onClick={() => handleExitMosaicToSheet(sheetIdx)}
-                      title={`Ir a la hoja ${sheetIdx + 1}`}
-                      style={{ width: `${cardW}px`, height: `${cardH}px` }}
-                      className={cn(
-                        'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150 bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.5)]',
-                        isActive
-                          ? 'ring-2 ring-accent ring-offset-2 ring-offset-[#e4e7ec] dark:ring-offset-[#0B0B0C]'
-                          : 'hover:ring-2 hover:ring-accent/60'
-                      )}
-                    >
-                      <div
-                        style={{
-                          width: `${A4_WIDTH_PX}px`,
-                          height: `${A4_HEIGHT_PX}px`,
-                          transform: `scale(${a4Scale})`,
-                          transformOrigin: 'top left',
+                  className="h-6 w-6 rounded-md hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  {breadcrumb.type === 'event' ? (
+                    <Calendar className="w-3 h-3 shrink-0" style={{ color: breadcrumb.eventColor }} />
+                  ) : (
+                    <FolderIcon
+                      className="w-3 h-3 shrink-0"
+                      style={{ color: breadcrumb.folderColor || 'var(--accent-primary)' }}
+                    />
+                  )}
+                </button>
+              ) : (
+                <div
+                  className={cn(
+                    'flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11.5px] text-veyra-muted min-w-0 shrink overflow-hidden',
+                    pageFormat === 'a4' && !showParentBreadcrumb
+                      ? 'max-w-[160px]'
+                      : 'max-w-[240px] sm:max-w-[320px]'
+                  )}
+                >
+                  <span className="text-veyra-subtle select-none text-[10px] shrink-0">/</span>
+                  {showParentBreadcrumb && breadcrumb.parentLabel && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (breadcrumb.parentFolderId && onSelectFolder) {
+                            onSelectFolder(breadcrumb.parentFolderId);
+                          }
                         }}
-                        className="overflow-hidden pointer-events-none select-none"
+                        className={cn(
+                          'flex items-center gap-1 text-veyra-muted hover:text-veyra-text transition-colors min-w-0 truncate',
+                          breadcrumb.parentFolderId && 'cursor-pointer hover:underline'
+                        )}
+                        title={
+                          breadcrumb.parentFolderId
+                            ? `Ver carpeta ${breadcrumb.parentLabel}`
+                            : breadcrumb.parentLabel
+                        }
                       >
-                        <div
-                          style={{ ...A4_SHEET_STYLE, marginTop: `${-sheetIdx * A4_STRIDE_PX}px` }}
-                          className="a4-page-mode sheet-light-mode w-[210mm] min-h-[297mm] flex flex-col relative"
-                          dangerouslySetInnerHTML={{ __html: mosaicSnapshotHtml }}
-                        />
-                      </div>
-                      <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
-                        {sheetIdx + 1}
+                        {breadcrumb.parentIconType === 'graduation' ? (
+                          <GraduationCap className="w-3 h-3 text-accent shrink-0" />
+                        ) : (
+                          <FolderIcon
+                            className="w-3 h-3 shrink-0"
+                            style={{ color: breadcrumb.parentColor || 'var(--accent-primary)' }}
+                          />
+                        )}
+                        <span className="truncate max-w-[80px] font-medium">{breadcrumb.parentLabel}</span>
+                      </button>
+
+                      <span className="text-veyra-subtle select-none text-[10px] shrink-0">/</span>
+                    </>
+                  )}
+
+                  {breadcrumb.type === 'event' ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectEvent?.(breadcrumb.eventId)}
+                      className="flex items-center gap-1 text-veyra-text hover:text-accent transition-colors cursor-pointer group min-w-0 truncate"
+                      title="Abrir detalles de la materia/evento en agenda"
+                    >
+                      <Calendar
+                        className="w-3 h-3 shrink-0 transition-transform group-hover:scale-110"
+                        style={{ color: breadcrumb.eventColor }}
+                      />
+                      <span
+                        className="font-semibold truncate max-w-[120px]"
+                        style={{ color: breadcrumb.eventColor }}
+                      >
+                        {breadcrumb.eventTitle}
                       </span>
                     </button>
-                  );
-                })}
-              </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onSelectFolder?.(breadcrumb.folderId)}
+                      className="flex items-center gap-1 text-veyra-text hover:text-accent transition-colors cursor-pointer min-w-0 truncate"
+                      title="Ver carpeta"
+                    >
+                      <FolderIcon
+                        className="w-3 h-3 shrink-0"
+                        style={{ color: breadcrumb.folderColor || 'var(--accent-primary)' }}
+                      />
+                      <span className="font-semibold truncate max-w-[120px]">
+                        {breadcrumb.folderName}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )
             )}
 
-            {/* Scaled wrapper so A4 sheet or zoomed document fits proportionally */}
-            {(() => {
-              const renderedZoom = isZoomAnimating ? zoomCurrentRef.current : docZoom;
-              const renderedA4Scale = isZoomAnimating
-                ? a4BaseScaleRef.current * zoomCurrentRef.current
-                : a4Scale;
-              const isA4Scaled = !isMosaicMode && pageFormat === 'a4' && (a4Scale !== 1 || isZoomAnimating);
-              const isInfiniteScaled = pageFormat !== 'a4' && (docZoom !== 1 || isZoomAnimating);
-              const isSheetScaled = isA4Scaled || isInfiniteScaled;
-              return (
-                <div
-                  ref={zoomWrapperRef}
-                  data-format-switch={formatSwitchSeq}
-                  className={cn(
-                    isMosaicMode
-                      ? 'h-0 overflow-hidden opacity-0 pointer-events-none relative'
-                      : isSheetScaled
-                        ? 'mx-auto relative shrink-0'
-                        : 'w-full',
-                    isFormatSwitching &&
-                      (pageFormat === 'a4'
-                        ? 'veyra-note-format-switch-to-a4'
-                        : 'veyra-note-format-switch-to-infinite')
-                  )}
-                  style={
-                    isMosaicMode
-                      ? undefined
-                      : isA4Scaled
-                        ? {
-                          width: `${A4_WIDTH_PX * renderedA4Scale}px`,
-                          height: `${a4SheetHeight * renderedA4Scale}px`,
-                        }
-                        : isInfiniteScaled
-                          ? {
-                            width: `${infiniteBaseWidth * renderedZoom}px`,
-                            height: `${docSheetHeight * renderedZoom}px`,
-                          }
-                          : undefined
-                  }
-                >
-                  {/* Note Document Sheet (Documento central: gris carbón oscuro y sobrio / negro AMOLED si activo / Hoja A4) */}
-                  <div
-                    ref={docSheetRef}
-                    data-sheet-theme={
-                      pageFormat === 'a4'
-                        ? 'light'
-                        : isPaperLight
-                          ? 'light'
-                          : isPaperDark
-                            ? 'dark'
-                            : undefined
+            {/* Título editable en la barra superior cuando está activo el formato Hoja A4 */}
+            {pageFormat === 'a4' && (
+              <>
+                <span className="text-veyra-subtle select-none text-xs shrink-0">/</span>
+                <HashtagInput
+                  value={title}
+                  onChange={(newTitle) => {
+                    if (userRole === 'viewer') return;
+                    handleTitleChange(newTitle);
+                  }}
+                  readOnly={userRole === 'viewer'}
+                  availableTags={['clase', 'apuntes', 'deberes', 'taller', 'examen', 'universidad', 'trabajo', 'proyecto']}
+                  placeholder="Sin título"
+                  multiline={false}
+                  onEnterPress={() => {
+                    if (editor) {
+                      editor.commands.focus('start');
                     }
-                    style={
-                      isA4Scaled
-                        ? {
-                          ...A4_SHEET_STYLE,
-                          transform: `scale(${renderedA4Scale})`,
-                          transformOrigin: 'top left',
-                        }
-                        : isInfiniteScaled
-                          ? {
-                            width: `${infiniteBaseWidth}px`,
-                            transform: `scale(${renderedZoom})`,
-                            transformOrigin: 'top left',
-                          }
-                          : pageFormat === 'a4'
-                            ? A4_SHEET_STYLE
-                            : undefined
-                    }
-                    className={cn(
-                      isSheetScaled ? 'mx-0' : 'mx-auto',
-                      'w-full flex flex-col transition-[min-height,padding,border-radius,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] relative',
-                      animPhase === 'closing'
-                        ? 'veyra-note-sheet-closing'
-                        : entryMode === 'open'
-                          ? animPhase === 'entered'
-                            ? 'veyra-note-sheet-entered'
-                            : initialPageFormat === 'a4'
-                              ? 'veyra-note-sheet-a4-entering'
-                              : 'veyra-note-sheet-entering'
-                          : undefined,
-                      isNarrowSheetViewport && isFormatSwitching && 'veyra-note-sheet-scaled',
-                      pageFormat === 'a4'
-                        ? 'a4-page-mode sheet-light-mode min-h-[297mm] rounded-sm mb-4 bg-white ring-1 ring-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
-                        : cn(
-                          isPaperLight && 'sheet-light-mode',
-                          isPaperDark && 'sheet-dark-mode',
-                          'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
-                          isInfiniteScaled ? 'max-w-none' : 'max-w-[760px]',
-                          isPaperLight
-                            ? 'bg-white border border-slate-300/80 shadow-2xl'
-                            : isPaperDark
-                              ? 'bg-[#161619] border border-white/8 shadow-2xl'
-                              : isDark && isAmoled
-                                ? 'bg-black border border-white/12 shadow-2xl'
-                                : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
-                        ),
-                      pageFormat === 'a4' &&
-                        (isA4Scaled ? '!w-[210mm] max-w-none' : isMosaicMode ? '!w-[210mm] max-w-none' : 'max-w-[210mm]')
-                    )}
-                  >
-                    {pageFormat === 'a4' && <style ref={a4StyleRef} />}
-
-                    {showSwitchWipeEdge && animPhase === 'entered' && !isSwitchingNote && (
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none z-30"
-                      >
-                        <div
-                          className="veyra-note-wipe-accent-edge"
-                          onAnimationEnd={() => setShowSwitchWipeEdge(false)}
-                        />
-                      </div>
-                    )}
-
-                    {/* Zonas interactivas de Encabezado y Pie de página (1,25 cm desde el borde, estilo Word) */}
-                    {pageFormat === 'a4' && (
-                      <A4SheetHeaderFooterZones
-                        config={a4HeaderFooterConfig}
-                        onChange={handleUpdateHeaderFooterConfig}
-                        totalSheets={a4PageBreaks.length + 1}
-                        noteId={note.id}
-                        noteTitle={title || note.title || 'Sin título'}
-                        authorName={displayName}
-                        activeZone={activeHeaderFooterZone}
-                        activeSheetIndex={activeHeaderFooterSheetIdx}
-                        activeSlot={activeHeaderFooterSlot}
-                        onActivateZone={(zone, sheetIdx) => {
-                          setActiveHeaderFooterZone(zone);
-                          setActiveHeaderFooterSheetIdx(sheetIdx);
-                        }}
-                        onSelectSlot={(slot) => setActiveHeaderFooterSlot(slot)}
-                      />
-                    )}
-
-                    {/* Visual A4 Page Break Gap (Separación física con espacio real entre hojas y márgenes de 2.5cm) */}
-                    {pageFormat === 'a4' &&
-                      a4PageBreaks.map((breakTop, idx) => (
-                        <div
-                          key={idx}
-                          style={{ top: `${breakTop}px` }}
-                          className="absolute -left-[1px] -right-[1px] h-[36px] pointer-events-none select-none z-20 flex flex-col justify-between animate-in fade-in duration-150 ease-out"
-                        >
-                          {/* Borde inferior de la hoja anterior + sombra de papel físico */}
-                          <div className="w-full h-[1px] bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
-
-                          {/* Espacio real entre hojas: fondo exacto del lienzo exterior */}
-                          <div className="w-full flex-1 bg-[#e4e7ec] dark:bg-[#030304] flex items-center justify-center relative">
-                            <div className="flex items-center gap-2">
-                              <span className="px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95 bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border-slate-300/80 dark:border-zinc-700">
-                                Hoja {idx + 2}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Borde superior de la nueva hoja + sombra de papel físico */}
-                          <div className="w-full h-[1px] bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.65)]" />
-                        </div>
-                      ))}
-
-                    {/* Cuerpo del documento (se atenúa cuando se edita el encabezado/pie igual que en Word, o se oculta si se desmarca 'Mostrar texto del documento') */}
-                    <div
-                      className={cn(
-                        'w-full flex-1 flex flex-col transition-opacity duration-200',
-                        isSwitchingNote
-                          ? 'veyra-note-content-switching'
-                          : entryMode === 'switch'
-                            ? animPhase === 'entered'
-                              ? 'veyra-note-content-wipe'
-                              : 'veyra-note-content-wipe-entering'
-                            : undefined,
-                        pageFormat === 'a4' &&
-                        activeHeaderFooterZone !== null &&
-                        (a4HeaderFooterConfig.showDocumentText
-                          ? 'opacity-45'
-                          : 'opacity-0 pointer-events-none')
-                      )}
-                      onClick={() => {
-                        if (activeHeaderFooterZone !== null) {
-                          setActiveHeaderFooterZone(null);
-                        }
-                      }}
-                    >
-                      {/* Note Title dentro de la hoja solo en vista Infinita */}
-                      {pageFormat !== 'a4' && (
-                        <HashtagInput
-                          value={title}
-                          onChange={(newTitle) => {
-                            if (userRole === 'viewer') return;
-                            handleTitleChange(newTitle);
-                          }}
-                          readOnly={userRole === 'viewer'}
-                          availableTags={['clase', 'apuntes', 'deberes', 'taller', 'examen', 'universidad', 'trabajo', 'proyecto']}
-                          placeholder="Sin título"
-                          multiline={true}
-                          onEnterPress={() => {
-                            if (editor) {
-                              editor.commands.focus('start');
-                            }
-                          }}
-                          containerClassName="mb-6"
-                          inputClassName={cn(
-                            'w-full bg-transparent font-display text-heading-2 font-bold focus:outline-none border-0 p-0 transition-colors resize-none overflow-hidden',
-                            isPaperLight
-                              ? 'text-slate-900 placeholder:text-slate-400'
-                              : isPaperDark
-                                ? 'text-[#EDEDEF]/90 placeholder:text-zinc-500/50'
-                                : 'text-veyra-text/90 placeholder:text-slate-400/60 dark:placeholder:text-veyra-subtle/30'
-                          )}
-                        />
-                      )}
-
-                      {/* Tiptap Native DOM Editor + BubbleMenu + SlashMenu */}
-                      <div
-                        className={cn(
-                          'w-full flex-1 flex flex-col',
-                          showFormattingMarks && 'show-formatting-marks',
-                          isFormatSwitching && 'veyra-note-format-content-switching',
-                          pageFormat === 'a4' || isPaperLight
-                            ? 'text-slate-900'
-                            : isPaperDark
-                              ? 'text-[#EDEDEF]'
-                              : 'text-veyra-text'
-                        )}
-                        onClick={(e) => {
-                          const target = e.target as HTMLElement | null;
-                          const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
-                          const href = anchor?.getAttribute('href');
-                          if (href && isVeyraAttachmentUri(href)) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            void openAttachmentInNewTab(href).catch((err: any) => {
-                              toast.error(err?.message || 'No se pudo abrir el adjunto.');
-                            });
-                            return;
-                          }
-                          if (editor && !editor.isFocused) {
-                            editor.commands.focus();
-                          }
-                        }}
-                      >
-                        <NoteSheetThemeProvider
-                          effectiveDark={
-                            pageFormat === 'a4'
-                              ? false
-                              : isPaperLight
-                                ? false
-                                : isPaperDark
-                                  ? true
-                                  : isDark
-                          }
-                        >
-                          <div
-                            className="flex-1 flex flex-col"
-                            data-heading-numbering={headingNumbering ? 'true' : undefined}
-                          >
-                            <EditorContent editor={editor} className="flex-1" />
-                          </div>
-                        </NoteSheetThemeProvider>
-                        <EditorBubbleMenu editor={editor} />
-                        <EditorImageBubbleMenu
-                          editor={editor}
-                          currentUserId={currentUserIdRef.current}
-                          noteId={note.id}
-                        />
-                        <EditorSlashMenu editor={editor} onOpenTemplates={() => setIsTemplatesModalOpen(true)} />
-                        <EditorListNumberTooltip editor={editor} />
-                      </div>
-                    </div>
-
-                    {/* Contador de palabras y caracteres (Dentro de la hoja solo en vista Infinita) */}
-                    {pageFormat !== 'a4' && (
-                      <div className="mt-8 pt-4 border-t border-slate-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
-                        <EditorWordCount editor={editor} pageFormat={pageFormat} />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* En modo Hoja A4, el contador de palabras va debajo de la última hoja para dejar libre el pie de página de 2.5cm */}
-            {pageFormat === 'a4' && !isMosaicMode && (
-              <div className="mx-auto max-w-[210mm] mb-10 px-2 flex items-center justify-between text-xs">
-                <EditorWordCount editor={editor} pageFormat={pageFormat} />
-              </div>
+                  }}
+                  containerClassName="flex-1 min-w-0 max-w-xs sm:max-w-sm"
+                  inputClassName="w-full bg-transparent hover:bg-black/5 dark:hover:bg-white/5 focus:bg-veyra-surface border border-transparent focus:border-accent/40 rounded-md px-2 py-1 text-xs sm:text-[13px] font-semibold text-veyra-text placeholder:text-veyra-muted/60 focus:outline-none transition-colors truncate"
+                />
+              </>
             )}
           </div>
 
-          {/* Indicador flotante de zoom del documento (solo visible cuando zoom != 100%) */}
-          {docZoom !== 1 && (
-            <div className="absolute bottom-16 right-4 z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-veyra-card/90 backdrop-blur-md border border-veyra-border shadow-lg text-xs select-none animate-in fade-in zoom-in-95 duration-150">
-              <button
-                type="button"
-                onClick={() => applyDocZoom((z) => z - 0.1)}
-                title="Alejar documento"
-                aria-label="Alejar documento"
-                className="h-6 w-6 rounded-full flex items-center justify-center text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          {/* Right: 3 Clean Grouped Blocks */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {userRole === 'viewer' && !isTightHeader && (
+              <span
+                title="Modo solo lectura"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 text-[10.5px] font-medium shrink-0 whitespace-nowrap"
               >
-                <Minus className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => applyDocZoom(1)}
-                title="Restablecer zoom al 100% (Ctrl+0)"
-                className="px-2 h-6 rounded-full font-medium tabular-nums text-[11px] text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                {Math.round(docZoom * 100)}%
-              </button>
-              <button
-                type="button"
-                onClick={() => applyDocZoom((z) => z + 0.1)}
-                title="Acercar documento"
-                aria-label="Acercar documento"
-                className="h-6 w-6 rounded-full flex items-center justify-center text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
+                <Eye className="w-3 h-3 shrink-0" />
+                {showActionLabels && <span>Solo lectura</span>}
+              </span>
+            )}
+
+            {!isTightHeader && <CollabPresence users={collabUsers} currentUserId={currentUserId} />}
+
+            {/* Bloque 1: Utilidades globales compactas (Pomodoro + Restaurar Enfoque) */}
+            <div className="flex items-center gap-1 shrink-0">
+              <PomodoroHeaderPill />
+
+              {isFocusMode && !(pageFormat === 'a4' && activeHeaderFooterZone !== null) && (
+                <button
+                  type="button"
+                  onClick={() => setIsFocusMode(false)}
+                  title="Mostrar barra de herramientas (Salir de Modo Enfoque)"
+                  aria-label="Mostrar barra de herramientas"
+                  className="h-7 px-2 rounded-md text-accent bg-accent/10 hover:bg-accent/15 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-medium shrink-0"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  {!isTightHeader && <span className="hidden md:inline">Herramientas</span>}
+                </button>
+              )}
             </div>
-          )}
+
+            {!isTightHeader && (
+              <>
+                <div className="w-[1px] h-4 bg-veyra-border/70 mx-0.5 shrink-0" />
+
+                {/* Bloque 2: Controles de vista del documento */}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleTogglePageFormat}
+                    title={
+                      pageFormat === 'a4'
+                        ? 'Esta nota usa formato Hoja A4. Clic para cambiar a vista Infinita'
+                        : 'Esta nota usa vista Infinita. Clic para cambiar a formato Hoja A4'
+                    }
+                    className={cn(
+                      'flex items-center gap-1.5 h-7 rounded-md text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap',
+                      showActionLabels ? 'px-2' : 'px-1.5',
+                      pageFormat === 'a4'
+                        ? 'bg-accent/12 text-accent font-medium hover:bg-accent/20'
+                        : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+                    )}
+                  >
+                    {pageFormat === 'a4' ? (
+                      <>
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        {showActionLabels && <span>A4</span>}
+                      </>
+                    ) : (
+                      <>
+                        <ScrollText className="w-3.5 h-3.5 shrink-0" />
+                        {showActionLabels && <span>Infinita</span>}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            )}
+
+            <div className="w-[1px] h-4 bg-veyra-border/70 mx-0.5 shrink-0" />
+
+            {/* Bloque 3: Acciones de la nota (Compartir + ••• + Cerrar discreto) */}
+            <div className="flex items-center gap-1 shrink-0">
+              {!isTightHeader && (
+                <button
+                  type="button"
+                  onClick={() => setIsShareModalOpen(true)}
+                  title="Compartir y colaborar en esta nota"
+                  className={cn(
+                    'flex items-center gap-1.5 h-7 rounded-md text-xs transition-colors cursor-pointer text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5 shrink-0 whitespace-nowrap',
+                    showActionLabels ? 'px-2' : 'px-1.5'
+                  )}
+                >
+                  <Share2 className="w-3.5 h-3.5 text-accent shrink-0" />
+                  {showActionLabels && <span className="font-medium">Compartir</span>}
+                </button>
+              )}
+
+              {isTightHeader && (
+                <button
+                  ref={headerMenuBtnRef}
+                  type="button"
+                  onClick={() => {
+                    if (!showHeaderMenu) {
+                      updateHeaderMenuPosition();
+                      setIsHeaderMenuOpen(true);
+                    } else {
+                      setIsHeaderMenuOpen(false);
+                    }
+                  }}
+                  title="Más opciones de la nota"
+                  aria-label="Más opciones"
+                  aria-expanded={showHeaderMenu}
+                  className={cn(
+                    'h-7 w-7 rounded-md transition-colors cursor-pointer flex items-center justify-center shrink-0',
+                    showHeaderMenu
+                      ? 'bg-accent/15 text-accent'
+                      : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
+                  )}
+                >
+                  <MoreHorizontal className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {onCloseNote && (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  title="Cerrar nota"
+                  aria-label="Cerrar nota"
+                  className="h-7 w-7 rounded-md text-red-500/80 dark:text-red-400/80 bg-red-500/8 hover:text-red-600 dark:hover:text-red-300 hover:bg-red-500/18 transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Mobile Backdrop for Right Pages Sidebar */}
-        {isPagesSidebarOpen && (
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-[1px] z-20 md:hidden"
-            onClick={() => setIsPagesSidebarOpen(false)}
-            aria-hidden="true"
-          />
-        )}
+        {/* Header Overflow Portal Menu for Tight Widths */}
+        {showHeaderMenu &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              ref={headerMenuRef}
+              style={{
+                position: 'fixed',
+                top: headerMenuCoords.top,
+                right: headerMenuCoords.right,
+                zIndex: 9999,
+              }}
+              className="w-56 max-w-[calc(100vw-16px)] p-1.5 rounded-xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-xl select-none text-xs animate-in fade-in zoom-in-95 duration-100"
+            >
+              {userRole === 'viewer' && (
+                <div className="flex items-center gap-2 px-2.5 py-1.5 mb-1 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-500 dark:text-blue-400 text-[11px] font-medium">
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <span>Solo lectura</span>
+                </div>
+              )}
 
-        {/* Docked Right Pages Sidebar (Slide right-to-left) */}
+              {(collabUsers.some((u) => u.userId !== currentUserId) || collabUsers.length > 1) && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 mb-1 border-b border-slate-200 dark:border-zinc-800">
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Colaboradores ({collabUsers.length})
+                  </span>
+                  <CollabPresence users={collabUsers} currentUserId={currentUserId} />
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleTogglePageFormat();
+                  setIsHeaderMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
+              >
+                <span className="flex items-center gap-2">
+                  {pageFormat === 'a4' ? (
+                    <FileText className="w-3.5 h-3.5 text-accent shrink-0" />
+                  ) : (
+                    <ScrollText className="w-3.5 h-3.5 text-accent shrink-0" />
+                  )}
+                  <span>{pageFormat === 'a4' ? 'Vista: Hoja A4' : 'Vista: Infinita'}</span>
+                </span>
+                <span className="text-[10px] text-slate-400 dark:text-zinc-500">Cambiar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPagesSidebarOpen(!isPagesSidebarOpen);
+                  setIsHeaderMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
+              >
+                <span className="flex items-center gap-2">
+                  <Layers className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span>Panel de hojas</span>
+                </span>
+                {isPagesSidebarOpen && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsShareModalOpen(true);
+                  setIsHeaderMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
+              >
+                <Share2 className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>Compartir y colaborar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsHeaderMenuOpen(false);
+                  handleOpenExportPdf();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left"
+              >
+                <FileDown className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>Exportar a PDF</span>
+              </button>
+            </div>,
+            document.body
+          )}
+
+        {/* Sleek Minimal Formatting Toolbar OR Word Header/Footer Design Ribbon */}
         <div
           className={cn(
-            'absolute inset-y-0 right-0 z-30 md:relative md:z-auto h-full border-l border-veyra-border bg-veyra-card flex flex-col shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-2xl md:shadow-none',
-            isPagesSidebarOpen ? 'w-[320px] max-w-[85vw] opacity-100' : 'w-0 opacity-0 pointer-events-none border-l-0',
+            'shrink-0 overflow-hidden transition-[max-height,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            isFocusMode && !(pageFormat === 'a4' && activeHeaderFooterZone !== null)
+              ? 'max-h-0 opacity-0 pointer-events-none'
+              : 'max-h-56 opacity-100',
             animPhase === 'closing'
-              ? 'veyra-note-pages-closing'
-              : entryMode === 'open' && isPagesSidebarOpen
+              ? 'veyra-note-chrome-closing'
+              : entryMode === 'open'
                 ? animPhase === 'entered'
-                  ? 'veyra-note-pages-entered'
-                  : 'veyra-note-pages-entering'
+                  ? 'veyra-note-chrome-entered'
+                  : 'veyra-note-chrome-entering'
                 : undefined
           )}
         >
+          {pageFormat === 'a4' && activeHeaderFooterZone !== null ? (
+            <A4HeaderFooterRibbon
+              config={a4HeaderFooterConfig}
+              onChange={handleUpdateHeaderFooterConfig}
+              activeZone={activeHeaderFooterZone}
+              activeSheetIndex={activeHeaderFooterSheetIdx}
+              totalSheets={a4PageBreaks.length + 1}
+              activeSlot={activeHeaderFooterSlot}
+              onSelectZone={(zone) => {
+                setActiveHeaderFooterZone(zone);
+                scrollToHeaderFooterZone(zone, activeHeaderFooterSheetIdx);
+              }}
+              onNavigateSheet={(nextIdx) => {
+                setActiveHeaderFooterSheetIdx(nextIdx);
+                scrollToHeaderFooterZone(activeHeaderFooterZone, nextIdx);
+              }}
+              onInsertImageFile={async (file) => {
+                const sheetNum = activeHeaderFooterSheetIdx + 1;
+                const key = resolveSlotsKey(
+                  a4HeaderFooterConfig,
+                  activeHeaderFooterZone,
+                  sheetNum
+                );
+                const currentImages = a4HeaderFooterConfig[key].images || [];
+                const newImg = await createHeaderFooterImageFromFile(
+                  file,
+                  currentImages,
+                  noteRef.current.id
+                );
+                handleUpdateHeaderFooterConfig({
+                  ...a4HeaderFooterConfig,
+                  [key]: {
+                    ...a4HeaderFooterConfig[key],
+                    images: [...currentImages, newImg],
+                  },
+                });
+              }}
+              onClose={() => setActiveHeaderFooterZone(null)}
+            />
+          ) : (
+            <>
+              <EditorToolbar
+                editor={editor}
+                onUploadImage={handleUploadImage}
+                onAttachFromDrive={userRole !== 'viewer' ? handleAttachFromDrive : undefined}
+                isAttachingDrive={isAttachingDrive}
+                onOpenTemplates={() => setIsTemplatesModalOpen(true)}
+                showFormattingMarks={showFormattingMarks}
+                onToggleFormattingMarks={handleToggleFormattingMarks}
+                onOpenInNoteSearch={() => setIsFindReplaceOpen((prev) => !prev)}
+                isInNoteSearchOpen={isFindReplaceOpen}
+                onExportPdf={handleOpenExportPdf}
+                isInsideTable={isInsideTable}
+                onSaveTableAsTemplate={handleOpenSaveTemplate}
+                headingNumbering={headingNumbering}
+                onToggleHeadingNumbering={handleToggleHeadingNumbering}
+                onFocusFormulaBar={() => {
+                  requestAnimationFrame(() => {
+                    const inputEl = formulaBarInputRef.current;
+                    if (inputEl) {
+                      inputEl.focus();
+                      const len = inputEl.value.length;
+                      inputEl.setSelectionRange(len, len);
+                    }
+                  });
+                }}
+              />
+
+              <div
+                className={cn(
+                  'overflow-hidden transition-[max-height,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                  isInsideTable ? 'max-h-10 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+                )}
+              >
+                <TableFormulaBar
+                  editor={editor}
+                  formulaState={tableFormulaState}
+                  inputRef={formulaBarInputRef}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Workspace Area: Main Note Canvas + Docked Right Pages Sidebar */}
+        <div
+          className={cn(
+            'flex-1 flex overflow-hidden relative',
+            isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
+          )}
+        >
+          <div className="flex-1 min-w-0 relative flex flex-col overflow-hidden">
+            <InNoteFindReplaceBar
+              editor={editor}
+              isOpen={isFindReplaceOpen}
+              onClose={() => setIsFindReplaceOpen(false)}
+            />
+
+            {/* Botón flotante lateral derecho para abrir el Organizador de Hojas */}
+            <button
+              type="button"
+              onClick={() => setIsPagesSidebarOpen(true)}
+              title="Abrir organizador de hojas"
+              aria-label="Abrir organizador de hojas"
+              className={cn(
+                'absolute top-3 right-0 z-20 flex items-center gap-1.5 pl-2.5 pr-2 py-2 rounded-l-xl border border-r-0 border-black/10 dark:border-white/10 bg-veyra-card/95 backdrop-blur-sm text-veyra-muted hover:text-veyra-text hover:bg-veyra-elevated transition-all duration-200 ease-out cursor-pointer select-none',
+                isPagesSidebarOpen
+                  ? 'translate-x-full opacity-0 pointer-events-none'
+                  : 'translate-x-0 opacity-100'
+              )}
+            >
+              <Layers className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span className="text-[11px] font-mono font-semibold text-veyra-text">
+                {pageFormat === 'a4' ? a4PageBreaks.length + 1 : pages.length}
+              </span>
+            </button>
+
+            {/* Indicador LED discreto de conexión y autoguardado en esquina inferior izquierda */}
+            <div
+              title={
+                saveStatus === 'error'
+                  ? 'Error al guardar'
+                  : saveStatus === 'saving'
+                    ? 'Guardando cambios...'
+                    : syncStatus === 'connected'
+                      ? 'Guardado · Colaboración en vivo activa'
+                      : syncStatus === 'connecting'
+                        ? 'Conectando con Supabase Realtime...'
+                        : 'Guardado'
+              }
+              className={cn(
+                'group/sync absolute bottom-3 left-3 z-20 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-veyra-card/85 backdrop-blur-sm text-[10.5px] text-veyra-muted select-none transition-all duration-200',
+                saveStatus === 'error' || saveStatus === 'saving' || syncStatus === 'connecting'
+                  ? 'px-2.5 py-1.5'
+                  : 'p-2 hover:px-2.5 hover:py-1.5'
+              )}
+            >
+              <span
+                className={cn(
+                  'w-2 h-2 rounded-full shrink-0 transition-colors',
+                  saveStatus === 'error'
+                    ? 'bg-red-500'
+                    : saveStatus === 'saving' || syncStatus === 'connecting'
+                      ? 'bg-amber-500 animate-pulse'
+                      : syncStatus === 'connected'
+                        ? 'bg-emerald-500'
+                        : 'bg-emerald-500/80'
+                )}
+              />
+              <span
+                className={cn(
+                  'overflow-hidden whitespace-nowrap transition-all duration-200 font-medium',
+                  saveStatus === 'error' || saveStatus === 'saving' || syncStatus === 'connecting'
+                    ? 'max-w-[110px] opacity-100 ml-1.5'
+                    : 'max-w-0 opacity-0 ml-0 group-hover/sync:max-w-[90px] group-hover/sync:opacity-100 group-hover/sync:ml-1.5'
+                )}
+              >
+                {saveStatus === 'error'
+                  ? 'Error al guardar'
+                  : saveStatus === 'saving'
+                    ? 'Guardando...'
+                    : syncStatus === 'connecting'
+                      ? 'Conectando...'
+                      : 'Guardado'}
+              </span>
+            </div>
+            {/* Visual Resting Canvas Margins (Lienzo exterior: más oscuro que el documento) */}
+            <div
+              ref={scrollContainerRef}
+              className={cn(
+                'flex-1 overflow-y-auto overflow-x-auto [overflow-anchor:none] transition-[background-color,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                pageFormat === 'a4' ? 'px-2 sm:px-8 py-3 sm:py-8' : 'px-4 sm:px-8 py-6 sm:py-8',
+                isDark && isAmoled ? 'bg-black' : 'bg-[#e4e7ec] dark:bg-[#0B0B0C]'
+              )}
+              onClick={(e) => {
+                if (e.target === e.currentTarget && activeHeaderFooterZone !== null) {
+                  setActiveHeaderFooterZone(null);
+                }
+              }}
+            >
+              {/* Vista Mosaico A4 estilo Word (2+ columnas de hojas al alejar el zoom) */}
+              {isMosaicMode && (
+                <div
+                  className="w-full flex flex-wrap justify-center items-start gap-5 pb-12"
+                  style={{
+                    maxWidth: `${mosaicCols * (A4_WIDTH_PX * a4Scale) + (mosaicCols - 1) * 20}px`,
+                    margin: '0 auto',
+                  }}
+                >
+                  {Array.from({ length: totalA4Sheets }).map((_, sheetIdx) => {
+                    const cardW = A4_WIDTH_PX * a4Scale;
+                    const cardH = A4_HEIGHT_PX * a4Scale;
+                    const isActive = activeA4SheetIndex === sheetIdx;
+                    return (
+                      <button
+                        key={sheetIdx}
+                        type="button"
+                        onClick={() => handleExitMosaicToSheet(sheetIdx)}
+                        title={`Ir a la hoja ${sheetIdx + 1}`}
+                        style={{ width: `${cardW}px`, height: `${cardH}px` }}
+                        className={cn(
+                          'relative overflow-hidden rounded-sm text-left shrink-0 cursor-pointer group transition-shadow duration-150 bg-white border border-slate-300 shadow-[0_6px_20px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_24px_rgb(0,0,0,0.5)]',
+                          isActive
+                            ? 'ring-2 ring-accent ring-offset-2 ring-offset-[#e4e7ec] dark:ring-offset-[#0B0B0C]'
+                            : 'hover:ring-2 hover:ring-accent/60'
+                        )}
+                      >
+                        <div
+                          style={{
+                            width: `${A4_WIDTH_PX}px`,
+                            height: `${A4_HEIGHT_PX}px`,
+                            transform: `scale(${a4Scale})`,
+                            transformOrigin: 'top left',
+                          }}
+                          className="overflow-hidden pointer-events-none select-none"
+                        >
+                          <div
+                            style={{ ...A4_SHEET_STYLE, marginTop: `${-sheetIdx * A4_STRIDE_PX}px` }}
+                            className="a4-page-mode sheet-light-mode w-[210mm] min-h-[297mm] flex flex-col relative"
+                            dangerouslySetInnerHTML={{ __html: mosaicSnapshotHtml }}
+                          />
+                        </div>
+                        <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/65 text-white text-[10px] font-medium tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
+                          {sheetIdx + 1}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Scaled wrapper so A4 sheet or zoomed document fits proportionally */}
+              {(() => {
+                const renderedZoom = isZoomAnimating ? zoomCurrentRef.current : docZoom;
+                const renderedA4Scale = isZoomAnimating
+                  ? a4BaseScaleRef.current * zoomCurrentRef.current
+                  : a4Scale;
+                const isA4Scaled = !isMosaicMode && pageFormat === 'a4' && (a4Scale !== 1 || isZoomAnimating);
+                const isInfiniteScaled = pageFormat !== 'a4' && (docZoom !== 1 || isZoomAnimating);
+                const isSheetScaled = isA4Scaled || isInfiniteScaled;
+                return (
+                  <div
+                    ref={zoomWrapperRef}
+                    data-format-switch={formatSwitchSeq}
+                    className={cn(
+                      isMosaicMode
+                        ? 'h-0 overflow-hidden opacity-0 pointer-events-none relative'
+                        : isSheetScaled
+                          ? 'mx-auto relative shrink-0'
+                          : 'w-full',
+                      isFormatSwitching &&
+                      (pageFormat === 'a4'
+                        ? 'veyra-note-format-switch-to-a4'
+                        : 'veyra-note-format-switch-to-infinite')
+                    )}
+                    style={
+                      isMosaicMode
+                        ? undefined
+                        : isA4Scaled
+                          ? {
+                            width: `${A4_WIDTH_PX * renderedA4Scale}px`,
+                            height: `${a4SheetHeight * renderedA4Scale}px`,
+                          }
+                          : isInfiniteScaled
+                            ? {
+                              width: `${infiniteBaseWidth * renderedZoom}px`,
+                              height: `${docSheetHeight * renderedZoom}px`,
+                            }
+                            : undefined
+                    }
+                  >
+                    {/* Note Document Sheet (Documento central: gris carbón oscuro y sobrio / negro AMOLED si activo / Hoja A4) */}
+                    <div
+                      ref={docSheetRef}
+                      data-sheet-theme={
+                        pageFormat === 'a4'
+                          ? 'light'
+                          : isPaperLight
+                            ? 'light'
+                            : isPaperDark
+                              ? 'dark'
+                              : undefined
+                      }
+                      style={
+                        isA4Scaled
+                          ? {
+                            ...A4_SHEET_STYLE,
+                            transform: `scale(${renderedA4Scale})`,
+                            transformOrigin: 'top left',
+                          }
+                          : isInfiniteScaled
+                            ? {
+                              width: `${infiniteBaseWidth}px`,
+                              transform: `scale(${renderedZoom})`,
+                              transformOrigin: 'top left',
+                            }
+                            : pageFormat === 'a4'
+                              ? A4_SHEET_STYLE
+                              : undefined
+                      }
+                      className={cn(
+                        isSheetScaled ? 'mx-0' : 'mx-auto',
+                        'w-full flex flex-col transition-[min-height,padding,border-radius,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] relative',
+                        animPhase === 'closing'
+                          ? 'veyra-note-sheet-closing'
+                          : entryMode === 'open'
+                            ? animPhase === 'entered'
+                              ? 'veyra-note-sheet-entered'
+                              : initialPageFormat === 'a4'
+                                ? 'veyra-note-sheet-a4-entering'
+                                : 'veyra-note-sheet-entering'
+                            : undefined,
+                        isNarrowSheetViewport && isFormatSwitching && 'veyra-note-sheet-scaled',
+                        pageFormat === 'a4'
+                          ? 'a4-page-mode sheet-light-mode min-h-[297mm] rounded-sm mb-4 bg-white ring-1 ring-slate-300 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]'
+                          : cn(
+                            isPaperLight && 'sheet-light-mode',
+                            isPaperDark && 'sheet-dark-mode',
+                            'rounded-2xl p-6 sm:p-12 shadow-2xl min-h-[calc(100vh-140px)]',
+                            isInfiniteScaled ? 'max-w-none' : 'max-w-[760px]',
+                            isPaperLight
+                              ? 'bg-white border border-slate-300/80 shadow-2xl'
+                              : isPaperDark
+                                ? 'bg-[#161619] border border-white/8 shadow-2xl'
+                                : isDark && isAmoled
+                                  ? 'bg-black border border-white/12 shadow-2xl'
+                                  : 'bg-white dark:bg-[#161619] border border-slate-300/80 dark:border-white/8 shadow-2xl'
+                          ),
+                        pageFormat === 'a4' &&
+                        (isA4Scaled ? '!w-[210mm] max-w-none' : isMosaicMode ? '!w-[210mm] max-w-none' : 'max-w-[210mm]')
+                      )}
+                    >
+                      {pageFormat === 'a4' && <style ref={a4StyleRef} />}
+
+                      {showSwitchWipeEdge && animPhase === 'entered' && !isSwitchingNote && (
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none z-30"
+                        >
+                          <div
+                            className="veyra-note-wipe-accent-edge"
+                            onAnimationEnd={() => setShowSwitchWipeEdge(false)}
+                          />
+                        </div>
+                      )}
+
+                      {/* Zonas interactivas de Encabezado y Pie de página (1,25 cm desde el borde, estilo Word) */}
+                      {pageFormat === 'a4' && (
+                        <A4SheetHeaderFooterZones
+                          config={a4HeaderFooterConfig}
+                          onChange={handleUpdateHeaderFooterConfig}
+                          totalSheets={a4PageBreaks.length + 1}
+                          noteId={note.id}
+                          noteTitle={title || note.title || 'Sin título'}
+                          authorName={displayName}
+                          activeZone={activeHeaderFooterZone}
+                          activeSheetIndex={activeHeaderFooterSheetIdx}
+                          activeSlot={activeHeaderFooterSlot}
+                          onActivateZone={(zone, sheetIdx) => {
+                            setActiveHeaderFooterZone(zone);
+                            setActiveHeaderFooterSheetIdx(sheetIdx);
+                          }}
+                          onSelectSlot={(slot) => setActiveHeaderFooterSlot(slot)}
+                        />
+                      )}
+
+                      {/* Visual A4 Page Break Gap (Separación física con espacio real entre hojas y márgenes de 2.5cm) */}
+                      {pageFormat === 'a4' &&
+                        a4PageBreaks.map((breakTop, idx) => (
+                          <div
+                            key={idx}
+                            style={{ top: `${breakTop}px` }}
+                            className="absolute -left-[1px] -right-[1px] h-[36px] pointer-events-none select-none z-20 flex flex-col justify-between animate-in fade-in duration-150 ease-out"
+                          >
+                            {/* Borde inferior de la hoja anterior + sombra de papel físico */}
+                            <div className="w-full h-[1px] bg-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
+
+                            {/* Espacio real entre hojas: fondo exacto del lienzo exterior */}
+                            <div className="w-full flex-1 bg-[#e4e7ec] dark:bg-[#030304] flex items-center justify-center relative">
+                              <div className="flex items-center gap-2">
+                                <span className="px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95 bg-white dark:bg-[#161619] text-slate-600 dark:text-zinc-300 border-slate-300/80 dark:border-zinc-700">
+                                  Hoja {idx + 2}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Borde superior de la nueva hoja + sombra de papel físico */}
+                            <div className="w-full h-[1px] bg-slate-300 shadow-[0_-3px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_-3px_14px_rgba(0,0,0,0.65)]" />
+                          </div>
+                        ))}
+
+                      {/* Cuerpo del documento (se atenúa cuando se edita el encabezado/pie igual que en Word, o se oculta si se desmarca 'Mostrar texto del documento') */}
+                      <div
+                        className={cn(
+                          'w-full flex-1 flex flex-col transition-opacity duration-200',
+                          isSwitchingNote
+                            ? 'veyra-note-content-switching'
+                            : entryMode === 'switch'
+                              ? animPhase === 'entered'
+                                ? 'veyra-note-content-wipe'
+                                : 'veyra-note-content-wipe-entering'
+                              : undefined,
+                          pageFormat === 'a4' &&
+                          activeHeaderFooterZone !== null &&
+                          (a4HeaderFooterConfig.showDocumentText
+                            ? 'opacity-45'
+                            : 'opacity-0 pointer-events-none')
+                        )}
+                        onClick={() => {
+                          if (activeHeaderFooterZone !== null) {
+                            setActiveHeaderFooterZone(null);
+                          }
+                        }}
+                      >
+                        {/* Note Title dentro de la hoja solo en vista Infinita */}
+                        {pageFormat !== 'a4' && (
+                          <HashtagInput
+                            value={title}
+                            onChange={(newTitle) => {
+                              if (userRole === 'viewer') return;
+                              handleTitleChange(newTitle);
+                            }}
+                            readOnly={userRole === 'viewer'}
+                            availableTags={['clase', 'apuntes', 'deberes', 'taller', 'examen', 'universidad', 'trabajo', 'proyecto']}
+                            placeholder="Sin título"
+                            multiline={true}
+                            onEnterPress={() => {
+                              if (editor) {
+                                editor.commands.focus('start');
+                              }
+                            }}
+                            containerClassName="mb-6"
+                            inputClassName={cn(
+                              'w-full bg-transparent font-display text-heading-2 font-bold focus:outline-none border-0 p-0 transition-colors resize-none overflow-hidden',
+                              isPaperLight
+                                ? 'text-slate-900 placeholder:text-slate-400'
+                                : isPaperDark
+                                  ? 'text-[#EDEDEF]/90 placeholder:text-zinc-500/50'
+                                  : 'text-veyra-text/90 placeholder:text-slate-400/60 dark:placeholder:text-veyra-subtle/30'
+                            )}
+                          />
+                        )}
+
+                        {/* Tiptap Native DOM Editor + BubbleMenu + SlashMenu */}
+                        <div
+                          className={cn(
+                            'w-full flex-1 flex flex-col',
+                            showFormattingMarks && 'show-formatting-marks',
+                            isFormatSwitching && 'veyra-note-format-content-switching',
+                            pageFormat === 'a4' || isPaperLight
+                              ? 'text-slate-900'
+                              : isPaperDark
+                                ? 'text-[#EDEDEF]'
+                                : 'text-veyra-text'
+                          )}
+                          onClickCapture={(e) => {
+                            const target = e.target as HTMLElement | null;
+                            const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+                            const href = anchor?.getAttribute('href');
+                            if (href && isVeyraAttachmentUri(href)) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const combinedLabel = `${anchor?.getAttribute('title') || ''} ${anchor?.textContent || ''}`.trim();
+                              const lower = combinedLabel.toLowerCase();
+                              const isVideo = /\.(mp4|webm|mov|m4v|ogg)\b/.test(lower) || lower.includes('video ·');
+                              const isPdf = /\.pdf\b/.test(lower) || lower.includes('pdf ·');
+                              if (isVideo || isPdf) {
+                                const container = document.createElement('div');
+                                document.body.appendChild(container);
+                                const root = createRoot(container);
+                                const close = () => {
+                                  root.unmount();
+                                  container.remove();
+                                };
+                                root.render(
+                                  <AttachmentPreviewModal
+                                    uri={href}
+                                    title={(anchor?.getAttribute('title') || anchor?.textContent || '').split(' — ')[0] || 'Vista previa'}
+                                    kind={isVideo ? 'video' : 'pdf'}
+                                    onClose={close}
+                                  />,
+                                );
+                              } else {
+                                void openAttachmentInNewTab(href).catch((err: any) => {
+                                  toast.error(err?.message || 'No se pudo abrir el adjunto.');
+                                });
+                              }
+                              return;
+                            }
+                            if (editor && !editor.isFocused) {
+                              editor.commands.focus();
+                            }
+                          }}
+                        >
+                          <NoteSheetThemeProvider
+                            effectiveDark={
+                              pageFormat === 'a4'
+                                ? false
+                                : isPaperLight
+                                  ? false
+                                  : isPaperDark
+                                    ? true
+                                    : isDark
+                            }
+                          >
+                            <div
+                              className="flex-1 flex flex-col"
+                              data-heading-numbering={headingNumbering ? 'true' : undefined}
+                            >
+                              <EditorContent editor={editor} className="flex-1" />
+                            </div>
+                          </NoteSheetThemeProvider>
+                          <EditorBubbleMenu editor={editor} />
+                          <EditorImageBubbleMenu
+                            editor={editor}
+                            currentUserId={currentUserIdRef.current}
+                            noteId={note.id}
+                          />
+                          <EditorSlashMenu editor={editor} onOpenTemplates={() => setIsTemplatesModalOpen(true)} />
+                          <EditorListNumberTooltip editor={editor} />
+                        </div>
+                      </div>
+
+                      {/* Contador de palabras y caracteres (Dentro de la hoja solo en vista Infinita) */}
+                      {pageFormat !== 'a4' && (
+                        <div className="mt-8 pt-4 border-t border-slate-200/60 dark:border-zinc-800/60 flex items-center justify-between text-xs">
+                          <EditorWordCount editor={editor} pageFormat={pageFormat} />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* En modo Hoja A4, el contador de palabras va debajo de la última hoja para dejar libre el pie de página de 2.5cm */}
+              {pageFormat === 'a4' && !isMosaicMode && (
+                <div className="mx-auto max-w-[210mm] mb-10 px-2 flex items-center justify-between text-xs">
+                  <EditorWordCount editor={editor} pageFormat={pageFormat} />
+                </div>
+              )}
+            </div>
+
+            {/* Indicador flotante de zoom del documento (solo visible cuando zoom != 100%) */}
+            {docZoom !== 1 && (
+              <div className="absolute bottom-16 right-4 z-20 flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-veyra-card/90 backdrop-blur-md border border-veyra-border shadow-lg text-xs select-none animate-in fade-in zoom-in-95 duration-150">
+                <button
+                  type="button"
+                  onClick={() => applyDocZoom((z) => z - 0.1)}
+                  title="Alejar documento"
+                  aria-label="Alejar documento"
+                  className="h-6 w-6 rounded-full flex items-center justify-center text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyDocZoom(1)}
+                  title="Restablecer zoom al 100% (Ctrl+0)"
+                  className="px-2 h-6 rounded-full font-medium tabular-nums text-[11px] text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  {Math.round(docZoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyDocZoom((z) => z + 0.1)}
+                  title="Acercar documento"
+                  aria-label="Acercar documento"
+                  className="h-6 w-6 rounded-full flex items-center justify-center text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Backdrop for Right Pages Sidebar */}
+          {isPagesSidebarOpen && (
+            <div
+              className="absolute inset-0 bg-black/50 backdrop-blur-[1px] z-20 md:hidden"
+              onClick={() => setIsPagesSidebarOpen(false)}
+              aria-hidden="true"
+            />
+          )}
+
+          {/* Docked Right Pages Sidebar (Slide right-to-left) */}
           <div
             className={cn(
-              'w-[320px] max-w-full h-full flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              isPagesSidebarOpen ? 'translate-x-0' : 'translate-x-full'
+              'absolute inset-y-0 right-0 z-30 md:relative md:z-auto h-full border-l border-veyra-border bg-veyra-card flex flex-col shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-2xl md:shadow-none',
+              isPagesSidebarOpen ? 'w-[20rem] max-w-[85vw] opacity-100' : 'w-0 opacity-0 pointer-events-none border-l-0',
+              animPhase === 'closing'
+                ? 'veyra-note-pages-closing'
+                : entryMode === 'open' && isPagesSidebarOpen
+                  ? animPhase === 'entered'
+                    ? 'veyra-note-pages-entered'
+                    : 'veyra-note-pages-entering'
+                  : undefined
             )}
           >
-            <PagesSidebar
-              onClose={() => setIsPagesSidebarOpen(false)}
-              pages={pages}
-              activePageId={activePageId}
-              onSelectPage={handleSelectPage}
-              onAddPage={handleAddPage}
-              ydoc={ydoc}
-              noteTitle={title}
-              onSave={triggerAutoSave}
-              pageFormat={pageFormat}
-              a4Sheets={a4SheetsMeta}
-              activeA4SheetIndex={activeA4SheetIndex}
-              onSelectA4Sheet={handleSelectA4Sheet}
-              editor={editor}
-              a4HeaderFooterConfig={a4HeaderFooterConfig}
-              authorName={displayName}
-              headingNumbering={headingNumbering}
-            />
+            <div
+              className={cn(
+                'w-[20rem] max-w-full h-full flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                isPagesSidebarOpen ? 'translate-x-0' : 'translate-x-full'
+              )}
+            >
+              <PagesSidebar
+                onClose={() => setIsPagesSidebarOpen(false)}
+                pages={pages}
+                activePageId={activePageId}
+                onSelectPage={handleSelectPage}
+                onAddPage={handleAddPage}
+                ydoc={ydoc}
+                noteTitle={title}
+                onSave={triggerAutoSave}
+                pageFormat={pageFormat}
+                a4Sheets={a4SheetsMeta}
+                activeA4SheetIndex={activeA4SheetIndex}
+                onSelectA4Sheet={handleSelectA4Sheet}
+                editor={editor}
+                a4HeaderFooterConfig={a4HeaderFooterConfig}
+                authorName={displayName}
+                headingNumbering={headingNumbering}
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Export to PDF Modal with Word Page Layout Controls */}
-      <ExportPdfModal
-        isOpen={isExportPdfOpen}
-        onClose={() => setIsExportPdfOpen(false)}
-        title={title || note.title || 'Nota sin título'}
-        pages={exportPdfPages}
-        headerFooterConfig={a4HeaderFooterConfig}
-        userName={userName}
-        headingNumbering={headingNumbering}
-      />
+        {/* Export to PDF Modal with Word Page Layout Controls */}
+        <ExportPdfModal
+          isOpen={isExportPdfOpen}
+          onClose={() => setIsExportPdfOpen(false)}
+          title={title || note.title || 'Nota sin título'}
+          pages={exportPdfPages}
+          headerFooterConfig={a4HeaderFooterConfig}
+          userName={userName}
+          headingNumbering={headingNumbering}
+        />
 
-      {/* Modal de Catálogo de Plantillas */}
-      <TemplatesModal
-        isOpen={isTemplatesModalOpen}
-        onClose={() => setIsTemplatesModalOpen(false)}
-        onSelectTemplate={handleSelectTemplate}
-        isDocumentEmpty={editor ? editor.isEmpty : true}
-        templates={allTemplates}
-        onOpenSaveModal={handleOpenSaveTemplate}
-        onDeleteCustomTemplate={async (id) => {
-          await deleteCustomTemplate(id);
-          void refreshSubscription();
-          toast.success('Plantilla eliminada');
-        }}
-      />
+        {/* Modal de Catálogo de Plantillas */}
+        <TemplatesModal
+          isOpen={isTemplatesModalOpen}
+          onClose={() => setIsTemplatesModalOpen(false)}
+          onSelectTemplate={handleSelectTemplate}
+          isDocumentEmpty={editor ? editor.isEmpty : true}
+          templates={allTemplates}
+          onOpenSaveModal={handleOpenSaveTemplate}
+          onDeleteCustomTemplate={async (id) => {
+            await deleteCustomTemplate(id);
+            void refreshSubscription();
+            toast.success('Plantilla eliminada');
+          }}
+        />
 
-      {/* Modal para Guardar Plantilla Personalizada */}
-      <SaveTemplateModal
-        isOpen={isSaveTemplateModalOpen}
-        onClose={() => setIsSaveTemplateModalOpen(false)}
-        onSave={async (data) => {
-          await saveCustomTemplate(data);
-          void refreshSubscription();
-          toast.success(`Plantilla "${data.title}" guardada en tu catálogo`);
-        }}
-        defaultContent={templateContentToSave}
-        defaultType={templateTypeToSave}
-        defaultTitle={title || note.title || ''}
-        savedCount={customTemplates.length}
-      />
+        {/* Modal para Guardar Plantilla Personalizada */}
+        <SaveTemplateModal
+          isOpen={isSaveTemplateModalOpen}
+          onClose={() => setIsSaveTemplateModalOpen(false)}
+          onSave={async (data) => {
+            await saveCustomTemplate({ ...data, sourceNoteId: note.id });
+            void refreshSubscription();
+            toast.success(`Plantilla "${data.title}" guardada en tu catálogo`);
+          }}
+          defaultContent={templateContentToSave}
+          fullPageContent={fullPageContentToSave}
+          headerFooterConfig={a4HeaderFooterConfig}
+          defaultType={templateTypeToSave}
+          defaultTitle={title || note.title || ''}
+          savedCount={customTemplates.length}
+        />
 
-      {/* Panel lateral para Compartir / Colaboración */}
+        {/* Panel lateral para Compartir / Colaboración */}
       </div>
       <SharePanel
         isOpen={isShareModalOpen}
@@ -4358,6 +4446,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   pendingSearchHighlight,
   onConsumeSearchHighlight,
   onLiveTitleChange,
+  onPagesSidebarOpenChange,
 }) => {
   const [displayedState, setDisplayedState] = useState<{
     note: Note;
@@ -4768,6 +4857,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       pendingSearchHighlight={pendingSearchHighlight}
       onConsumeSearchHighlight={onConsumeSearchHighlight}
       onLiveTitleChange={onLiveTitleChange}
+      onPagesSidebarOpenChange={onPagesSidebarOpenChange}
     />
   );
 };

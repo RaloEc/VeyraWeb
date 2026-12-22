@@ -57,8 +57,13 @@ export interface GlobalUserSettings {
   timeFormat24h: boolean;
   firstDayMonday: boolean;
 
-  // Asistente IA
+  // Asistente IA & Efectos UI
   assistantChatEnabled: boolean;
+  liquidCursorEnabled: boolean;
+  liquidCursorGoo: number; // 2 - 12 (default 6)
+  liquidCursorSize: number; // 14 - 34 (default 22)
+  liquidCursorOpacity: number; // 20 - 100 (default 50)
+  liquidCursorMorph: boolean;
 }
 
 export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
@@ -97,6 +102,11 @@ export const DEFAULT_USER_SETTINGS: GlobalUserSettings = {
   firstDayMonday: true,
 
   assistantChatEnabled: false,
+  liquidCursorEnabled: false,
+  liquidCursorGoo: 6,
+  liquidCursorSize: 22,
+  liquidCursorOpacity: 50,
+  liquidCursorMorph: true,
 };
 
 export function isAssistantChatEnabled(settings: Pick<GlobalUserSettings, 'assistantChatEnabled'>): boolean {
@@ -182,6 +192,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const savingCountRef = useRef<number>(0);
   const activeChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const subscribedUserIdRef = useRef<string | null>(null);
+  const cloudSaveTimerRef = useRef<number | null>(null);
   const settingsRef = useRef<GlobalUserSettings>(settings);
   settingsRef.current = settings;
 
@@ -431,6 +442,10 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return () => {
       isMounted = false;
       authListener?.subscription?.unsubscribe();
+      if (cloudSaveTimerRef.current) {
+        window.clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
+      }
       cleanupChannel();
     };
   }, [setAccentTheme]);
@@ -474,6 +489,12 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         uiDensity: newSettings.uiDensity,
         enhancedFocus: newSettings.enhancedFocus,
         underlineLinks: newSettings.underlineLinks,
+        assistantChatEnabled: newSettings.assistantChatEnabled,
+        liquidCursorEnabled: newSettings.liquidCursorEnabled,
+        liquidCursorGoo: newSettings.liquidCursorGoo,
+        liquidCursorSize: newSettings.liquidCursorSize,
+        liquidCursorOpacity: newSettings.liquidCursorOpacity,
+        liquidCursorMorph: newSettings.liquidCursorMorph,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       };
 
@@ -556,6 +577,23 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setContrastLevel(Number(value));
       } else if (key === 'reducedMotion') {
         setReducedMotion(value as ReducedMotionMode);
+      }
+
+      // Los sliders del cursor líquido disparan muchos cambios seguidos; los agrupamos
+      // para no golpear el rate limit de supabase.auth.updateUser (429).
+      const isLiquidCursorSlider = key === 'liquidCursorGoo' || key === 'liquidCursorSize' || key === 'liquidCursorOpacity';
+      if (isLiquidCursorSlider) {
+        if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = window.setTimeout(() => {
+          cloudSaveTimerRef.current = null;
+          void saveSettingsToCloud(settingsRef.current);
+        }, 700);
+        return;
+      }
+
+      if (cloudSaveTimerRef.current) {
+        window.clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
       }
 
       await saveSettingsToCloud(next);

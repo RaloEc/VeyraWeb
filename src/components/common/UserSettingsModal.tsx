@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   LogOut,
   Check,
@@ -1142,6 +1142,103 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     </button>
                   </label>
                 )}
+              </div>
+
+              {/* Cursor Líquido */}
+              <div className="py-5 space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <span className="font-semibold text-xs text-veyra-text block">Cursor líquido</span>
+                      <span className="text-[10.5px] text-veyra-muted leading-relaxed block mt-0.5">
+                        Efecto de gota líquida en el puntero del mouse. Se oculta al escribir en campos de texto.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-label="Activar Cursor líquido"
+                      aria-checked={Boolean(settings.liquidCursorEnabled)}
+                      onClick={() => updateSetting('liquidCursorEnabled', !settings.liquidCursorEnabled)}
+                      className={cn(
+                        'w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                        settings.liquidCursorEnabled
+                          ? 'bg-accent border-accent text-white'
+                          : 'bg-veyra-elevated border-veyra-border group-hover:border-accent/60'
+                      )}
+                    >
+                      {settings.liquidCursorEnabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    </button>
+                  </div>
+
+                  {settings.liquidCursorEnabled && (
+                    <div className="pl-0 space-y-3.5 rounded-xl border border-veyra-border/60 bg-veyra-elevated/30 p-3.5">
+                      <div className="flex items-center gap-3">
+                        <label className="text-[11px] text-veyra-muted w-28 shrink-0">Tamaño</label>
+                        <input
+                          type="range"
+                          min={14}
+                          max={34}
+                          step={1}
+                          value={settings.liquidCursorSize}
+                          onChange={(e) => updateSetting('liquidCursorSize', Number(e.target.value))}
+                          className="flex-1 accent-[var(--accent-color)] cursor-pointer"
+                        />
+                        <span className="text-[11px] tabular-nums text-veyra-muted w-10 text-right">{settings.liquidCursorSize}px</span>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <label className="text-[11px] text-veyra-muted w-28 shrink-0">Intensidad líquida</label>
+                        <input
+                          type="range"
+                          min={2}
+                          max={12}
+                          step={1}
+                          value={settings.liquidCursorGoo}
+                          onChange={(e) => updateSetting('liquidCursorGoo', Number(e.target.value))}
+                          className="flex-1 accent-[var(--accent-color)] cursor-pointer"
+                        />
+                        <span className="text-[11px] tabular-nums text-veyra-muted w-10 text-right">{settings.liquidCursorGoo}</span>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <label className="text-[11px] text-veyra-muted w-28 shrink-0">Opacidad</label>
+                        <input
+                          type="range"
+                          min={20}
+                          max={100}
+                          step={5}
+                          value={settings.liquidCursorOpacity}
+                          onChange={(e) => updateSetting('liquidCursorOpacity', Number(e.target.value))}
+                          className="flex-1 accent-[var(--accent-color)] cursor-pointer"
+                        />
+                        <span className="text-[11px] tabular-nums text-veyra-muted w-10 text-right">{settings.liquidCursorOpacity}%</span>
+                      </div>
+
+                      <label className="flex items-center justify-between gap-4 cursor-pointer group select-none pt-1">
+                        <div className="min-w-0 flex-1">
+                          <span className="font-medium text-[11px] text-veyra-text block">Adaptarse a botones</span>
+                          <span className="text-[10px] text-veyra-muted leading-relaxed block mt-0.5">
+                            La gota toma la forma de botones y enlaces al pasar sobre ellos (con un tinte suave para no tapar el texto)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-label="Adaptarse a botones"
+                          aria-checked={Boolean(settings.liquidCursorMorph)}
+                          onClick={() => updateSetting('liquidCursorMorph', !settings.liquidCursorMorph)}
+                          className={cn(
+                            'w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                            settings.liquidCursorMorph
+                              ? 'bg-accent border-accent text-white'
+                              : 'bg-veyra-elevated border-veyra-border group-hover:border-accent/60'
+                          )}
+                        >
+                          {settings.liquidCursorMorph && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                        </button>
+                      </label>
+                    </div>
+                  )}
               </div>
 
               {/* Color de Acento */}

@@ -13,7 +13,8 @@ import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { KuralyLogo } from './components/common/KuralyLogo';
 import { ThemeProvider } from './theme/ThemeProvider';
-import { UserSettingsProvider } from './context/UserSettingsContext';
+import { GlobalLiquidCursor } from './components/liquid-cursor';
+import { UserSettingsProvider, useUserSettings } from './context/UserSettingsContext';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import { PomodoroProvider } from './context/PomodoroContext';
 import { toast } from './lib/toast';
@@ -283,10 +284,24 @@ function AuthenticatedAppContent({
   );
 }
 
+function LiquidCursorWithSettings() {
+  const { settings } = useUserSettings();
+  return (
+    <GlobalLiquidCursor
+      enabled={settings.liquidCursorEnabled}
+      goo={settings.liquidCursorGoo}
+      size={settings.liquidCursorSize}
+      opacity={settings.liquidCursorOpacity / 100}
+      morph={settings.liquidCursorMorph}
+    />
+  );
+}
+
 export function App() {
   return (
     <ThemeProvider>
       <UserSettingsProvider>
+        <LiquidCursorWithSettings />
         <SubscriptionProvider>
           <PomodoroProvider>
             <AppContent />

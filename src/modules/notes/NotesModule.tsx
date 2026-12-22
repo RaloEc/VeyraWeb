@@ -73,6 +73,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
   const [isQuickEventModalOpen, setIsQuickEventModalOpen] = useState(false);
   const [isQuickReminderModalOpen, setIsQuickReminderModalOpen] = useState(false);
   const [isQuickModalWide, setIsQuickModalWide] = useState(false);
+  const [isPagesSidebarOpen, setIsPagesSidebarOpen] = useState(false);
   const { settings } = useUserSettings();
   const useAssistantChatUI = isAssistantChatEnabled(settings);
   const [quickInitialDate, setQuickInitialDate] = useState<string | undefined>(undefined);
@@ -92,6 +93,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
     updateFolder,
     deleteFolder,
     moveFolder,
+    moveFolderToEvent,
     createNote,
     duplicateNote,
     saveNote,
@@ -506,7 +508,18 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
   const handleCreateNoteFromTemplate = useCallback(
     async (template: NoteTemplate) => {
       const html = template.getContent({ userName });
-      const newNote = await createNote(selectedFolderId || null, null, template.title, html);
+      const newNote = await createNote(
+        selectedFolderId || null,
+        null,
+        template.title,
+        html,
+        template.a4HeaderFooterConfig
+          ? {
+              a4HeaderFooterConfig: template.a4HeaderFooterConfig,
+              pageFormat: 'a4',
+            }
+          : undefined
+      );
       if (!newNote) return;
       toast.success(`Nota creada con "${template.title}"`);
       handleSelectNote(newNote.id);
@@ -574,6 +587,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
               onCreateNoteForEvent={handleCreateNoteForEvent}
               onMoveNote={moveNote}
               onMoveFolder={moveFolder}
+              onMoveFolderToEvent={moveFolderToEvent}
               onMoveNoteToEvent={moveNoteToEvent}
               onDuplicateNote={duplicateNote}
               onDeleteNote={handleDeleteNote}
@@ -680,6 +694,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                 }}
                 onMoveNote={moveNote}
                 onMoveFolder={moveFolder}
+                onMoveFolderToEvent={moveFolderToEvent}
                 onMoveNoteToEvent={moveNoteToEvent}
                 onDuplicateNote={duplicateNote}
                 onDeleteNote={handleDeleteNote}
@@ -744,6 +759,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                 }}
                 onMoveNote={moveNote}
                 onMoveFolder={moveFolder}
+                onMoveFolderToEvent={moveFolderToEvent}
                 onMoveNoteToEvent={moveNoteToEvent}
                 onDuplicateNote={duplicateNote}
                 onDeleteNote={handleDeleteNote}
@@ -909,6 +925,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                 }
                 onConsumeSearchHighlight={() => setPendingSearchHighlight(null)}
                 onLiveTitleChange={handleLiveNoteTitleChange}
+                onPagesSidebarOpenChange={setIsPagesSidebarOpen}
               />
             </div>
           ) : isCalendarActive ? (
@@ -997,6 +1014,11 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
               : 'Crear con Index'
         }
         hasDraftIndicator={isQuickEventModalOpen || isQuickReminderModalOpen}
+        rightOffsetClass={
+          selectedNote && !isSettingsOpen && isPagesSidebarOpen
+            ? 'right-4 md:right-[336px]'
+            : 'right-4'
+        }
         maxWidthClass={
           isQuickEventModalOpen || isQuickReminderModalOpen
             ? isQuickModalWide

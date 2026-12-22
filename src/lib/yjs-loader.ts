@@ -769,6 +769,12 @@ export async function loadYjsNote(
     try {
       if (noteRow.content.startsWith('{')) {
         const parsed = JSON.parse(noteRow.content);
+        if (parsed.a4HeaderFooterConfig && typeof parsed.a4HeaderFooterConfig === 'object') {
+          const metaMap = ydoc.getMap('meta');
+          if (!metaMap.get('a4HeaderFooterConfig')) {
+            metaMap.set('a4HeaderFooterConfig', parsed.a4HeaderFooterConfig);
+          }
+        }
         if (Array.isArray(parsed.pages) && parsed.pages.length > 0) {
           const ids: string[] = [];
           for (const p of parsed.pages) {

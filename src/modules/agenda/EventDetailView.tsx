@@ -14,7 +14,6 @@ import {
   PanelLeft,
   PanelRight,
   CheckSquare,
-  Layers,
   Star,
   ExternalLink,
   Pencil,
@@ -430,16 +429,41 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
   const siblingEventIds = useMemo(() => new Set(siblingEvents.map((e) => e.id)), [siblingEvents]);
 
-  // 1. Linked Notes: Primary note + any note linked to this event or its weekly sibling sessions
+  // 0. Folders explicitly assigned to this event (or its sibling sessions), including nested subfolders
+  const eventFolderIds = useMemo(() => {
+    const ids = new Set<string>();
+    folders.forEach((f) => {
+      if (f.deleted === 0 && f.event_id && siblingEventIds.has(f.event_id)) {
+        ids.add(f.id);
+      }
+    });
+    let added = true;
+    while (added) {
+      added = false;
+      folders.forEach((f) => {
+        if (f.deleted === 0 && f.parent_id && ids.has(f.parent_id) && !ids.has(f.id)) {
+          ids.add(f.id);
+          added = true;
+        }
+      });
+    }
+    return ids;
+  }, [folders, siblingEventIds]);
+
+  // 1. Linked Notes: Primary note + notes linked to this event/siblings + notes inside the event's folders
   const linkedNotes = useMemo(() => {
     const primaryNoteIds = new Set(
       siblingEvents.map((ev) => ev.note_id).filter((id): id is string => Boolean(id))
     );
     return allNotes.filter((n) => {
       if (n.deleted === 1) return false;
-      return (n.event_id && siblingEventIds.has(n.event_id)) || primaryNoteIds.has(n.id);
+      return (
+        (n.event_id && siblingEventIds.has(n.event_id)) ||
+        primaryNoteIds.has(n.id) ||
+        Boolean(n.folder_id && eventFolderIds.has(n.folder_id))
+      );
     });
-  }, [allNotes, siblingEvents, siblingEventIds]);
+  }, [allNotes, siblingEvents, siblingEventIds, eventFolderIds]);
 
   const hasNotes = linkedNotes.length > 0;
 
@@ -482,14 +506,23 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     return [];
   }, [event.tags]);
 
-  // 2. Linked Folders
+  // 2. Linked Folders: folders assigned directly to this event (or its sibling sessions) + folders holding linked notes
   const linkedFolders = useMemo(() => {
     const folderIds = new Set<string>();
     linkedNotes.forEach((n) => {
       if (n.folder_id) folderIds.add(n.folder_id);
     });
-    return folders.filter((f) => folderIds.has(f.id) && f.deleted === 0);
-  }, [linkedNotes, folders]);
+    return folders.filter(
+      (f) =>
+        f.deleted === 0 &&
+        (folderIds.has(f.id) || Boolean(f.event_id && siblingEventIds.has(f.event_id)))
+    );
+  }, [linkedNotes, folders, siblingEventIds]);
+
+  const [collapsedEventFolders, setCollapsedEventFolders] = useState<Record<string, boolean>>({});
+  const toggleEventFolder = (folderId: string) => {
+    setCollapsedEventFolders((prev) => ({ ...prev, [folderId]: !prev[folderId] }));
+  };
 
   const formatNoteDate = (ms?: number) => {
     if (!ms) return '';
@@ -518,28 +551,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
       // not JSON
     }
     return 1;
-  };
-
-  const getNotePreview = (note: Note): string => {
-    if (note.preview_text && note.preview_text.trim()) {
-      return note.preview_text.trim().replace(/\n+/g, ' ');
-    }
-    if (!note.content) return '';
-    try {
-      const parsed = JSON.parse(note.content);
-      if (parsed && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
-        const combined = parsed.pages
-          .map((p: { content?: string }) => p.content || '')
-          .join(' ')
-          .replace(/<[^>]*>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-        return combined;
-      }
-    } catch {
-      return note.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-    }
-    return '';
   };
 
   // 3. Linked Reminders (including sibling weekly sessions)
@@ -1656,8 +1667,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 </form>
               )}
 
-              {/* Linked Notes List */}
-              {linkedNotes.length === 0 ? (
+              {/* Linked Notes List (grouped by folder when folders exist) */}
+              {linkedNotes.length === 0 && linkedFolders.length === 0 ? (
                 <div className="p-5 rounded-xl border border-dashed border-veyra-border/80 text-center bg-veyra-card/25 space-y-3 flex flex-col items-center">
                   <div className="w-10 h-10 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                     <FileText className="w-5 h-5" />
@@ -1683,134 +1694,150 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="space-y-1.5">
-                  {linkedNotes.map((note) => {
-                    const noteFolder = folders.find((f) => f.id === note.folder_id);
-                    const isPrimary = event.note_id === note.id;
-                    const noteDateStr = formatNoteDate(note.updated_at_ms || note.created_at_ms);
-                    const pageCount = getNotePageCount(note);
-                    const previewText = getNotePreview(note);
+                <div className="space-y-2">
+                  {(() => {
+                    const renderEventNoteCard = (note: Note) => {
+                      const isPrimary = event.note_id === note.id;
+                      const noteDateStr = formatNoteDate(note.updated_at_ms || note.created_at_ms);
+                      const pageCount = getNotePageCount(note);
 
-                    return (
+                      return (
                       <div
                         key={note.id}
                         onClick={() => onSelectNote(note.id)}
-                        className="group relative p-2.5 rounded-lg border border-veyra-border/60 hover:border-accent/50 bg-veyra-card/45 hover:bg-veyra-card/85 transition-all duration-150 cursor-pointer flex flex-col gap-1.5 overflow-hidden shadow-2xs hover:shadow-xs"
+                        className="group flex items-center justify-between gap-2 px-2 py-1.5 rounded-md hover:bg-white/[0.05] transition-colors cursor-pointer"
                       >
-                        {/* Accent border strip on left */}
-                        <div
-                          className={cn(
-                            'absolute left-0 top-0 bottom-0 w-1 transition-all duration-200',
-                            isPrimary
-                              ? 'bg-amber-400 opacity-100'
-                              : 'bg-accent/30 group-hover:bg-accent'
-                          )}
-                        />
-
-                        {/* Top line: Icon + Title + (Primary toggle button) + Date */}
-                        <div className="flex items-center justify-between gap-1.5 pl-1.5 min-w-0">
-                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                            <FileText className="w-3.5 h-3.5 text-accent shrink-0 group-hover:scale-105 transition-transform" />
-                            <span className="text-xs font-semibold text-veyra-text truncate group-hover:text-accent transition-colors">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <FileText
+                            className={cn(
+                              'w-3.5 h-3.5 shrink-0 transition-colors',
+                              isPrimary ? 'text-amber-400' : 'text-veyra-muted group-hover:text-accent'
+                            )}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-medium text-veyra-text truncate group-hover:text-white transition-colors">
                               {note.title || 'Apunte sin título'}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {/* Primary Note Star Button */}
-                            {isPrimary ? (
-                              <button
-                                type="button"
-                                onClick={(e) => handleTogglePrimaryNote(e, note.id)}
-                                disabled={togglingNoteId === note.id}
-                                title="Nota principal del evento (clic para desmarcar)"
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/30 uppercase tracking-wider transition-colors cursor-pointer"
-                              >
-                                <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                                <span>Principal</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={(e) => handleTogglePrimaryNote(e, note.id)}
-                                disabled={togglingNoteId === note.id}
-                                title="Marcar como nota principal de este evento"
-                                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-white/10 text-veyra-subtle hover:text-amber-400 transition-all cursor-pointer"
-                              >
-                                <Star className="w-3 h-3 transition-transform hover:scale-115" />
-                              </button>
-                            )}
-
-                            {/* Delete Note Button */}
-                            {onDeleteNote && (
-                              <div onClick={(e) => e.stopPropagation()}>
-                                <ConfirmTooltip
-                                  title="¿Eliminar apunte?"
-                                  description={`"${note.title || 'Apunte sin título'}"`}
-                                  confirmText="Eliminar"
-                                  onConfirm={() => handleDeleteLinkedNote(note.id)}
-                                >
-                                  <button
-                                    type="button"
-                                    title="Eliminar apunte"
-                                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-rose-500/15 text-veyra-subtle hover:text-rose-500 transition-all cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </ConfirmTooltip>
-                              </div>
-                            )}
-
-                            {noteDateStr && (
-                              <span className="text-[10px] text-veyra-subtle font-mono shrink-0 group-hover:hidden">
-                                {noteDateStr}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Compact Preview Content */}
-                        {previewText ? (
-                          <p className="text-[11px] text-veyra-muted/90 line-clamp-2 leading-relaxed pl-1.5 font-sans">
-                            {previewText}
-                          </p>
-                        ) : (
-                          <p className="text-[11px] text-veyra-subtle/50 italic pl-1.5">
-                            Sin contenido aún
-                          </p>
-                        )}
-
-                        {/* Bottom line: Page count + Folder + Open hint */}
-                        <div className="flex items-center justify-between pt-1 border-t border-veyra-border/40 text-[10px] pl-1.5 text-veyra-subtle">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {/* Pages Counter Badge */}
-                            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-veyra-muted bg-white/[0.04] px-1.5 py-0.5 rounded border border-white/[0.06] shrink-0">
-                              <Layers className="w-2.5 h-2.5 text-accent shrink-0" />
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[10px] text-veyra-subtle font-mono">
                               <span>
                                 {pageCount} {pageCount === 1 ? 'hoja' : 'hojas'}
                               </span>
-                            </span>
-
-                            {/* Folder if assigned */}
-                            {noteFolder && (
-                              <span className="inline-flex items-center gap-1 text-[10px] text-veyra-subtle truncate max-w-[120px]">
-                                <FolderIcon
-                                  style={{ color: noteFolder.color || palette.primary }}
-                                  className="w-2.5 h-2.5 shrink-0"
-                                />
-                                <span className="truncate">{noteFolder.name}</span>
-                              </span>
-                            )}
+                              {noteDateStr && (
+                                <>
+                                  <span>·</span>
+                                  <span>{noteDateStr}</span>
+                                </>
+                              )}
+                            </div>
                           </div>
+                        </div>
 
-                          <div className="inline-flex items-center gap-0.5 text-[10px] font-medium text-accent opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0">
-                            <span>Abrir</span>
-                            <ArrowRight className="w-2.5 h-2.5" />
-                          </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isPrimary ? (
+                            <button
+                              type="button"
+                              onClick={(e) => handleTogglePrimaryNote(e, note.id)}
+                              disabled={togglingNoteId === note.id}
+                              title="Nota principal del evento (clic para desmarcar)"
+                              className="p-0.5 rounded hover:bg-white/10 text-amber-400 cursor-pointer"
+                            >
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => handleTogglePrimaryNote(e, note.id)}
+                              disabled={togglingNoteId === note.id}
+                              title="Marcar como nota principal de este evento"
+                              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-white/10 text-veyra-subtle hover:text-amber-400 transition-all cursor-pointer"
+                            >
+                              <Star className="w-3 h-3" />
+                            </button>
+                          )}
+
+                          {onDeleteNote && (
+                            <div onClick={(e) => e.stopPropagation()}>
+                              <ConfirmTooltip
+                                title="¿Eliminar apunte?"
+                                description={`"${note.title || 'Apunte sin título'}"`}
+                                confirmText="Eliminar"
+                                onConfirm={() => handleDeleteLinkedNote(note.id)}
+                              >
+                                <button
+                                  type="button"
+                                  title="Eliminar apunte"
+                                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-rose-500/15 text-veyra-subtle hover:text-rose-500 transition-all cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </ConfirmTooltip>
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
-                  })}
+                    };
+
+                    const linkedFolderIds = new Set(linkedFolders.map((f) => f.id));
+                    const looseNotes = linkedNotes.filter(
+                      (n) => !n.folder_id || !linkedFolderIds.has(n.folder_id)
+                    );
+
+                    return (
+                      <>
+                        {linkedFolders.map((folder) => {
+                          const folderNotes = linkedNotes.filter((n) => n.folder_id === folder.id);
+                          const isCollapsed = !!collapsedEventFolders[folder.id];
+                          return (
+                            <div key={folder.id} className="space-y-1">
+                              <button
+                                type="button"
+                                onClick={() => toggleEventFolder(folder.id)}
+                                className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/[0.02] hover:bg-white/[0.05] text-xs transition-colors cursor-pointer group"
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-[10px] text-veyra-subtle w-3 text-center transition-transform">
+                                    {isCollapsed ? '▸' : '▾'}
+                                  </span>
+                                  <FolderIcon
+                                    className="w-3.5 h-3.5 shrink-0"
+                                    style={{ color: folder.color || palette.primary }}
+                                  />
+                                  <span className="font-medium text-veyra-text truncate">
+                                    {folder.name}
+                                  </span>
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-white/[0.05] text-[10px] font-mono text-veyra-muted shrink-0">
+                                  {folderNotes.length}
+                                </span>
+                              </button>
+                              {!isCollapsed && (
+                                <div className="ml-2.5 pl-2.5 border-l border-veyra-border/50 space-y-1">
+                                  {folderNotes.length === 0 ? (
+                                    <div className="px-2 py-1.5 text-[11px] italic text-veyra-subtle/70">
+                                      Carpeta vacía
+                                    </div>
+                                  ) : (
+                                    folderNotes.map(renderEventNoteCard)
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                        {looseNotes.length > 0 && (
+                          <div className="space-y-1.5">
+                            {linkedFolders.length > 0 && (
+                              <div className="px-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-veyra-subtle">
+                                Sin carpeta
+                              </div>
+                            )}
+                            {looseNotes.map(renderEventNoteCard)}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </div>

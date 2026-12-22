@@ -388,6 +388,11 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                           {selectedTemplate.type === 'block' ? 'Bloque individual' : 'Página estructurada'}
                         </span>
                       )}
+                      {selectedTemplate.a4HeaderFooterConfig && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
+                          Incluye encabezado/pie
+                        </span>
+                      )}
                       {selectedTemplate.isPro && !isPremium && <ProBadge />}
                     </div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">

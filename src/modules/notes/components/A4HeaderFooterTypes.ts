@@ -95,7 +95,20 @@ export interface A4HeaderFooterSavedTemplate {
   config: A4HeaderFooterConfig;
 }
 
-export function normalizeA4HeaderFooterConfig(parsed: any): A4HeaderFooterConfig {
+export function normalizeA4HeaderFooterConfig(rawInput: any): A4HeaderFooterConfig {
+  let parsed = rawInput;
+  if (typeof parsed === 'string') {
+    const trimmed = parsed.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        parsed = null;
+      }
+    } else {
+      parsed = null;
+    }
+  }
   if (!parsed || typeof parsed !== 'object') {
     return {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG,
@@ -107,48 +120,96 @@ export function normalizeA4HeaderFooterConfig(parsed: any): A4HeaderFooterConfig
       evenPageFooterSlots: { ...DEFAULT_A4_HEADER_FOOTER_CONFIG.evenPageFooterSlots, images: [] },
     };
   }
+  const rawHeader = parsed.headerSlots || parsed.header || {};
+  const rawFooter = parsed.footerSlots || parsed.footer || {};
+  const rawFirstHeader = parsed.firstPageHeaderSlots || parsed.firstPageHeader || {};
+  const rawFirstFooter = parsed.firstPageFooterSlots || parsed.firstPageFooter || {};
+  const rawEvenHeader = parsed.evenPageHeaderSlots || parsed.evenHeader || {};
+  const rawEvenFooter = parsed.evenPageFooterSlots || parsed.evenFooter || {};
+
   return {
     ...DEFAULT_A4_HEADER_FOOTER_CONFIG,
     ...parsed,
+    differentOddEven: Boolean(parsed.differentOddEven ?? parsed.oddEvenDifferent),
+    headerDistanceCm:
+      typeof parsed.headerDistanceCm === 'number'
+        ? parsed.headerDistanceCm
+        : typeof parsed.headerTopCm === 'number'
+          ? parsed.headerTopCm
+          : 1.25,
+    footerDistanceCm:
+      typeof parsed.footerDistanceCm === 'number'
+        ? parsed.footerDistanceCm
+        : typeof parsed.footerBottomCm === 'number'
+          ? parsed.footerBottomCm
+          : 1.25,
     headerSlots: {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG.headerSlots,
-      ...(parsed.headerSlots || {}),
-      images: Array.isArray(parsed.headerSlots?.images) ? parsed.headerSlots.images : [],
+      ...rawHeader,
+      images: Array.isArray(rawHeader?.images) ? rawHeader.images : [],
     },
     footerSlots: {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG.footerSlots,
-      ...(parsed.footerSlots || {}),
-      images: Array.isArray(parsed.footerSlots?.images) ? parsed.footerSlots.images : [],
+      ...rawFooter,
+      images: Array.isArray(rawFooter?.images) ? rawFooter.images : [],
     },
     firstPageHeaderSlots: {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG.firstPageHeaderSlots,
-      ...(parsed.firstPageHeaderSlots || {}),
-      images: Array.isArray(parsed.firstPageHeaderSlots?.images)
-        ? parsed.firstPageHeaderSlots.images
-        : [],
+      ...rawFirstHeader,
+      images: Array.isArray(rawFirstHeader?.images) ? rawFirstHeader.images : [],
     },
     firstPageFooterSlots: {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG.firstPageFooterSlots,
-      ...(parsed.firstPageFooterSlots || {}),
-      images: Array.isArray(parsed.firstPageFooterSlots?.images)
-        ? parsed.firstPageFooterSlots.images
-        : [],
+      ...rawFirstFooter,
+      images: Array.isArray(rawFirstFooter?.images) ? rawFirstFooter.images : [],
     },
     evenPageHeaderSlots: {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG.evenPageHeaderSlots,
-      ...(parsed.evenPageHeaderSlots || {}),
-      images: Array.isArray(parsed.evenPageHeaderSlots?.images)
-        ? parsed.evenPageHeaderSlots.images
-        : [],
+      ...rawEvenHeader,
+      images: Array.isArray(rawEvenHeader?.images) ? rawEvenHeader.images : [],
     },
     evenPageFooterSlots: {
       ...DEFAULT_A4_HEADER_FOOTER_CONFIG.evenPageFooterSlots,
-      ...(parsed.evenPageFooterSlots || {}),
-      images: Array.isArray(parsed.evenPageFooterSlots?.images)
-        ? parsed.evenPageFooterSlots.images
-        : [],
+      ...rawEvenFooter,
+      images: Array.isArray(rawEvenFooter?.images) ? rawEvenFooter.images : [],
     },
   };
+}
+
+function zoneSlotsHaveContent(slots?: A4ZoneSlots | null): boolean {
+  if (!slots || typeof slots !== 'object') return false;
+  if (slots.left && slots.left.trim().length > 0) return true;
+  if (slots.center && slots.center.trim().length > 0) return true;
+  if (slots.right && slots.right.trim().length > 0) return true;
+  if (slots.logoUrl && slots.logoUrl.trim().length > 0) return true;
+  if (Array.isArray(slots.images) && slots.images.length > 0) return true;
+  return false;
+}
+
+export function hasMeaningfulA4HeaderFooter(
+  rawConfig?: A4HeaderFooterConfig | string | Record<string, any> | null
+): boolean {
+  let config: any = rawConfig;
+  if (typeof config === 'string') {
+    const trimmed = config.trim();
+    if (!trimmed.startsWith('{')) return false;
+    try {
+      config = JSON.parse(trimmed);
+    } catch {
+      return false;
+    }
+  }
+  if (!config || typeof config !== 'object') return false;
+  if (config.headerPreset && config.headerPreset !== 'none') return true;
+  if (config.footerPreset && config.footerPreset !== 'none') return true;
+  return (
+    zoneSlotsHaveContent(config.headerSlots || config.header) ||
+    zoneSlotsHaveContent(config.footerSlots || config.footer) ||
+    zoneSlotsHaveContent(config.firstPageHeaderSlots || config.firstPageHeader) ||
+    zoneSlotsHaveContent(config.firstPageFooterSlots || config.firstPageFooter) ||
+    zoneSlotsHaveContent(config.evenPageHeaderSlots || config.evenHeader) ||
+    zoneSlotsHaveContent(config.evenPageFooterSlots || config.evenFooter)
+  );
 }
 
 export function loadA4HeaderFooterConfigForNote(

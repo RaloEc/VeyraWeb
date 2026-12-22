@@ -9,6 +9,10 @@ const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJyd29vbXB2dWdnY2N6Z2dmZ2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MzQ0MTQsImV4cCI6MjEwNzUxMDQxNH0.aRpjMpXflAOfh-hWIG6XBGW0FPoN91IoYR9FIQsE4fo';
 
 const GOOGLE_PICKER_API_KEY = (import.meta.env.VITE_GOOGLE_PICKER_API_KEY || '').trim();
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { GoogleDrivePickerModal } from '../components/drive/GoogleDrivePickerModal';
+
 const GOOGLE_PICKER_APP_ID = (import.meta.env.VITE_GOOGLE_APP_ID || '592135232115').trim();
 
 declare global {
@@ -50,6 +54,7 @@ declare global {
           enableFeature: (feature: string) => any;
           setLocale: (locale: string) => any;
           setTitle: (title: string) => any;
+          setSize: (width: number, height: number) => any;
           setCallback: (cb: (data: GooglePickerCallbackData) => void) => any;
           build: () => { setVisible: (visible: boolean) => void };
         };
@@ -273,10 +278,55 @@ export function loadGooglePickerSdk(): Promise<void> {
   return pickerSdkPromise;
 }
 
+function openCustomDrivePickerModal(
+  accessToken: string,
+): Promise<{ cancelled: boolean; fileIds: string[] }> {
+  return new Promise((resolve) => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const cleanup = () => {
+      root.unmount();
+      container.remove();
+    };
+
+    root.render(
+      React.createElement(GoogleDrivePickerModal, {
+        open: true,
+        accessToken,
+        onCancel: () => {
+          cleanup();
+          resolve({ cancelled: true, fileIds: [] });
+        },
+        onConfirm: (fileIds: string[]) => {
+          cleanup();
+          resolve({ cancelled: false, fileIds });
+        },
+      }),
+    );
+  });
+}
+
 /**
- * Abre el selector oficial de Google Drive (`PickerBuilder`, variante W2).
+ * En pantallas móviles (< 640px), Google Picker no soporta anchos < ~566px
+ * y recorta su contenido. Escalamos el diálogo para que quepa completo.
+ */
+/**
+ * Abre el selector propio de Veyra (compatible con dark/light mode, móvil y PWA).
+ * Requiere scope `drive.readonly` en el token OAuth para listar todo el Drive
+ * (con `drive.file` solo se listan archivos previamente autorizados por la app).
  */
 export async function openWebGoogleDrivePicker(
+  accessToken: string,
+): Promise<{ cancelled: boolean; fileIds: string[] }> {
+  return await openCustomDrivePickerModal(accessToken);
+}
+
+/**
+ * Mantiene disponible el selector oficial de Google Drive por si se necesita en el futuro.
+ */
+export async function openLegacyGoogleDrivePicker(
   accessToken: string,
 ): Promise<{ cancelled: boolean; fileIds: string[] }> {
   if (!GOOGLE_PICKER_API_KEY) {

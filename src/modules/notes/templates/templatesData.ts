@@ -1,3 +1,9 @@
+import {
+  type A4HeaderFooterConfig,
+  hasMeaningfulA4HeaderFooter,
+  normalizeA4HeaderFooterConfig,
+} from '../components/A4HeaderFooterTypes';
+
 export type TemplateType = 'block' | 'page';
 export type TemplateCategory = 'academico' | 'analisis' | 'organizacion' | 'gestion' | 'trabajo' | 'personal';
 
@@ -11,8 +17,64 @@ export interface NoteTemplate {
   iconName: 'table' | 'graduation-cap' | 'clipboard-list' | 'columns-3' | 'calendar' | 'file-text' | 'flask-conical' | 'check-square';
   previewHtml: string;
   getContent: (options?: { userName?: string }) => string;
+  a4HeaderFooterConfig?: A4HeaderFooterConfig;
   isCustom?: boolean;
   isPro?: boolean;
+}
+
+export interface SerializedTemplatePayload {
+  __veyraTemplateV: 2;
+  html: string;
+  a4HeaderFooterConfig?: A4HeaderFooterConfig;
+}
+
+export function serializeTemplateContentPayload(
+  html: string,
+  a4HeaderFooterConfig?: A4HeaderFooterConfig | null
+): string {
+  if (a4HeaderFooterConfig && hasMeaningfulA4HeaderFooter(a4HeaderFooterConfig)) {
+    const payload: SerializedTemplatePayload = {
+      __veyraTemplateV: 2,
+      html,
+      a4HeaderFooterConfig: normalizeA4HeaderFooterConfig(a4HeaderFooterConfig),
+    };
+    return JSON.stringify(payload);
+  }
+  return html;
+}
+
+export function parseTemplateContentPayload(raw: string): {
+  html: string;
+  a4HeaderFooterConfig?: A4HeaderFooterConfig;
+} {
+  if (!raw || typeof raw !== 'string') {
+    return { html: '' };
+  }
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        (parsed.__veyraTemplateV === 2 || typeof parsed.html === 'string')
+      ) {
+        const normalizedHf =
+          parsed.a4HeaderFooterConfig && typeof parsed.a4HeaderFooterConfig === 'object'
+            ? normalizeA4HeaderFooterConfig(parsed.a4HeaderFooterConfig)
+            : undefined;
+        return {
+          html: typeof parsed.html === 'string' ? parsed.html : '',
+          a4HeaderFooterConfig: hasMeaningfulA4HeaderFooter(normalizedHf)
+            ? normalizedHf
+            : undefined,
+        };
+      }
+    } catch {
+      // Fallback to raw HTML
+    }
+  }
+  return { html: raw };
 }
 
 function getTodayFormatted(): string {

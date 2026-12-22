@@ -22,6 +22,7 @@ import { useVoiceAndAttachments } from '../../hooks/useVoiceAndAttachments';
 import { useAssistantChat } from '../../hooks/useAssistantChat';
 import { ProposalCardList } from './ProposalCardList';
 import { AssistantMessageContent } from './AssistantMessageContent';
+import { liquidTarget } from '../liquid-cursor';
 import type { AssistantDomainCommands } from '../../services/commands/assistantCommands';
 import type {
   AssistantEventInput,
@@ -58,6 +59,37 @@ const QUICK_SUGGESTIONS = [
   '¿Qué tengo pendiente?',
   '¿Cuándo estoy libre mañana?',
 ];
+
+function getLocalDayKey(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatDayLabel(ms: number): string {
+  const target = new Date(ms);
+  const now = new Date();
+  const targetKey = getLocalDayKey(ms);
+  const todayKey = getLocalDayKey(now.getTime());
+  if (targetKey === todayKey) return 'Hoy';
+
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (targetKey === getLocalDayKey(yesterday.getTime())) return 'Ayer';
+
+  const sameYear = target.getFullYear() === now.getFullYear();
+  return target.toLocaleDateString('es', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
+function formatMessageTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString('es', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
 
 export const AssistantChat: React.FC<AssistantChatProps> = ({
   userId,
@@ -299,6 +331,7 @@ export const AssistantChat: React.FC<AssistantChatProps> = ({
                     key={q}
                     type="button"
                     disabled={isSending}
+                    {...liquidTarget}
                     onClick={() => void handleSend(q)}
                     className="px-2.5 py-1.5 rounded-xl bg-veyra-card hover:bg-veyra-elevated border border-veyra-border text-xs text-veyra-text text-left transition-colors cursor-pointer disabled:opacity-50"
                   >
@@ -309,7 +342,7 @@ export const AssistantChat: React.FC<AssistantChatProps> = ({
             </div>
           </div>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
             const entries = pendingEntriesByMsgId[msg.id] || [];
             const refs = Array.isArray(msg.references_json) ? msg.references_json : [];
@@ -317,94 +350,116 @@ export const AssistantChat: React.FC<AssistantChatProps> = ({
               (r) => !msg.content.includes(`:${r.id}|`)
             );
 
+            const msgTs = Number(msg.created_at_ms) || 0;
+            const prevTs = idx > 0 ? Number(messages[idx - 1].created_at_ms) || 0 : 0;
+            const showDayDivider =
+              msgTs > 0 && (idx === 0 || getLocalDayKey(msgTs) !== getLocalDayKey(prevTs));
+
             return (
-              <div
-                key={msg.id}
-                className={cn('flex flex-col gap-1.5', isUser ? 'items-end' : 'items-start')}
-              >
+              <React.Fragment key={msg.id}>
+                {showDayDivider && (
+                  <div className="flex items-center gap-2 py-1.5 select-none">
+                    <div className="flex-1 h-px bg-veyra-border/60" />
+                    <span className="px-2 py-0.5 rounded-full bg-veyra-elevated/70 border border-veyra-border/60 text-[0.65rem] font-medium text-veyra-muted">
+                      {formatDayLabel(msgTs)}
+                    </span>
+                    <div className="flex-1 h-px bg-veyra-border/60" />
+                  </div>
+                )}
                 <div
-                  className={cn(
-                    'text-[0.8125rem] leading-relaxed break-words',
-                    isUser
-                      ? failedByMsgId[msg.id]
-                        ? 'max-w-[88%] px-3.5 py-2.5 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-veyra-text rounded-br-sm whitespace-pre-wrap'
-                        : 'max-w-[88%] px-3.5 py-2.5 rounded-2xl bg-accent/15 border border-accent/35 text-veyra-text rounded-br-sm whitespace-pre-wrap'
-                      : 'w-full px-1 py-0.5 text-veyra-text'
-                  )}
+                  className={cn('flex flex-col gap-1.5', isUser ? 'items-end' : 'items-start')}
                 >
-                  {msg.attachment_meta && (
-                    <div className="mb-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-veyra-canvas/50 border border-veyra-border/60 text-[0.6875rem] font-mono">
-                      <span>📎 {msg.attachment_meta.name}</span>
+                  <div
+                    className={cn(
+                      'text-[0.8125rem] leading-relaxed break-words',
+                      isUser
+                        ? failedByMsgId[msg.id]
+                          ? 'max-w-[88%] px-3.5 py-2.5 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-veyra-text rounded-br-sm whitespace-pre-wrap'
+                          : 'max-w-[88%] px-3.5 py-2.5 rounded-2xl bg-accent/15 border border-accent/35 text-veyra-text rounded-br-sm whitespace-pre-wrap'
+                        : 'w-full px-1 py-0.5 text-veyra-text'
+                    )}
+                  >
+                    {msg.attachment_meta && (
+                      <div className="mb-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-veyra-canvas/50 border border-veyra-border/60 text-[0.6875rem] font-mono">
+                        <span>📎 {msg.attachment_meta.name}</span>
+                      </div>
+                    )}
+                    {isUser ? (
+                      <div>{msg.content}</div>
+                    ) : (
+                      <AssistantMessageContent
+                        content={msg.content}
+                        onSelectEvent={onSelectEvent}
+                        onSelectReminder={onSelectReminder}
+                        onSelectNote={onSelectNote}
+                      />
+                    )}
+                  </div>
+
+                  {/* Hora sutil del mensaje */}
+                  {msgTs > 0 && (
+                    <span className="px-1 -mt-0.5 text-[0.65rem] text-veyra-muted/75 tabular-nums select-none">
+                      {formatMessageTime(msgTs)}
+                    </span>
+                  )}
+
+                  {/* Botón de reenvío cuando el mensaje falló */}
+                  {isUser && failedByMsgId[msg.id] && (
+                    <button
+                      type="button"
+                      disabled={isSending}
+                      onClick={() => void retryMessage(msg.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-300 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reintentar envío</span>
+                    </button>
+                  )}
+
+                  {/* Chips de referencia solo si no quedaron ya inline en el texto */}
+                  {!isUser && unreferencedChips.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 max-w-full">
+                      {unreferencedChips.map((refItem) => (
+                        <button
+                          key={`${refItem.type}-${refItem.id}`}
+                          type="button"
+                          onClick={() => {
+                            if (refItem.type === 'event') onSelectEvent?.(refItem.id);
+                            else if (refItem.type === 'reminder') onSelectReminder?.(refItem.id);
+                            else if (refItem.type === 'note') onSelectNote?.(refItem.id);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-veyra-card border border-veyra-border hover:border-accent/50 text-xs text-veyra-text transition-colors cursor-pointer max-w-full"
+                        >
+                          {refItem.type === 'event' ? (
+                            <Calendar className="w-3 h-3 text-blue-400 shrink-0" />
+                          ) : refItem.type === 'reminder' ? (
+                            <Clock className="w-3 h-3 text-rose-400 shrink-0" />
+                          ) : (
+                            <Notebook className="w-3 h-3 text-emerald-400 shrink-0" />
+                          )}
+                          <span className="truncate">{refItem.title || refItem.type}</span>
+                        </button>
+                      ))}
                     </div>
                   )}
-                  {isUser ? (
-                    <div>{msg.content}</div>
-                  ) : (
-                    <AssistantMessageContent
-                      content={msg.content}
-                      onSelectEvent={onSelectEvent}
-                      onSelectReminder={onSelectReminder}
-                      onSelectNote={onSelectNote}
-                    />
+
+                  {/* Tarjetas de propuesta editables */}
+                  {!isUser && entries.length > 0 && (
+                    <div className="w-full pt-0.5">
+                      <ProposalCardList
+                        entries={entries}
+                        onChangeEntries={(updater) => updateProposalEntries(msg.id, updater)}
+                        onConfirm={() => void confirmMessageProposal(msg.id)}
+                        onDiscard={() => void discardMessageProposal(msg.id)}
+                        isConfirming={confirmingMsgId === msg.id}
+                        existingEvents={events}
+                        variant={variant}
+                        status={msg.proposal_status || 'pending'}
+                      />
+                    </div>
                   )}
                 </div>
-
-                {/* Botón de reenvío cuando el mensaje falló */}
-                {isUser && failedByMsgId[msg.id] && (
-                  <button
-                    type="button"
-                    disabled={isSending}
-                    onClick={() => void retryMessage(msg.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Reintentar envío</span>
-                  </button>
-                )}
-
-                {/* Chips de referencia solo si no quedaron ya inline en el texto */}
-                {!isUser && unreferencedChips.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 max-w-full">
-                    {unreferencedChips.map((refItem) => (
-                      <button
-                        key={`${refItem.type}-${refItem.id}`}
-                        type="button"
-                        onClick={() => {
-                          if (refItem.type === 'event') onSelectEvent?.(refItem.id);
-                          else if (refItem.type === 'reminder') onSelectReminder?.(refItem.id);
-                          else if (refItem.type === 'note') onSelectNote?.(refItem.id);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-veyra-card border border-veyra-border hover:border-accent/50 text-xs text-veyra-text transition-colors cursor-pointer max-w-full"
-                      >
-                        {refItem.type === 'event' ? (
-                          <Calendar className="w-3 h-3 text-blue-400 shrink-0" />
-                        ) : refItem.type === 'reminder' ? (
-                          <Clock className="w-3 h-3 text-rose-400 shrink-0" />
-                        ) : (
-                          <Notebook className="w-3 h-3 text-emerald-400 shrink-0" />
-                        )}
-                        <span className="truncate">{refItem.title || refItem.type}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Tarjetas de propuesta editables */}
-                {!isUser && entries.length > 0 && (
-                  <div className="w-full pt-0.5">
-                    <ProposalCardList
-                      entries={entries}
-                      onChangeEntries={(updater) => updateProposalEntries(msg.id, updater)}
-                      onConfirm={() => void confirmMessageProposal(msg.id)}
-                      onDiscard={() => void discardMessageProposal(msg.id)}
-                      isConfirming={confirmingMsgId === msg.id}
-                      existingEvents={events}
-                      variant={variant}
-                      status={msg.proposal_status || 'pending'}
-                    />
-                  </div>
-                )}
-              </div>
+              </React.Fragment>
             );
           })
         )}
@@ -509,10 +564,11 @@ export const AssistantChat: React.FC<AssistantChatProps> = ({
           </div>
         </div>
 
-        {/* 3 Accesos rápidos manuales con flex-wrap para nunca truncar texto */}
+        {/* 3 Accesos rápidos manuales con flex-wrap */}
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
+            {...liquidTarget}
             onClick={() => {
               onClose();
               onManualReminder();
@@ -524,6 +580,7 @@ export const AssistantChat: React.FC<AssistantChatProps> = ({
           </button>
           <button
             type="button"
+            {...liquidTarget}
             onClick={() => {
               onClose();
               onManualEvent();
@@ -535,6 +592,7 @@ export const AssistantChat: React.FC<AssistantChatProps> = ({
           </button>
           <button
             type="button"
+            {...liquidTarget}
             onClick={() => {
               onClose();
               onManualNote();

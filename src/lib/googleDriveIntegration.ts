@@ -9,7 +9,7 @@ const SUPABASE_ANON_KEY =
 export const GOOGLE_WEB_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID ||
   '592135232115-tgbghktn14svjf2adbs880k38fuvoco1.apps.googleusercontent.com';
-export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 
 export const PENDING_OAUTH_STORAGE_KEY = 'veyra_drive_oauth_pending';
 export const CALLBACK_RESULT_STORAGE_KEY = 'veyra_drive_oauth_result';

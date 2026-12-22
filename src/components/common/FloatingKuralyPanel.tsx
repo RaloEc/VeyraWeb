@@ -8,6 +8,7 @@ export interface FloatingKuralyPanelProps {
   isExpanded: boolean;
   morphKey?: string;
   maxWidthClass?: string;
+  rightOffsetClass?: string;
   hideTrigger?: boolean;
   minimizedTitle?: string;
   hasDraftIndicator?: boolean;
@@ -27,6 +28,7 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
   isExpanded,
   morphKey,
   maxWidthClass,
+  rightOffsetClass = 'right-4',
   hideTrigger = false,
   minimizedTitle,
   hasDraftIndicator = false,
@@ -184,7 +186,10 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
         onClick={onOpen}
         title="Crear con Index IA (Texto, Voz o Imagen)"
         aria-label="Crear con Index"
-        className="fixed bottom-4 right-4 z-50 origin-bottom-right flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-accent text-white dark:text-black shadow-[0_10px_28px_rgba(0,0,0,0.24)] hover:brightness-110 active:scale-[0.97] text-xs font-semibold transition-[filter,transform] duration-150 cursor-pointer animate-kuraly-fab-in select-none"
+        className={cn(
+          'fixed bottom-4 z-50 origin-bottom-right flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-accent text-white dark:text-black shadow-[0_10px_28px_rgba(0,0,0,0.24)] hover:brightness-110 active:scale-[0.97] text-xs font-semibold transition-[right,filter,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer animate-kuraly-fab-in select-none',
+          rightOffsetClass
+        )}
       >
         <Sparkles className="w-4 h-4 shrink-0" />
         <span>Crear con Index</span>
@@ -215,7 +220,8 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
           }
         }}
         className={cn(
-          'fixed bottom-4 right-4 left-4 sm:left-auto z-50 sm:w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-4 flex flex-col transition-[max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          'fixed bottom-4 left-4 sm:left-auto z-50 sm:w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-4 flex flex-col transition-[right,max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          rightOffsetClass,
           maxWidthClass || (isExpanded ? 'sm:max-w-[600px]' : 'sm:max-w-[500px]'),
           isExitingPanel ? 'animate-kuraly-float-out' : 'animate-kuraly-float-in',
           isPanelHidden && 'hidden'
@@ -242,7 +248,8 @@ export const FloatingKuralyPanel: React.FC<FloatingKuralyPanelProps> = ({
             }
           }}
           className={cn(
-            'fixed bottom-4 right-4 z-50 flex items-center gap-2 pl-3 pr-1.5 py-1.5 origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_12px_32px_rgba(0,0,0,0.24)] select-none',
+            'fixed bottom-4 z-50 flex items-center gap-2 pl-3 pr-1.5 py-1.5 origin-bottom-right rounded-xl bg-veyra-card/95 backdrop-blur-md border border-veyra-border ring-1 ring-black/5 dark:ring-white/5 shadow-[0_12px_32px_rgba(0,0,0,0.24)] transition-[right] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] select-none',
+            rightOffsetClass,
             isClosing ? 'animate-kuraly-float-out' : 'animate-kuraly-fab-in'
           )}
         >

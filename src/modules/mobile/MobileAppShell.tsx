@@ -296,8 +296,14 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   const userInitial = (userName?.[0] || userEmail?.[0] || 'V').toUpperCase();
 
   const handleCreateNoteAndOpen = useCallback(
-    async (folderId: string | null = null, title = 'Nueva nota', contentHtml?: string, eventId: string | null = null) => {
-      const created = await createNote(folderId, eventId, title, contentHtml);
+    async (
+      folderId: string | null = null,
+      title = 'Nueva nota',
+      contentHtml?: string,
+      eventId: string | null = null,
+      options?: { a4HeaderFooterConfig?: any; pageFormat?: 'infinite' | 'a4' }
+    ) => {
+      const created = await createNote(folderId, eventId, title, contentHtml, options);
       if (created) {
         setActiveTab('notes');
         handleSelectNote(created.id);
@@ -309,7 +315,18 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   const handleCreateFromTemplate = useCallback(
     async (template: NoteTemplate) => {
       const html = template.getContent({ userName });
-      await handleCreateNoteAndOpen(null, template.title, html);
+      await handleCreateNoteAndOpen(
+        null,
+        template.title,
+        html,
+        null,
+        template.a4HeaderFooterConfig
+          ? {
+              a4HeaderFooterConfig: template.a4HeaderFooterConfig,
+              pageFormat: 'a4',
+            }
+          : undefined
+      );
       toast.success(`Nota creada con "${template.title}"`);
     },
     [handleCreateNoteAndOpen, userName]

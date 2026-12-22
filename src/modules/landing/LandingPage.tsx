@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { liquidTarget } from '../../components/liquid-cursor';
 import { flushSync } from 'react-dom';
 import {
   Bell,
@@ -345,10 +346,10 @@ export function LandingPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <a href={SIGNUP_URL} onClick={syncThemeBeforeAuth} className="vl-btn vl-btn-primary">
+                <a href={SIGNUP_URL} onClick={syncThemeBeforeAuth} {...liquidTarget} className="vl-btn vl-btn-primary">
                   Empieza gratis
                 </a>
-                <a href="#funciones" className="vl-btn vl-btn-ghost">
+                <a href="#funciones" {...liquidTarget} className="vl-btn vl-btn-ghost">
                   Explorar funciones
                 </a>
               </div>

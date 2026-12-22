@@ -1,10 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, BookmarkPlus, Table, Layers, Check } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import type { TemplateCategory, TemplateType } from './templatesData';
 import { CATEGORY_LABELS } from './useTemplates';
 import { useSubscription } from '../../../context/SubscriptionContext';
 import { ProBadge } from '../../../components/common/ProBadge';
+import {
+  type A4HeaderFooterConfig,
+  hasMeaningfulA4HeaderFooter,
+} from '../components/A4HeaderFooterTypes';
 
 export interface SaveTemplateModalProps {
   isOpen: boolean;
@@ -15,8 +19,11 @@ export interface SaveTemplateModalProps {
     category: TemplateCategory;
     type: TemplateType;
     content: string;
+    a4HeaderFooterConfig?: A4HeaderFooterConfig;
   }) => Promise<void>;
   defaultContent: string;
+  fullPageContent?: string;
+  headerFooterConfig?: A4HeaderFooterConfig | null;
   defaultType?: TemplateType;
   defaultTitle?: string;
   savedCount?: number;
@@ -36,6 +43,8 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   onClose,
   onSave,
   defaultContent,
+  fullPageContent,
+  headerFooterConfig,
   defaultType = 'block',
   defaultTitle = '',
   savedCount,
@@ -51,6 +60,18 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   const [category, setCategory] = useState<TemplateCategory>('personal');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const hasHeaderFooter = hasMeaningfulA4HeaderFooter(headerFooterConfig);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTitle(defaultTitle);
+      setDescription('');
+      setType(defaultType);
+      setError(null);
+      setIsSubmitting(false);
+    }
+  }, [isOpen, defaultTitle, defaultType]);
 
   const handleClose = () => {
     setError(null);
@@ -73,7 +94,9 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
       setError('Por favor ingresa un título para la plantilla');
       return;
     }
-    if (!defaultContent.trim()) {
+    const effectiveContent = type === 'page' ? (fullPageContent ?? defaultContent) : defaultContent;
+    const hasBodyContent = Boolean(effectiveContent.trim());
+    if (!hasBodyContent && !(type === 'page' && hasHeaderFooter)) {
       setError('No hay contenido para guardar como plantilla');
       return;
     }
@@ -86,7 +109,11 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
         description: description.trim(),
         category,
         type,
-        content: defaultContent,
+        content: effectiveContent,
+        a4HeaderFooterConfig:
+          type === 'page' && hasHeaderFooter && headerFooterConfig
+            ? headerFooterConfig
+            : undefined,
       });
       onClose();
     } catch (err: any) {
@@ -207,6 +234,12 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
                 </div>
               </button>
             </div>
+            {type === 'page' && hasHeaderFooter && (
+              <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-accent/10 border border-accent/25 text-[11px] text-accent flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span>Incluye el encabezado y pie de página configurados en esta nota</span>
+              </div>
+            )}
           </div>
 
           {/* Categoría */}

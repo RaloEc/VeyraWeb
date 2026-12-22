@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { NoteTemplate } from '../../../notes/templates/templatesData';
 import { Modal } from '../../../../components/common/Modal';
+import { liquidTarget } from '../../../../components/liquid-cursor';
 import { WidgetCard } from '../WidgetCard';
 
 interface QuickTemplatesWidgetProps {
@@ -94,6 +95,7 @@ export const QuickTemplatesWidget: React.FC<QuickTemplatesWidgetProps> = ({
                   key={tpl.id}
                   type="button"
                   disabled={Boolean(creatingId)}
+                  {...liquidTarget}
                   onClick={() => handleUseTemplate(tpl)}
                   title={tpl.description}
                   className="group text-left flex items-center justify-between gap-3 py-3 xl:py-3.5 px-4 rounded-xl bg-veyra-card dark:bg-veyra-card/55 border border-black/[0.08] hover:border-black/[0.15] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-[0_2px_6px_rgba(0,0,0,0.06)] dark:border-transparent dark:shadow-none dark:hover:bg-veyra-card transition-all cursor-pointer disabled:opacity-50"
