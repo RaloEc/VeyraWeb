@@ -45,7 +45,12 @@ import {
   ListTree,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { NOTE_FONTS, areColorsEqual } from './constants/noteFonts';
+import {
+  DEFAULT_NOTE_FONT_ID,
+  NOTE_FONTS,
+  NOTE_FONT_CATEGORIES,
+  areColorsEqual,
+} from './constants/noteFonts';
 import {
   FONT_SIZES,
   getNextLargerFontSize,
@@ -2468,86 +2473,77 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             }}
             className="p-1.5 rounded-xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-xl w-72 max-h-96 overflow-y-auto animate-in fade-in zoom-in-95 duration-100 scrollbar-thin select-none text-xs"
           >
-            <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider flex items-center justify-between">
-              <span>Normas APA / Word</span>
-              <span className="text-[9px] text-slate-400 dark:text-zinc-500 lowercase font-normal">
-                académicas
-              </span>
-            </div>
-            {NOTE_FONTS.filter((f) => f.group === 'apa').map((font) => {
-              const isSelected = activeFontOption ? activeFontOption.id === font.id : font.id === 'sans';
+            {NOTE_FONT_CATEGORIES.map((category, catIdx) => {
+              const fontsInCategory = NOTE_FONTS.filter((f) => f.category === category.id);
+              if (fontsInCategory.length === 0) return null;
               return (
-                <button
-                  key={font.id}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    editor.chain().focus().setFontFamily(font.fontName).run();
-                    setIsFontMenuOpen(false);
-                  }}
-                  className={cn(
-                    'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer my-0.5',
-                    isSelected
-                      ? 'bg-accent/10 dark:bg-accent/15 text-accent font-semibold'
-                      : 'text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                <React.Fragment key={category.id}>
+                  {catIdx > 0 && (
+                    <div className="h-[1px] bg-slate-200 dark:bg-zinc-800 my-1.5" />
                   )}
-                >
-                  <span className="flex flex-col text-left">
-                    <span
-                      className="text-[13px] leading-tight font-medium"
-                      style={{ fontFamily: font.family }}
-                    >
-                      {font.name}
+                  <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider flex items-center justify-between">
+                    <span>{category.label}</span>
+                    <span className="text-[9px] text-slate-400 dark:text-zinc-500 lowercase font-normal">
+                      {category.hint}
                     </span>
-                    <span className="text-[10px] text-slate-500 dark:text-zinc-400">
-                      {font.description}
-                    </span>
-                  </span>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-accent shrink-0 ml-2" />}
-                </button>
-              );
-            })}
-
-            <div className="h-[1px] bg-slate-200 dark:bg-zinc-800 my-1.5" />
-
-            <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
-              Estilos y Diseños Index
-            </div>
-            {NOTE_FONTS.filter((f) => f.group !== 'apa').map((font) => {
-              const isSelected = activeFontOption ? activeFontOption.id === font.id : font.id === 'sans';
-              return (
-                <button
-                  key={font.id}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (font.id === 'sans') {
-                      editor.chain().focus().unsetFontFamily().run();
-                    } else {
-                      editor.chain().focus().setFontFamily(font.fontName).run();
-                    }
-                    setIsFontMenuOpen(false);
-                  }}
-                  className={cn(
-                    'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer my-0.5',
-                    isSelected
-                      ? 'bg-accent/10 dark:bg-accent/15 text-accent font-semibold'
-                      : 'text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                  )}
-                >
-                  <span className="flex flex-col text-left">
-                    <span
-                      className="text-[13px] leading-tight font-medium"
-                      style={{ fontFamily: font.family }}
-                    >
-                      {font.name}
-                    </span>
-                    <span className="text-[10px] text-slate-500 dark:text-zinc-400">
-                      {font.fontName} — {font.description}
-                    </span>
-                  </span>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-accent shrink-0 ml-2" />}
-                </button>
+                  </div>
+                  {fontsInCategory.map((font) => {
+                    const isDefault = font.id === DEFAULT_NOTE_FONT_ID;
+                    const isSelected = activeFontOption ? activeFontOption.id === font.id : isDefault;
+                    return (
+                      <button
+                        key={font.id}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          if (isDefault) {
+                            editor.chain().focus().unsetFontFamily().run();
+                          } else {
+                            editor.chain().focus().setFontFamily(font.fontName).run();
+                          }
+                          setIsFontMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer my-0.5',
+                          isSelected
+                            ? 'bg-accent/10 dark:bg-accent/15 text-accent font-semibold'
+                            : 'text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                        )}
+                      >
+                        <span className="flex flex-col text-left min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className="text-[13px] leading-tight font-medium truncate"
+                              style={{ fontFamily: font.family }}
+                            >
+                              {font.name}
+                            </span>
+                            {isDefault && (
+                              <span className="px-1.5 py-0.2 rounded bg-slate-200/70 dark:bg-zinc-800 text-[9px] font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                                Predeterminada
+                              </span>
+                            )}
+                            {font.apa7 && (
+                              <span
+                                title="Aceptada por Normas APA 7.ª edición"
+                                className="px-1.5 py-0.2 rounded bg-accent/10 text-[9px] font-medium text-accent/90 border border-accent/20 shrink-0"
+                              >
+                                APA 7
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className="text-[10.5px] text-slate-500 dark:text-zinc-400 truncate mt-0.5"
+                            style={{ fontFamily: font.family }}
+                          >
+                            {font.sampleText}
+                          </span>
+                        </span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-accent shrink-0 ml-2" />}
+                      </button>
+                    );
+                  })}
+                </React.Fragment>
               );
             })}
           </div>,
