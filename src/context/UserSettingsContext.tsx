@@ -338,7 +338,6 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
 
         setSettings((prev) => {
-          const resolvedAmoled = typeof remoteSettings.amoledEnabled === 'boolean' ? remoteSettings.amoledEnabled : prev.amoledEnabled;
           const resolvedNotePaperMode: 'auto' | 'light' | 'dark' =
             remoteSettings.notePaperMode === 'light' ||
             remoteSettings.notePaperMode === 'dark' ||
@@ -354,9 +353,9 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
               profileRow?.default_control_level || remoteSettings.defaultControlLevel || prev.defaultControlLevel
             ),
             accentTheme: cloudAccent || prev.accentTheme || DEFAULT_USER_SETTINGS.accentTheme,
-            // themeMode es independiente por dispositivo (Web vs Móvil)
+            // themeMode y amoledEnabled son independientes por dispositivo (Web vs Móvil)
             themeMode: prev.themeMode,
-            amoledEnabled: Boolean(resolvedAmoled),
+            amoledEnabled: prev.amoledEnabled,
             notePaperMode: resolvedNotePaperMode,
           };
           return merged;
@@ -376,7 +375,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
             })
             .on('broadcast', { event: 'SETTINGS_CHANGED' }, ({ payload }) => {
               if (payload?.settings) {
-                const { theme: _ignoredMobileTheme, ...otherRemoteSettings } = payload.settings;
+                const { theme: _ignoredMobileTheme, amoledEnabled: _ignoredAmoled, ...otherRemoteSettings } = payload.settings;
                 const incomingAccent = isValidAccentTheme(payload.settings.accentTheme)
                   ? payload.settings.accentTheme
                   : null;
@@ -467,8 +466,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         userAvatar: newSettings.userAvatar,
         defaultControlLevel: newSettings.defaultControlLevel,
         accentTheme: newSettings.accentTheme,
-        // No sobrescribir `theme` para mantener el modo claro/oscuro independiente entre Web y Móvil
-        amoledEnabled: newSettings.amoledEnabled,
+        // No sobrescribir `theme` ni `amoledEnabled` para mantenerlos independientes entre Web y Móvil
         soundSettings: newSettings.soundSettings,
         soundAlertsEnabled: newSettings.soundAlertsEnabled,
         defaultLeadMinutes: newSettings.defaultLeadMinutes,

@@ -1207,7 +1207,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     {
       id: 'font-family',
       group: 'font',
-      isActive: Boolean(activeFontOption),
+      isActive: Boolean(activeFontOption && activeFontOption.id !== 'sans'),
       render: () => (
         <div className="relative shrink-0">
           <button
@@ -1218,14 +1218,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             title="Tipografía de nota"
             className={cn(
               'h-7 px-2 rounded-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer max-w-[9.5rem]',
-              isFontMenuOpen || activeFontOption
+              isFontMenuOpen || (activeFontOption && activeFontOption.id !== 'sans')
                 ? 'bg-accent/15 text-accent font-semibold'
                 : 'text-veyra-muted hover:text-veyra-text hover:bg-black/5 dark:hover:bg-white/5'
             )}
           >
             <Type className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate text-[11px] font-medium">
-              {activeFontOption ? activeFontOption.name : 'Tipografía'}
+              {activeFontOption ? activeFontOption.name : 'Moderna'}
             </span>
             <ChevronDown className="w-2.5 h-2.5 opacity-60 shrink-0" />
           </button>
@@ -2468,29 +2468,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             }}
             className="p-1.5 rounded-xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-xl w-72 max-h-96 overflow-y-auto animate-in fade-in zoom-in-95 duration-100 scrollbar-thin select-none text-xs"
           >
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                editor.chain().focus().unsetFontFamily().run();
-                setIsFontMenuOpen(false);
-              }}
-              className={cn(
-                'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer mb-1',
-                !activeFontOption
-                  ? 'bg-accent/10 dark:bg-accent/15 text-accent font-semibold'
-                  : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-              )}
-            >
-              <span className="flex items-center gap-2">
-                <RotateCcw className="w-3.5 h-3.5 text-accent" />
-                <span className="font-medium">Original (Por defecto)</span>
-              </span>
-              {!activeFontOption && <Check className="w-3.5 h-3.5 text-accent" />}
-            </button>
-
-            <div className="h-[1px] bg-slate-200 dark:bg-zinc-800 my-1.5" />
-
             <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold text-accent uppercase tracking-wider flex items-center justify-between">
               <span>Normas APA / Word</span>
               <span className="text-[9px] text-slate-400 dark:text-zinc-500 lowercase font-normal">
@@ -2498,7 +2475,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               </span>
             </div>
             {NOTE_FONTS.filter((f) => f.group === 'apa').map((font) => {
-              const isSelected = activeFontOption?.id === font.id;
+              const isSelected = activeFontOption ? activeFontOption.id === font.id : font.id === 'sans';
               return (
                 <button
                   key={font.id}
@@ -2537,14 +2514,18 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               Estilos y Diseños Index
             </div>
             {NOTE_FONTS.filter((f) => f.group !== 'apa').map((font) => {
-              const isSelected = activeFontOption?.id === font.id;
+              const isSelected = activeFontOption ? activeFontOption.id === font.id : font.id === 'sans';
               return (
                 <button
                   key={font.id}
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    editor.chain().focus().setFontFamily(font.fontName).run();
+                    if (font.id === 'sans') {
+                      editor.chain().focus().unsetFontFamily().run();
+                    } else {
+                      editor.chain().focus().setFontFamily(font.fontName).run();
+                    }
                     setIsFontMenuOpen(false);
                   }}
                   className={cn(

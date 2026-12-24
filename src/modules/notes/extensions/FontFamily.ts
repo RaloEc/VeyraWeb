@@ -33,7 +33,7 @@ export const FontFamily = Extension.create({
               }
 
               return {
-                style: `font-family: ${attributes.fontFamily}`,
+                style: `font-family: "${attributes.fontFamily.replace(/"/g, '')}"`,
               };
             },
           },

@@ -17,6 +17,19 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
   const initialSelectionDoneRef = useRef<boolean>(false);
   const initialNoteIdRef = useRef<string | null | undefined>(initialNoteId);
   const deletedNoteIdsRef = useRef<Set<string>>(new Set());
+  const collabSyncChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  const broadcastNotesChanged = (payload: {
+    action: 'upsert' | 'delete';
+    noteId: string;
+    note?: Partial<Note> & { id: string };
+  }) => {
+    collabSyncChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'NOTES_CHANGED',
+      payload,
+    }).catch(() => {});
+  };
   const selectedNoteIdRef = useRef<string | null>(selectedNoteId);
   const lastSyncedNoteTagsRef = useRef<Map<string, string>>(new Map());
 
@@ -333,8 +346,129 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
       )
       .subscribe();
 
+    const collabChannel = supabase
+      .channel(`collab_sync_${userId}`, { config: { private: true } })
+      .on('broadcast', { event: 'NOTES_CHANGED' }, async ({ payload }) => {
+        try {
+          const data = payload as {
+            action?: 'upsert' | 'delete';
+            noteId?: string;
+            note?: Partial<Note> & { id: string };
+          };
+          if (!data?.noteId) return;
+
+          if (data.action === 'delete') {
+            deletedNoteIdsRef.current.add(data.noteId);
+            setNotes((prev) => {
+              const target = prev.find((n) => n.id === data.noteId);
+              if (target) {
+                setDeletedNotes((dPrev) => [
+                  { ...target, deleted: 1, last_modified_ms: Date.now() },
+                  ...dPrev.filter((n) => n.id !== data.noteId),
+                ]);
+              }
+              return prev.filter((n) => n.id !== data.noteId);
+            });
+            await localDB.notes.update(data.noteId, { deleted: 1, last_modified_ms: Date.now() });
+            return;
+          }
+
+          if (data.action === 'upsert') {
+            const existingLocal = await localDB.notes.get(data.noteId);
+            if (existingLocal && data.note) {
+              const merged: Note = {
+                ...existingLocal,
+                ...data.note,
+                id: data.noteId,
+                deleted: data.note.deleted ? 1 : 0,
+              };
+              if (merged.deleted === 1) {
+                deletedNoteIdsRef.current.add(data.noteId);
+                setNotes((prev) => prev.filter((n) => n.id !== data.noteId));
+                setDeletedNotes((prev) => [merged, ...prev.filter((n) => n.id !== data.noteId)]);
+              } else {
+                deletedNoteIdsRef.current.delete(data.noteId);
+                setDeletedNotes((prev) => prev.filter((n) => n.id !== data.noteId));
+                setNotes((prev) => {
+                  const exists = prev.some((n) => n.id === data.noteId);
+                  if (exists) return prev.map((n) => (n.id === data.noteId ? { ...n, ...merged } : n));
+                  return [merged, ...prev];
+                });
+              }
+              await localDB.notes.put(merged);
+            } else {
+              // Mostrar inmediatamente con metadatos del broadcast si existen
+              if (data.note && !data.note.deleted) {
+                const nowMs = Date.now();
+                const optimisticNote: Note = {
+                  id: data.noteId,
+                  user_id: data.note.user_id || userId,
+                  folder_id: data.note.folder_id ?? null,
+                  event_id: data.note.event_id ?? null,
+                  title: data.note.title || 'Nota sin título',
+                  content: '',
+                  preview_text: data.note.preview_text || '',
+                  created_at_ms: Number(data.note.created_at_ms || data.note.updated_at_ms || nowMs),
+                  updated_at_ms: Number(data.note.updated_at_ms || data.note.last_modified_ms || nowMs),
+                  last_modified_ms: Number(data.note.last_modified_ms || nowMs),
+                  is_pinned: data.note.is_pinned ? 1 : 0,
+                  deleted: 0,
+                  created_at: new Date().toISOString(),
+                  sync_mode: data.note.sync_mode === 'yjs' ? 'yjs' : 'rest',
+                };
+                deletedNoteIdsRef.current.delete(optimisticNote.id);
+                setDeletedNotes((prev) => prev.filter((n) => n.id !== optimisticNote.id));
+                setNotes((prev) => {
+                  if (prev.some((n) => n.id === optimisticNote.id)) return prev;
+                  return [optimisticNote, ...prev];
+                });
+                await localDB.notes.put(optimisticNote);
+              }
+              const { data: fullNote } = await supabase
+                .from('notes')
+                .select('*')
+                .eq('id', data.noteId)
+                .maybeSingle();
+              if (fullNote) {
+                const rawNote = fullNote as any;
+                const note: Note = {
+                  ...rawNote,
+                  created_at_ms: Number(
+                    rawNote.created_at_ms || rawNote.updated_at_ms || rawNote.last_modified_ms || Date.now()
+                  ),
+                };
+                if (Number(note.deleted) === 1) {
+                  deletedNoteIdsRef.current.add(note.id);
+                  setNotes((prev) => prev.filter((n) => n.id !== note.id));
+                  setDeletedNotes((prev) => [note, ...prev.filter((n) => n.id !== note.id)]);
+                } else {
+                  deletedNoteIdsRef.current.delete(note.id);
+                  setDeletedNotes((prev) => prev.filter((n) => n.id !== note.id));
+                  setNotes((prev) => {
+                    if (prev.some((n) => n.id === note.id)) {
+                      return prev.map((n) => (n.id === note.id ? { ...n, ...note } : n));
+                    }
+                    return [note, ...prev];
+                  });
+                }
+                await localDB.notes.put(note);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('[useNotes] Error processing NOTES_CHANGED broadcast:', err);
+        }
+      })
+      .subscribe();
+
+    collabSyncChannelRef.current = collabChannel;
+
     return () => {
       supabase.removeChannel(channel);
+      supabase.removeChannel(collabChannel);
+      if (collabSyncChannelRef.current === collabChannel) {
+        collabSyncChannelRef.current = null;
+      }
     };
   }, [userId]);
 
@@ -505,6 +639,26 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
             .from('notes')
             .upsert(newNote, { onConflict: 'id' });
           if (error) console.warn('[useNotes] Error en inserción inmediata de nota:', error);
+          else {
+            broadcastNotesChanged({
+              action: 'upsert',
+              noteId: id,
+              note: {
+                id,
+                user_id: userId,
+                folder_id: folderId,
+                event_id: eventId || null,
+                title: newNote.title,
+                preview_text: newNote.preview_text,
+                created_at_ms: nowMs,
+                updated_at_ms: nowMs,
+                last_modified_ms: nowMs,
+                is_pinned: 0,
+                deleted: 0,
+                sync_mode: 'rest',
+              },
+            });
+          }
         } catch (err) {
           console.warn('[useNotes] Fallo inserción inmediata de nota:', err);
         }
@@ -614,6 +768,21 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
 
     await localDB.notes.update(id, optimisticUpdates);
     await syncEngine.enqueue('notes', 'upsert', id, updatePayload, nowMs);
+    if (updates.title !== undefined || updates.previewText !== undefined || updates.folder_id !== undefined) {
+      broadcastNotesChanged({
+        action: 'upsert',
+        noteId: id,
+        note: {
+          id,
+          ...(updates.title !== undefined && { title: updates.title }),
+          ...(updates.previewText !== undefined && { preview_text: updates.previewText }),
+          ...(updates.folder_id !== undefined && { folder_id: updates.folder_id }),
+          updated_at_ms: nowMs,
+          last_modified_ms: nowMs,
+          deleted: 0,
+        },
+      });
+    }
 
     if (updates.title !== undefined || hasContentUpdate) {
       const effectiveTitle = updates.title !== undefined ? updates.title : currentNote.title;
@@ -647,6 +816,7 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
 
     await localDB.notes.update(id, { deleted: 1, last_modified_ms: nowMs });
     await syncEngine.enqueue('notes', 'delete', id, null, nowMs);
+    broadcastNotesChanged({ action: 'delete', noteId: id });
   };
 
   // Restore note from trash
@@ -664,6 +834,20 @@ export function useNotes(userId?: string, initialNoteId?: string | null) {
 
     await localDB.notes.update(id, { deleted: 0, last_modified_ms: nowMs });
     await syncEngine.enqueue('notes', 'upsert', id, { deleted: 0, last_modified_ms: nowMs }, nowMs);
+    broadcastNotesChanged({
+      action: 'upsert',
+      noteId: id,
+      note: {
+        id,
+        title: restoredNote.title,
+        preview_text: restoredNote.preview_text,
+        folder_id: restoredNote.folder_id,
+        event_id: restoredNote.event_id,
+        updated_at_ms: restoredNote.updated_at_ms,
+        last_modified_ms: nowMs,
+        deleted: 0,
+      },
+    });
   };
 
   // Permanently delete a note

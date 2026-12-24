@@ -1083,14 +1083,17 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     if (isSwitchingNote) return;
     if (prevNoteTitlePropRef.current === note.title) return;
     prevNoteTitlePropRef.current = note.title;
-    const incomingTitle = (note.title || '').trim();
+    const incomingRaw = note.title || '';
+    const incomingTrimmed = incomingRaw.trim();
     if (
-      incomingTitle &&
-      incomingTitle !== 'Nota sin título' &&
-      incomingTitle !== titleRef.current
+      incomingTrimmed &&
+      incomingTrimmed !== 'Nota sin título' &&
+      incomingRaw !== titleRef.current
     ) {
-      setTitle(incomingTitle);
-      titleRef.current = incomingTitle;
+      // No recortar espacios mientras el usuario escribe: ignorar ecos que solo difieren por trim
+      if (incomingTrimmed === titleRef.current.trim()) return;
+      setTitle(incomingRaw);
+      titleRef.current = incomingRaw;
     }
   }, [note.title, isSwitchingNote]);
 
@@ -3102,7 +3105,12 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
     setTitle(newTitle);
     titleRef.current = newTitle;
     const metaMap = ydoc.getMap('meta');
-    metaMap.set('title', newTitle);
+    if (metaMap.get('title') !== newTitle) {
+      ydoc.transact(() => {
+        metaMap.set('title', newTitle);
+        metaMap.set('updatedAt', Date.now());
+      });
+    }
     triggerAutoSave();
   };
 
