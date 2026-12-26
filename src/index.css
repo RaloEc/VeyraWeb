@@ -1373,10 +1373,12 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
   color: var(--accent-primary, #2DD4BF);
 }
 
-.veyra-task-list-clear-btn {
+.veyra-task-list-clear-btn,
+.veyra-task-list-delete-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   padding: 0.2rem;
   border-radius: 5px;
   color: var(--text-subtle, #9099A7);
@@ -1388,11 +1390,14 @@ html:not(.dark) .sheet-dark-mode [data-bookmark-card] .veyra-bookmark-domain {
 }
 
 .veyra-task-list-title-row:hover .veyra-task-list-clear-btn,
-.veyra-task-list-clear-btn:focus-visible {
+.veyra-task-list-clear-btn:focus-visible,
+.veyra-task-list-title-row:hover .veyra-task-list-delete-btn,
+.veyra-task-list-delete-btn:focus-visible {
   opacity: 1;
 }
 
-.veyra-task-list-clear-btn:hover {
+.veyra-task-list-clear-btn:hover,
+.veyra-task-list-delete-btn:hover {
   color: #f87171;
   background-color: rgba(248, 113, 113, 0.12);
 }

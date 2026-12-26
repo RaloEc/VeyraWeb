@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import { Check, ChevronRight, Image as ImageIcon, ListChecks, Lock, Plus, X } from 'lucide-react';
+import { Check, ChevronRight, Image as ImageIcon, ListChecks, Lock, Plus, Trash2, X } from 'lucide-react';
 import { useResolvedAttachmentSrc } from '../../../lib/storage';
 
 interface CompletedTaskImage {
@@ -39,6 +39,7 @@ const CompletedTaskThumbnail: React.FC<CompletedTaskImage> = ({ src, alt }) => {
 export const TaskListNodeView: React.FC<NodeViewProps> = ({
   node,
   updateAttributes,
+  deleteNode,
   editor,
   getPos,
 }) => {
@@ -145,6 +146,14 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
     setLocalTitle('');
     updateAttributes({ title: '' });
     setIsEditingTitle(false);
+  };
+
+  const handleDeleteList = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!editor.isEditable) return;
+    deleteNode();
+    editor.view.focus();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -326,6 +335,17 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
                   aria-label="Quitar título"
                 >
                   <X size={13} />
+                </button>
+              )}
+              {editor.isEditable && (
+                <button
+                  type="button"
+                  className="veyra-task-list-delete-btn"
+                  onMouseDown={handleDeleteList}
+                  title="Eliminar lista de tareas"
+                  aria-label="Eliminar lista de tareas"
+                >
+                  <Trash2 size={13} />
                 </button>
               )}
             </div>
