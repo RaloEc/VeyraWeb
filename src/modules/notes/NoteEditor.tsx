@@ -4240,6 +4240,13 @@ const YjsActiveEditor: React.FC<YjsActiveEditorProps> = ({
                               }
                               return;
                             }
+                            if (
+                              target?.closest(
+                                'input, textarea, select, button, [role="button"], [contenteditable="false"]'
+                              )
+                            ) {
+                              return;
+                            }
                             if (editor && !editor.isFocused) {
                               editor.commands.focus();
                             }

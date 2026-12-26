@@ -210,6 +210,22 @@ export const CustomTaskList = TaskList.extend({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(TaskListNodeView);
+    return ReactNodeViewRenderer(TaskListNodeView, {
+      stopEvent: ({ event }) => {
+        const rawTarget = event.target;
+        const target =
+          rawTarget instanceof Element
+            ? rawTarget
+            : rawTarget instanceof Node
+              ? rawTarget.parentElement
+              : null;
+        if (!target) return false;
+        return Boolean(
+          target.closest(
+            '.veyra-task-list-header, .veyra-task-list-empty-pending, .veyra-task-list-completed-section'
+          )
+        );
+      },
+    });
   },
 });
