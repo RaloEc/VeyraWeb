@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import { Check, ChevronRight, Image as ImageIcon, ListChecks, Lock, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Image as ImageIcon, ListChecks, Plus, Trash2, X } from 'lucide-react';
 import { useResolvedAttachmentSrc } from '../../../lib/storage';
 
 interface CompletedTaskImage {
@@ -392,37 +392,34 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
       {showCompletedSection && (
         <div
           contentEditable={false}
-          className={`veyra-task-list-completed-section${!isCompletedOpen ? ' is-collapsed' : ''}`}
+          className={`veyra-task-list-completed-section${!isCompletedOpen ? ' is-collapsed' : ''}${!isCompletedCollapsed ? ' is-locked' : ''}`}
           onMouseDown={(e) => e.stopPropagation()}
           onMouseEnter={handleCompletedSectionMouseEnter}
           onMouseLeave={handleCompletedSectionMouseLeave}
         >
-          <button
-            type="button"
-            className={`veyra-task-list-completed-toggle${!isCompletedCollapsed ? ' is-locked' : ''}`}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
+          <div
+            className="veyra-task-list-completed-header"
             onMouseEnter={handleCompletedMouseEnter}
-            onClick={handleToggleCompleted}
-            aria-expanded={isCompletedOpen}
-            title={!isCompletedCollapsed ? 'Desbloquear despliegue' : 'Bloquear despliegue abierto'}
           >
-            <ChevronRight
-              size={14}
-              className={`veyra-task-list-completed-chevron${isCompletedOpen ? ' is-open' : ''}`}
-            />
-            <span>Completadas</span>
-            <span className="veyra-task-list-completed-count">{checkedTasks}</span>
-            {!isCompletedCollapsed && (
-              <Lock
-                size={11}
-                className="veyra-task-list-completed-lock"
-                aria-label="Despliegue bloqueado"
+            <button
+              type="button"
+              className={`veyra-task-list-completed-toggle${!isCompletedCollapsed ? ' is-locked' : ''}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={handleToggleCompleted}
+              aria-expanded={isCompletedOpen}
+              title={!isCompletedCollapsed ? 'Desbloquear despliegue' : 'Bloquear despliegue abierto'}
+            >
+              <ChevronRight
+                size={14}
+                className={`veyra-task-list-completed-chevron${isCompletedOpen ? ' is-open' : ''}`}
               />
-            )}
-          </button>
+              <span>Completadas</span>
+              <span className="veyra-task-list-completed-count">{checkedTasks}</span>
+            </button>
+          </div>
           <div
             className={`veyra-task-list-completed-collapse${isCompletedOpen ? ' is-open' : ''}`}
             aria-hidden={!isCompletedOpen}
@@ -472,6 +469,48 @@ export const TaskListNodeView: React.FC<NodeViewProps> = ({
                     )}
                   </div>
                 ))}
+                <div className="veyra-task-list-completed-floating-lock">
+                  <button
+                    type="button"
+                    className={`veyra-task-list-completed-lock-btn${!isCompletedCollapsed ? ' is-locked' : ''}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onClick={handleToggleCompleted}
+                    aria-pressed={!isCompletedCollapsed}
+                    aria-label={!isCompletedCollapsed ? 'Desbloquear despliegue' : 'Bloquear despliegue abierto'}
+                    title={!isCompletedCollapsed ? 'Desbloquear despliegue' : 'Bloquear despliegue abierto'}
+                    tabIndex={!isCompletedOpen ? -1 : undefined}
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`veyra-task-list-completed-lock${!isCompletedCollapsed ? ' is-locked' : ' is-unlocked'}`}
+                      aria-hidden="true"
+                    >
+                      <path
+                        className="veyra-lock-shackle"
+                        d="M7 11V7a5 5 0 0 1 10 0v4"
+                      />
+                      <rect
+                        className="veyra-lock-body"
+                        x="3"
+                        y="11"
+                        width="18"
+                        height="11"
+                        rx="2.5"
+                        ry="2.5"
+                      />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

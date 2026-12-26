@@ -1,7 +1,77 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
+import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { copyImageToClipboard } from '../utils/clipboardImageUtils';
 import { toast } from '../../../lib/toast';
+
+function hasCompletedTasksAfter(parentList: ProseMirrorNode, indexInList: number): boolean {
+  for (let i = indexInList + 1; i < parentList.childCount; i++) {
+    const sibling = parentList.child(i);
+    if (sibling.type.name === 'taskItem' && Boolean(sibling.attrs.checked)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function deleteEmptyTaskItemWithoutSplitting(
+  editor: Editor,
+  $from: ResolvedPos,
+  depth: number,
+  direction: 'backward' | 'forward'
+): boolean {
+  const { state, view } = editor;
+  const parentList = $from.node(depth - 1);
+  const indexInList = $from.index(depth - 1);
+  const itemStart = $from.before(depth);
+  const itemEnd = $from.after(depth);
+  const listStart = $from.before(depth - 1);
+  const listEnd = $from.after(depth - 1);
+  const tr = state.tr;
+
+  tr.delete(itemStart, itemEnd);
+  const deletedSize = itemEnd - itemStart;
+
+  if (direction === 'backward') {
+    if (indexInList > 0) {
+      const safePos = Math.max(1, itemStart - 1);
+      tr.setSelection(Selection.near(tr.doc.resolve(safePos), -1));
+    } else if (listStart > 0) {
+      tr.setSelection(Selection.near(tr.doc.resolve(listStart), -1));
+    } else {
+      const newListEnd = listEnd - deletedSize;
+      if (newListEnd < tr.doc.content.size) {
+        tr.setSelection(Selection.near(tr.doc.resolve(newListEnd), 1));
+      } else {
+        const p = editor.schema.nodes.paragraph.create();
+        tr.insert(newListEnd, p);
+        tr.setSelection(Selection.near(tr.doc.resolve(newListEnd + 1)));
+      }
+    }
+  } else {
+    const nextSibling =
+      indexInList + 1 < parentList.childCount ? parentList.child(indexInList + 1) : null;
+    if (nextSibling && nextSibling.type.name === 'taskItem' && !nextSibling.attrs.checked) {
+      const safePos = Math.min(tr.doc.content.size, itemStart);
+      tr.setSelection(Selection.near(tr.doc.resolve(safePos), 1));
+    } else if (indexInList > 0) {
+      const safePos = Math.max(1, itemStart - 1);
+      tr.setSelection(Selection.near(tr.doc.resolve(safePos), -1));
+    } else {
+      const newListEnd = listEnd - deletedSize;
+      if (newListEnd < tr.doc.content.size) {
+        tr.setSelection(Selection.near(tr.doc.resolve(newListEnd), 1));
+      } else {
+        const p = editor.schema.nodes.paragraph.create();
+        tr.insert(newListEnd, p);
+        tr.setSelection(Selection.near(tr.doc.resolve(newListEnd + 1)));
+      }
+    }
+  }
+
+  view.dispatch(tr);
+  return true;
+}
 
 /**
  * Extension para asegurar que los atajos de teclado del portapapeles
@@ -92,6 +162,13 @@ export const KeyboardClipboard = Extension.create({
 
             if (isItemEmpty && isParentList) {
               if (node.type.name === 'taskItem') {
+                const indexInList = $from.index(d - 1);
+                if (
+                  parentList.type.name === 'taskList' &&
+                  hasCompletedTasksAfter(parentList, indexInList)
+                ) {
+                  return deleteEmptyTaskItemWithoutSplitting(editor, $from, d, 'backward');
+                }
                 // Convertir el checkbox vacío en un párrafo normal manteniendo la misma línea
                 return editor.commands.liftListItem('taskItem');
               }
@@ -171,6 +248,13 @@ export const KeyboardClipboard = Extension.create({
 
             if (isItemEmpty && isParentList) {
               if (node.type.name === 'taskItem') {
+                const indexInList = $from.index(d - 1);
+                if (
+                  parentList.type.name === 'taskList' &&
+                  hasCompletedTasksAfter(parentList, indexInList)
+                ) {
+                  return deleteEmptyTaskItemWithoutSplitting(editor, $from, d, 'forward');
+                }
                 // Convertir el checkbox vacío en un párrafo normal manteniendo la misma línea
                 return editor.commands.liftListItem('taskItem');
               }
